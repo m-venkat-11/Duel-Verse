@@ -5,7 +5,7 @@ import { GameLoop } from '../../engine/core/GameLoop';
 import { CanvasManager } from '../../engine/core/CanvasManager';
 import { JuiceEngine } from '../../engine/core/JuiceEngine';
 import { soundService } from '../../services/sound';
-import { Trophy, Dices, RefreshCw, CheckCircle2, Coins } from 'lucide-react';
+import { Trophy, Dices, RefreshCw, CheckCircle2 } from 'lucide-react';
 
 interface LuckyDiceViewProps {
   room: AuthoritativeRoomState<LuckyDiceState>;
@@ -856,55 +856,33 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
   const oppCleared = displayedCleared[oppUid] || new Array(diceCount).fill(false);
 
   const isMyTurn = gameState?.currentTurn === playerUid;
-  const p1Score = room.scores[p1Uid] || gameState?.roundScores?.[p1Uid] || 0;
-  const p2Score = room.scores[p2Uid] || gameState?.roundScores?.[p2Uid] || 0;
 
   return (
-    <div className="w-full max-w-md mx-auto flex flex-col items-center select-none gap-2 px-1">
-      {/* 1. Sleek Casino Duel Scoreboard Header */}
-      <div className="w-full flex items-center justify-between bg-slate-900/90 border-2 border-amber-500/30 rounded-2xl px-3 py-1.5 shadow-xl backdrop-blur-md">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-xl bg-amber-500/20 border-2 border-amber-400 flex items-center justify-center font-black font-['Outfit'] text-amber-300 text-sm">
-            {p1Score}
-          </div>
-          <span className="text-xs font-black font-['Outfit'] text-amber-400">
-            {p1Uid === playerUid ? 'YOU' : p1Nickname}
+    <div className="w-full max-w-lg mx-auto flex flex-col items-center select-none gap-2 px-1">
+      {/* 1. Compact Turn Spotlight + Dice Quantity Selector Strip */}
+      <div className="w-full flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-amber-500/35 rounded-2xl px-3 py-1.5 shadow-lg">
+        <div className="flex items-center gap-1.5">
+          <Dices className={`w-4 h-4 ${isMyTurn ? 'text-amber-400 animate-spin-slow' : 'text-cyan-400'}`} />
+          <span className={`font-black font-['Outfit'] text-xs sm:text-sm ${isMyTurn ? 'text-amber-300' : 'text-cyan-300'}`}>
+            {isMyTurn ? '⭐ YOUR TURN!' : `🤖 ${p2Nickname.toUpperCase()} ROLLING...`}
+          </span>
+          <span className="text-[10px] font-mono text-slate-400">
+            ({myCleared.filter(Boolean).length}/{diceCount} vs {oppCleared.filter(Boolean).length}/{diceCount})
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-slate-950 border border-slate-800 text-[11px] font-mono font-bold text-slate-300">
-          <Coins className="w-3.5 h-3.5 text-yellow-400" />
-          <span>BEST OF {room.maxRounds || 3}</span>
-        </div>
-
-        <div className="flex items-center gap-2 flex-row-reverse text-right">
-          <div className="w-8 h-8 rounded-xl bg-cyan-500/20 border-2 border-cyan-400 flex items-center justify-center font-black font-['Outfit'] text-cyan-300 text-sm">
-            {p2Score}
-          </div>
-          <span className="text-xs font-black font-['Outfit'] text-cyan-400">
-            {p2Uid === playerUid ? 'YOU' : p2Nickname}
-          </span>
-        </div>
-      </div>
-
-      {/* 2. Casino Dice Quantity Selector (1 to 5 Dice) */}
-      <div className="w-full bg-slate-900/90 border border-amber-500/30 rounded-2xl px-3 py-1.5 flex items-center justify-between shadow-xl backdrop-blur-md">
-        <div className="flex items-center gap-1.5">
-          <Dices className="w-4 h-4 text-amber-400" />
-          <span className="text-[11px] font-mono font-black text-amber-300">DICE QUANTITY:</span>
-        </div>
-
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1">
+          <span className="text-[10px] font-mono font-bold text-amber-300 mr-1 hidden sm:inline">DICE:</span>
           {[1, 2, 3, 4, 5].map((cnt) => (
             <button
               key={cnt}
               onClick={() => handleSelectDiceCount(cnt)}
               disabled={isRolling}
               title={`Play with ${cnt} dice`}
-              className={`w-7 h-7 rounded-xl font-black font-['Outfit'] text-xs flex items-center justify-center transition-all cursor-pointer ${
+              className={`w-6 h-6 rounded-lg font-black font-['Outfit'] text-xs flex items-center justify-center transition cursor-pointer ${
                 diceCount === cnt
-                  ? 'bg-gradient-to-br from-amber-400 to-yellow-500 text-slate-950 font-black shadow-md shadow-amber-400/50 scale-105 border border-yellow-200'
-                  : 'bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white border border-slate-700'
+                  ? 'bg-amber-400 text-slate-950 font-black shadow border border-yellow-200'
+                  : 'bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700'
               } ${isRolling ? 'opacity-40 cursor-not-allowed' : 'active:scale-95'}`}
             >
               {cnt}
@@ -913,49 +891,31 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
         </div>
       </div>
 
-      {/* 3. Unmistakable Turn Announcement Spotlight Bar */}
-      <div
-        className={`w-full py-2 px-3 rounded-2xl border-2 flex items-center justify-between shadow-xl transition-all ${
-          isMyTurn
-            ? 'bg-gradient-to-r from-amber-500/20 via-yellow-500/20 to-amber-500/20 border-amber-400 text-amber-300 shadow-amber-500/20 animate-pulse'
-            : 'bg-gradient-to-r from-cyan-950/40 via-cyan-900/30 to-cyan-950/40 border-cyan-500/50 text-cyan-300'
-        }`}
-      >
-        <div className="flex items-center gap-2 font-black font-['Outfit'] text-sm tracking-wide">
-          <Dices className={`w-5 h-5 ${isMyTurn ? 'text-amber-400 animate-spin-slow' : 'text-cyan-400'}`} />
-          <span>{isMyTurn ? '⭐ YOUR TURN TO SHOOT! ⭐' : `🤖 ${p2Nickname.toUpperCase()} IS SHOOTING...`}</span>
-        </div>
-
-        <span className="text-[10px] font-mono text-slate-400 font-bold">
-          {myCleared.filter(Boolean).length}/{diceCount} vs {oppCleared.filter(Boolean).length}/{diceCount} Cleared
-        </span>
-      </div>
-
-      {/* 4. CyberBot / Opponent Prediction Chips (Above Table) */}
-      <div className="w-full bg-slate-950/90 border border-slate-800/80 rounded-xl px-2.5 py-1.5 flex items-center justify-between shadow-md">
-        <span className="text-[11px] font-mono font-bold text-cyan-400">
+      {/* 2. Opponent Targets */}
+      <div className="w-full bg-slate-950/90 border border-slate-800/80 rounded-xl px-3 py-1 flex items-center justify-between shadow">
+        <span className="text-[10px] font-mono font-bold text-cyan-400">
           {oppUid === playerUid ? 'YOU' : p2Nickname}:
         </span>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {Array.from({ length: diceCount }).map((_, idx) => (
             <div
               key={idx}
-              className={`px-2.5 py-1 rounded-xl border flex items-center gap-1.5 font-mono transition-all ${
+              className={`px-2 py-0.5 rounded-lg border flex items-center gap-1 font-mono text-xs ${
                 oppCleared[idx]
-                  ? 'bg-emerald-950 border-emerald-400 text-emerald-300 shadow-md shadow-emerald-500/30 animate-pulse'
+                  ? 'bg-emerald-950 border-emerald-400 text-emerald-300'
                   : 'bg-slate-900 border-slate-800 text-slate-300'
               }`}
             >
-              <span className="text-[10px] text-slate-500">#{idx + 1}</span>
-              <span className="text-sm font-black text-cyan-300">{oppGuesses[idx]}</span>
-              {oppCleared[idx] && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 stroke-[3]" />}
+              <span className="text-[9px] text-slate-500">#{idx + 1}</span>
+              <span className="font-black text-cyan-300">{oppGuesses[idx]}</span>
+              {oppCleared[idx] && <CheckCircle2 className="w-3 h-3 text-emerald-400 stroke-[3]" />}
             </div>
           ))}
         </div>
       </div>
 
-      {/* 5. Spacious 3D Vegas Craps Table Canvas (Permanent 60 FPS) */}
-      <div className="w-full h-[38vh] min-h-[260px] max-h-[360px] aspect-[460/380] rounded-3xl overflow-hidden shadow-2xl border-4 border-amber-900/60 relative bg-[#01120b]">
+      {/* 3. Vegas Craps Table Canvas (Sized cleanly for 1-screen fit!) */}
+      <div className="w-full h-[35vh] min-h-[235px] max-h-[310px] aspect-[460/380] rounded-3xl overflow-hidden shadow-2xl border-4 border-amber-900/60 relative bg-[#01120b]">
         <canvas ref={canvasRef} className="w-full h-full block select-none" />
 
         {/* Live Roll Callout Banner on Table (Hidden while rolling; reveals only on settle!) */}

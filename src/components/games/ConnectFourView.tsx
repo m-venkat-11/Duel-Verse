@@ -92,29 +92,29 @@ export const ConnectFourView: React.FC<ConnectFourViewProps> = ({
   }
 
   return (
-    <div className="w-full max-w-2xl mx-auto flex flex-col items-center select-none gap-3 px-2">
+    <div className="w-full max-w-[430px] mx-auto flex flex-col items-center select-none gap-2 px-1">
       {/* Live Turn & Match Status */}
       <div
-        className={`w-full px-5 py-3 rounded-2xl border-2 text-center text-sm font-black font-mono tracking-wider shadow-xl transition-all ${statusClass}`}
+        className={`w-full px-4 py-2 rounded-2xl border-2 text-center text-xs sm:text-sm font-black font-mono tracking-wider shadow-lg transition-all ${statusClass}`}
       >
         {statusText}
       </div>
 
-      {/* Modern Player Legend */}
-      <div className="flex items-center justify-between w-full px-5 py-2.5 rounded-2xl bg-slate-900/90 border border-white/10 text-xs font-bold font-mono shadow-md backdrop-blur-md">
-        <div className="flex items-center gap-3">
-          <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-300 border-2 border-amber-200 shadow-md ring-2 ring-amber-500/40" />
-          <span className="text-amber-300 text-sm font-['Outfit'] font-black">You (Gold)</span>
+      {/* Compact Player Legend */}
+      <div className="flex items-center justify-between w-full px-4 py-1.5 rounded-2xl bg-slate-900/90 border border-white/10 text-xs font-bold font-mono shadow-md">
+        <div className="flex items-center gap-2">
+          <div className="w-4 h-4 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-300 border border-amber-200" />
+          <span className="text-amber-300 font-['Outfit'] font-black">You (Gold)</span>
         </div>
-        <span className="text-slate-500 text-xs font-black tracking-widest">VS</span>
-        <div className="flex items-center gap-3">
-          <span className="text-rose-300 text-sm font-['Outfit'] font-black">{opponent?.nickname || 'CyberBot AI'}</span>
-          <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-rose-600 to-rose-400 border-2 border-rose-300 shadow-md ring-2 ring-rose-500/40" />
+        <span className="text-slate-500 text-[10px] font-black">VS</span>
+        <div className="flex items-center gap-2">
+          <span className="text-rose-300 font-['Outfit'] font-black">{opponent?.nickname || 'CyberBot AI'}</span>
+          <div className="w-4 h-4 rounded-full bg-gradient-to-tr from-rose-600 to-rose-400 border border-rose-300" />
         </div>
       </div>
 
       {/* Column Hover & Drop Guides */}
-      <div className="grid grid-cols-7 gap-2 sm:gap-3 w-full px-3 pt-1">
+      <div className="grid grid-cols-7 gap-1.5 sm:gap-2 w-full px-2">
         {Array.from({ length: COLS }).map((_, c) => {
           const isFull = gameState.grid[0][c] !== null;
           const isHov = hoveredCol === c && isMyTurn && !isFull;
@@ -125,11 +125,11 @@ export const ConnectFourView: React.FC<ConnectFourViewProps> = ({
               onMouseEnter={() => setHoveredCol(c)}
               onMouseLeave={() => setHoveredCol(null)}
               disabled={!isMyTurn || isFull || gameState.winningCoords !== null}
-              className={`h-12 sm:h-14 rounded-2xl flex items-center justify-center text-lg font-black transition-all duration-150 ${
+              className={`h-9 sm:h-10 rounded-xl flex items-center justify-center text-base font-black transition-all duration-150 ${
                 isMyTurn && !isFull
                   ? isHov
-                    ? 'bg-amber-400 text-slate-950 scale-110 shadow-2xl shadow-amber-400/70 -translate-y-2'
-                    : 'text-amber-400/90 hover:text-amber-300 hover:scale-105 bg-amber-500/20 border-2 border-amber-500/50 shadow-sm'
+                    ? 'bg-amber-400 text-slate-950 scale-105 shadow-lg shadow-amber-400/60 -translate-y-0.5'
+                    : 'text-amber-400/90 hover:text-amber-300 bg-amber-500/20 border border-amber-500/50'
                   : 'opacity-20 cursor-not-allowed bg-slate-900/30'
               }`}
             >
@@ -141,10 +141,10 @@ export const ConnectFourView: React.FC<ConnectFourViewProps> = ({
 
       {/* Physical 3D Arcade Cabinet */}
       <div
-        className="w-full rounded-3xl p-3 border-4 border-blue-600/80 shadow-2xl relative overflow-hidden"
+        className="w-full rounded-3xl p-2.5 border-4 border-blue-600/80 shadow-2xl relative overflow-hidden"
         style={{
           background: 'linear-gradient(175deg, #1e3a8a 0%, #172554 60%, #0f172a 100%)',
-          boxShadow: '0 0 50px rgba(37, 99, 235, 0.4), inset 0 2px 6px rgba(255, 255, 255, 0.25)'
+          boxShadow: '0 0 40px rgba(37, 99, 235, 0.35), inset 0 2px 6px rgba(255, 255, 255, 0.25)'
         }}
       >
         {/* Subtle grid mesh overlay */}

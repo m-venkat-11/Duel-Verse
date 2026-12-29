@@ -1503,7 +1503,7 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
       </div>
 
       {/* Tank Duel Arena Canvas */}
-      <div className="w-full aspect-[4/3] rounded-3xl overflow-hidden shadow-2xl border-2 border-cyan-500/40 relative bg-slate-950">
+      <div className="w-full max-w-[540px] aspect-[4/3] max-h-[52vh] rounded-3xl overflow-hidden shadow-2xl border-2 border-cyan-500/40 relative bg-slate-950">
         <canvas ref={canvasRef} className="w-full h-full block touch-none cursor-crosshair" />
       </div>
 

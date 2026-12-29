@@ -36,19 +36,19 @@ export const MemoryMatchView: React.FC<MemoryMatchViewProps> = ({
   const matchedByOp = opScore;
 
   return (
-    <div className="w-full max-w-2xl mx-auto flex flex-col items-center select-none gap-3">
-      {/* Score HUD */}
-      <div className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl bg-slate-900/90 border border-slate-700/60 shadow-xl">
+    <div className="w-full max-w-[400px] mx-auto flex flex-col items-center select-none gap-2.5 px-1">
+      {/* Compact Pairs HUD */}
+      <div className="w-full flex items-center gap-3 px-4 py-2 rounded-2xl bg-slate-900/90 border border-slate-700/60 shadow-lg">
         <div className="flex-1 text-center">
-          <div className="text-3xl font-black font-mono text-amber-400">{matchedByMe}</div>
-          <div className="text-xs text-amber-300 font-bold">YOUR PAIRS</div>
+          <div className="text-2xl font-black font-mono text-amber-400">{matchedByMe}</div>
+          <div className="text-[10px] text-amber-300 font-bold">YOUR PAIRS</div>
         </div>
 
         <div className="flex flex-col items-center">
-          <div className="text-xs font-black font-mono text-slate-400">
-            {totalMatched / 2} / {totalPairs} PAIRS FOUND
+          <div className="text-[10px] font-black font-mono text-slate-300">
+            {totalMatched / 2} / {totalPairs} MATCHED
           </div>
-          <div className="w-32 h-2.5 mt-1 bg-slate-800 rounded-full overflow-hidden">
+          <div className="w-28 h-2 mt-1 bg-slate-800 rounded-full overflow-hidden">
             <div
               className="h-full bg-gradient-to-r from-violet-500 to-cyan-400 rounded-full transition-all"
               style={{ width: `${(totalMatched / (gameState.cards?.length || 1)) * 100}%` }}
@@ -57,18 +57,18 @@ export const MemoryMatchView: React.FC<MemoryMatchViewProps> = ({
         </div>
 
         <div className="flex-1 text-center">
-          <div className="text-3xl font-black font-mono text-cyan-400">{matchedByOp}</div>
-          <div className="text-xs text-cyan-300 font-bold">{opponent?.nickname?.split(' ')[0] || 'CYBERBOT'}</div>
+          <div className="text-2xl font-black font-mono text-cyan-400">{matchedByOp}</div>
+          <div className="text-[10px] text-cyan-300 font-bold">{opponent?.nickname?.split(' ')[0] || 'CYBERBOT'}</div>
         </div>
       </div>
 
-      {/* 4×4 Card Grid */}
+      {/* 4×4 Card Grid (Fits cleanly inside 1 viewport) */}
       <div
-        className="w-full rounded-3xl p-4 sm:p-5 grid grid-cols-4 gap-2.5 sm:gap-3.5 shadow-2xl"
+        className="w-full max-w-[380px] rounded-3xl p-3 sm:p-3.5 grid grid-cols-4 gap-2 sm:gap-2.5 shadow-2xl"
         style={{
           background: 'linear-gradient(160deg, #0f0a1e 0%, #1a1033 50%, #0d0818 100%)',
           border: '2px solid rgba(139,92,246,0.35)',
-          boxShadow: '0 0 50px rgba(139,92,246,0.15), 0 25px 70px rgba(0,0,0,0.6)',
+          boxShadow: '0 0 40px rgba(139,92,246,0.15), 0 20px 60px rgba(0,0,0,0.6)',
           aspectRatio: '1 / 1',
         }}
       >

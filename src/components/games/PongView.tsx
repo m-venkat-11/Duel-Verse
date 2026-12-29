@@ -625,7 +625,7 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
       </div>
 
       {/* 2D Free Movement Air Mallet Court */}
-      <div className="w-full h-[52vh] min-h-[340px] max-h-[500px] aspect-[460/640] rounded-3xl overflow-hidden shadow-2xl border-4 border-slate-800 relative bg-[#042f2e] cursor-pointer">
+      <div className="w-full h-[50vh] min-h-[310px] max-h-[450px] aspect-[460/640] rounded-3xl overflow-hidden shadow-2xl border-4 border-slate-800 relative bg-[#042f2e] cursor-pointer">
         <canvas
           ref={canvasRef}
           style={{ touchAction: 'none' }}

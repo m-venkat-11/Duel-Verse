@@ -825,23 +825,27 @@ export function App() {
         <IntroScreen onEnter={() => setShowIntro(false)} />
       )}
 
-      {/* Header Bar */}
-      <Header
-        room={room}
-        playerUid={profile.uid}
-        isMuted={isMuted}
-        onToggleMute={handleToggleMute}
-        onShowQR={() => setShowQRModal(true)}
-        onOpenTestWindow={handleOpenTestWindow}
-        onLeaveRoom={handleLeaveRoom}
-        onOpenProfile={() => setShowProfileModal(true)}
-        onShowIntro={() => setShowIntro(true)}
-        playerAvatar={profile.avatarId}
-        playerNickname={profile.nickname}
-      />
+      {/* Header Bar (Shown on Home & Lobby; hidden in active gameplay so ArenaStage provides one clean slim Console HUD) */}
+      {(!room || room.status === 'waiting' || room.status === 'ready') && (
+        <Header
+          room={room}
+          playerUid={profile.uid}
+          isMuted={isMuted}
+          onToggleMute={handleToggleMute}
+          onShowQR={() => setShowQRModal(true)}
+          onOpenTestWindow={handleOpenTestWindow}
+          onLeaveRoom={handleLeaveRoom}
+          onOpenProfile={() => setShowProfileModal(true)}
+          onShowIntro={() => setShowIntro(true)}
+          onQuickJoinRoom={handleJoinRoom}
+          playerAvatar={profile.avatarId}
+          playerNickname={profile.nickname}
+          playerWins={profile.stats.wins}
+        />
+      )}
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col items-center w-full p-2 sm:p-4">
+      <main className="flex-1 flex flex-col items-center w-full p-2 sm:p-3">
         {!room ? (
           // Landing & Home View
           <HomeView
@@ -880,6 +884,8 @@ export function App() {
               botDifficulty={botDifficulty}
               onSetBotDifficulty={handleSetBotDifficulty}
               onSendEmote={handleSendEmote}
+              onShowQR={() => setShowQRModal(true)}
+              onOpenTestWindow={handleOpenTestWindow}
               onLeaveRoom={handleLeaveRoom}
               isMuted={isMuted}
               onToggleMute={handleToggleMute}

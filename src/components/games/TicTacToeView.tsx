@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import type { TicTacToeState } from '../../types/game';
 import type { AuthoritativeRoomState } from '../../types/room';
 import { soundService } from '../../services/sound';
-import { AlertCircle, Sparkles, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 
 interface TicTacToeViewProps {
   room: AuthoritativeRoomState<TicTacToeState>;
@@ -72,33 +72,31 @@ export const TicTacToeView: React.FC<TicTacToeViewProps> = ({
   }
 
   return (
-    <div className="w-full max-w-xl mx-auto flex flex-col items-center select-none gap-3 px-2">
-      {/* Game Mode Title & Rule */}
-      <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-600/20 text-violet-300 border border-violet-500/40 text-[11px] font-mono">
-        <RefreshCw className="w-3.5 h-3.5 text-cyan-400" />
-        <span>INFINITE 3-PIECE FIFO • NEVER ENDS IN STALEMATE</span>
+    <div className="w-full max-w-md mx-auto flex flex-col items-center select-none gap-2 px-1">
+      {/* Game Mode Rule Pill */}
+      <div className="flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-violet-600/20 text-violet-300 border border-violet-500/40 text-[10px] font-mono">
+        <RefreshCw className="w-3 h-3 text-cyan-400" />
+        <span>INFINITE 3-PIECE FIFO • NO STALEMATES</span>
       </div>
 
       {/* Status Pill */}
-      <div className={`w-full px-5 py-3 rounded-2xl border-2 flex items-center justify-center gap-2 text-sm font-black font-mono tracking-wider shadow-xl transition-all duration-200 ${statusClass}`}>
+      <div className={`w-full px-4 py-2 rounded-2xl border-2 flex items-center justify-center gap-2 text-xs sm:text-sm font-black font-mono tracking-wider shadow-lg transition-all duration-200 ${statusClass}`}>
         {isMyTurn && !gameState.winningLine && (
-          <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping shrink-0" />
+          <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping shrink-0" />
         )}
         <span className="text-center">{statusMsg}</span>
       </div>
 
       {/* Player Legend & 3-Slot Quivers */}
-      <div className="w-full flex items-center justify-between px-3 py-2 rounded-2xl bg-slate-900/80 border border-slate-800 text-xs font-bold font-mono">
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <span className="text-amber-400 text-xl font-black">✕</span>
-            <span className="text-slate-300">You ({mySymbol})</span>
-          </div>
-          <div className="flex items-center gap-1">
+      <div className="w-full flex items-center justify-between px-3 py-1.5 rounded-2xl bg-slate-900/80 border border-slate-800 text-xs font-bold font-mono">
+        <div className="flex items-center gap-2">
+          <span className="text-amber-400 text-lg font-black leading-none">✕</span>
+          <span className="text-slate-300">You ({mySymbol})</span>
+          <div className="flex items-center gap-0.5">
             {[0, 1, 2].map((slot) => (
               <div
                 key={slot}
-                className={`w-3.5 h-1.5 rounded-full transition-all ${
+                className={`w-2.5 h-1.5 rounded-full transition-all ${
                   slot < myHistory.length
                     ? 'bg-amber-400 shadow-[0_0_6px_#f59e0b]'
                     : 'bg-slate-800'
@@ -110,16 +108,12 @@ export const TicTacToeView: React.FC<TicTacToeViewProps> = ({
 
         <span className="text-slate-600 font-black">VS</span>
 
-        <div className="flex flex-col items-end gap-1">
-          <div className="flex items-center gap-2">
-            <span className="text-slate-300">{opponent?.nickname || 'CyberBot AI'} ({opSymbol})</span>
-            <span className="text-cyan-400 text-xl font-black">○</span>
-          </div>
-          <div className="flex items-center gap-1">
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-0.5">
             {[0, 1, 2].map((slot) => (
               <div
                 key={slot}
-                className={`w-3.5 h-1.5 rounded-full transition-all ${
+                className={`w-2.5 h-1.5 rounded-full transition-all ${
                   slot < opHistory.length
                     ? 'bg-cyan-400 shadow-[0_0_6px_#06b6d4]'
                     : 'bg-slate-800'
@@ -127,12 +121,14 @@ export const TicTacToeView: React.FC<TicTacToeViewProps> = ({
               />
             ))}
           </div>
+          <span className="text-slate-300 truncate max-w-[90px]">{opponent?.nickname || 'CyberBot'} ({opSymbol})</span>
+          <span className="text-cyan-400 text-lg font-black leading-none">○</span>
         </div>
       </div>
 
-      {/* 3×3 Grid */}
-      <div className="w-full aspect-square p-4 sm:p-5 rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 border-2 border-violet-500/40 shadow-2xl grid grid-cols-3 gap-3 sm:gap-4 relative"
-        style={{ boxShadow: '0 0 50px rgba(139,92,246,0.18), 0 25px 70px rgba(0,0,0,0.6)' }}
+      {/* 3×3 Grid (Compact Easy View Fit) */}
+      <div className="w-full max-w-[350px] sm:max-w-[390px] aspect-square p-3 sm:p-4 rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 border-2 border-violet-500/40 shadow-2xl grid grid-cols-3 gap-2.5 sm:gap-3 relative"
+        style={{ boxShadow: '0 0 40px rgba(139,92,246,0.18), 0 20px 60px rgba(0,0,0,0.6)' }}
       >
         {gameState.board.map((cellValue, idx) => {
           const owner = getCellOwner(cellValue);

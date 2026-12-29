@@ -643,7 +643,7 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
       {/* Main Arena Canvas */}
       <div
         onPointerDown={handleThrow}
-        className="relative w-full max-w-[440px] aspect-[440/470] bg-slate-950 rounded-3xl overflow-hidden border-2 border-white/10 shadow-[0_0_50px_rgba(15,23,42,0.9)] cursor-pointer active:scale-[0.99] transition-transform touch-none"
+        className="relative w-full max-w-[390px] aspect-[440/470] max-h-[52vh] bg-slate-950 rounded-3xl overflow-hidden border-2 border-white/10 shadow-[0_0_50px_rgba(15,23,42,0.9)] cursor-pointer active:scale-[0.99] transition-transform touch-none"
       >
         <canvas ref={canvasRef} className="w-full h-full block" />
 

@@ -1130,7 +1130,7 @@ export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, bot
       </div>
 
       {/* Main Concave Stadium Canvas */}
-      <div className="relative w-full max-w-[480px] aspect-square bg-slate-950 rounded-3xl overflow-hidden border-2 border-white/10 shadow-[0_0_55px_rgba(15,23,42,0.95)] touch-none">
+      <div className="relative w-full max-w-[400px] sm:max-w-[420px] aspect-square max-h-[52vh] bg-slate-950 rounded-3xl overflow-hidden border-2 border-white/10 shadow-[0_0_55px_rgba(15,23,42,0.95)] touch-none">
         <canvas
           ref={canvasRef}
           onPointerDown={handlePointerDown}

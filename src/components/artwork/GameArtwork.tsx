@@ -4,6 +4,7 @@ interface GameArtworkProps {
   gameId: string;
   className?: string;
   size?: 'sm' | 'md' | 'lg' | 'hero';
+  showBadge?: boolean;
 }
 
 const COVER_MAP: Record<string, { image: string; fallbackGradient: string; title: string }> = {
@@ -97,23 +98,28 @@ const COVER_MAP: Record<string, { image: string; fallbackGradient: string; title
 export const GameArtwork: React.FC<GameArtworkProps> = ({
   gameId,
   className = '',
-  size = 'md'
+  showBadge = true
 }) => {
   const [hasError, setHasError] = useState(false);
   const data = COVER_MAP[gameId] || COVER_MAP.obstaclerush;
+  const isSolo =
+    gameId === 'flappyspidey' ||
+    gameId === 'cyber2048' ||
+    gameId === 'cybersudoku' ||
+    gameId.includes('spidey') ||
+    gameId.includes('2048') ||
+    gameId.includes('sudoku');
 
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-xl border border-white/10 shadow-lg group-hover:scale-[1.03] transition-all duration-300 bg-slate-900 ${
-        size === 'hero' ? 'aspect-[16/9]' : size === 'lg' ? 'aspect-[16/9]' : size === 'sm' ? 'aspect-[16/9]' : 'aspect-[16/9]'
-      } ${className}`}
+      className={`relative w-full aspect-[16/9] overflow-hidden rounded-xl border border-white/10 shadow-lg bg-slate-900 ${className}`}
     >
       {!hasError ? (
         <img
           src={data.image}
           alt={data.title}
           onError={() => setHasError(true)}
-          className="w-full h-full object-cover object-center group-hover:brightness-110 transition-all duration-300 select-none"
+          className="w-full h-full object-cover object-center group-hover:scale-105 group-hover:brightness-110 transition-all duration-300 select-none"
           loading="lazy"
         />
       ) : (
@@ -124,18 +130,18 @@ export const GameArtwork: React.FC<GameArtworkProps> = ({
         </div>
       )}
 
-      {/* Subtle glossy sheen */}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-white/10 pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#070b17]/90 via-transparent to-white/5 pointer-events-none" />
 
-      {/* Corner Indicator */}
-      {gameId === 'flappyspidey' || gameId === 'cyber2048' || gameId === 'cybersudoku' || gameId.includes('spidey') || gameId.includes('2048') || gameId.includes('sudoku') ? (
-        <div className="absolute top-2 left-2 px-2.5 py-1 rounded-md bg-violet-950/90 backdrop-blur-md border border-violet-400/60 text-[10px] font-black uppercase tracking-wider text-violet-200 font-mono shadow-md">
-          🕹️ SOLO
-        </div>
-      ) : (
-        <div className="absolute top-2 left-2 px-2.5 py-1 rounded-md bg-black/70 backdrop-blur-md border border-white/20 text-[10px] font-black uppercase tracking-wider text-white font-mono shadow-md">
-          ⚔️ 1v1 LIVE
-        </div>
+      {showBadge && (
+        isSolo ? (
+          <div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-violet-950/90 backdrop-blur-md border border-violet-400/50 text-[9px] font-black uppercase tracking-wider text-violet-200 font-mono shadow-md">
+            🕹️ SOLO
+          </div>
+        ) : (
+          <div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/75 backdrop-blur-md border border-cyan-400/35 text-[9px] font-black uppercase tracking-wider text-cyan-200 font-mono shadow-md">
+            ⚔️ 1v1
+          </div>
+        )
       )}
     </div>
   );

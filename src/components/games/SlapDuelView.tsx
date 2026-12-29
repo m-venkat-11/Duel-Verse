@@ -770,7 +770,7 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
       </div>
 
       {/* 60 FPS Red-Hands Duel Canvas */}
-      <div className="w-full aspect-[480/420] max-h-[380px] rounded-3xl overflow-hidden shadow-2xl border-2 border-violet-500/40 relative bg-[#020617]">
+      <div className="w-full max-w-[420px] aspect-[480/420] max-h-[48vh] rounded-3xl overflow-hidden shadow-2xl border-2 border-violet-500/40 relative bg-[#020617]">
         <canvas ref={canvasRef} className="w-full h-full block" />
         {roundMessage && (
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 px-4 py-2 rounded-2xl bg-slate-950/95 border-2 border-amber-400/70 text-white font-mono font-black text-xs sm:text-sm text-center shadow-2xl pointer-events-none whitespace-nowrap">

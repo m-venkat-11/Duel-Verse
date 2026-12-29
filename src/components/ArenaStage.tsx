@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Volume2, VolumeX, Flag, Bot, Sparkles, Zap, Shield, Trophy, Flame, ArrowLeft } from 'lucide-react';
+import { Volume2, VolumeX, Bot, ArrowLeft, QrCode, Copy, Check, ExternalLink } from 'lucide-react';
 import type { AuthoritativeRoomState } from '../types/room';
 import type { BotDifficulty } from '../engine/cyberBotAi';
 import { getCyberBotSpeech } from '../engine/cyberBotAi';
@@ -14,6 +14,8 @@ interface ArenaStageProps {
   botDifficulty: BotDifficulty;
   onSetBotDifficulty: (diff: BotDifficulty) => void;
   onSendEmote?: (emoji: string) => void;
+  onShowQR?: () => void;
+  onOpenTestWindow?: () => void;
   onLeaveRoom: () => void;
   isMuted: boolean;
   onToggleMute: () => void;
@@ -23,10 +25,11 @@ interface ArenaStageProps {
 export const ArenaStage: React.FC<ArenaStageProps> = ({
   room,
   playerUid,
-  playerStats,
   botDifficulty,
   onSetBotDifficulty,
   onSendEmote,
+  onShowQR,
+  onOpenTestWindow,
   onLeaveRoom,
   isMuted,
   onToggleMute,
@@ -38,19 +41,16 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
 
   const isBotPlaying = Boolean(room.players['bot_rival'] || p2?.uid === 'bot_rival');
   const game = getGameMetadata(room.selectedGameId);
+  const isSolo =
+    game.category === 'solo' ||
+    game.id === 'flappyspidey' ||
+    game.id === 'cyber2048' ||
+    game.id === 'cybersudoku';
 
   const p1Score = p1 ? room.scores[p1.uid] || 0 : 0;
   const p2Score = p2 ? room.scores[p2.uid] || 0 : 0;
 
-  // Real career stats for local player card (never fake hardcoded metrics)
-  const realWins = playerStats?.wins ?? p1?.stats?.wins ?? 0;
-  const realLosses = playerStats?.losses ?? p1?.stats?.losses ?? 0;
-  const realDraws = playerStats?.draws ?? p1?.stats?.draws ?? 0;
-  const totalGames = realWins + realLosses + realDraws;
-  const realWinRate = totalGames > 0 ? Math.round((realWins / totalGames) * 100) : 0;
-  const realStreak = playerStats?.currentStreak ?? 0;
-
-  // Stabilized Bot commentary so text does not flicker randomly on every frame/re-render
+  // Stabilized Bot commentary
   const speechEvent = p2Score > p1Score ? 'win_round' : p1Score > p2Score ? 'lose_round' : 'turn';
   const botSpeech = useMemo(
     () => getCyberBotSpeech(room.selectedGameId, speechEvent, p2Score > p1Score),
@@ -58,6 +58,8 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
   );
 
   const [activeTaunt, setActiveTaunt] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
+
   const incomingOppEmote =
     room.lastEmote &&
     room.lastEmote.uid !== playerUid &&
@@ -65,404 +67,204 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
       ? room.lastEmote.emoji
       : null;
 
+  const handleCopyCode = () => {
+    soundService.playClick();
+    navigator.clipboard.writeText(room.roomId);
+    setCopiedCode(true);
+    setTimeout(() => setCopiedCode(false), 1800);
+  };
+
   const handleSendEmote = (emoji: string) => {
     soundService.playClick();
     setActiveTaunt(emoji);
     onSendEmote?.(emoji);
-    setTimeout(() => setActiveTaunt(null), 2000);
+    setTimeout(() => setActiveTaunt(null), 1800);
   };
 
-  if (game.category === 'solo' || game.id === 'flappyspidey' || game.id === 'cyber2048' || game.id === 'cybersudoku') {
-    return (
-      <div className="w-full max-w-4xl mx-auto flex flex-col items-center px-2 sm:px-4 pt-1">
-        {/* Compact Solo Container (Main Header already renders Arcade return, title & audio toggle) */}
-        <div className="w-full flex flex-col items-center justify-center">
-          {children}
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="w-full max-w-7xl mx-auto flex flex-col items-center px-2 sm:px-4 lg:px-6">
-      {/* ======================================================== */}
-      {/* 1. TOP ARCADE MATCH HEADER */}
-      <div className="w-full mb-2 sm:mb-3 rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border border-white/10 p-2 sm:p-3 shadow-2xl backdrop-blur-xl">
-        {/* Desktop / Tablet Layout (>= sm) */}
-        <div className="hidden sm:flex items-center justify-between gap-2 sm:gap-4">
-          {/* Quick Exit/Surrender Button */}
+    <div className="w-full max-w-5xl mx-auto flex flex-col items-center gap-2.5 px-1 sm:px-3">
+      {/* =================================================================== */}
+      {/* SINGLE UNIFIED CONSOLE ARENA HUD BAR (No Stacked Bars!)             */}
+      {/* =================================================================== */}
+      <div className="w-full console-bezel rounded-2xl px-2.5 sm:px-4 py-2 flex items-center justify-between gap-2">
+        {/* Left: Exit + Room Code / Solo Tag */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             onClick={() => {
               soundService.playClick();
               onLeaveRoom();
             }}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-violet-600/40 hover:bg-violet-600/70 border border-violet-400/60 text-white font-['Outfit'] font-black text-xs sm:text-sm active:scale-95 transition shrink-0 shadow-md shadow-violet-600/30 touch-manipulation"
-            title="Exit match and return to arcade library"
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-violet-600/35 hover:bg-violet-600/60 border border-violet-400/50 text-white font-['Outfit'] font-black text-xs active:scale-95 transition cursor-pointer"
+            title="Exit to Arcade Library"
           >
-            <ArrowLeft className="w-4 h-4 text-violet-300 stroke-[3]" />
-            <span>Arcade</span>
+            <ArrowLeft className="w-3.5 h-3.5 text-violet-200 stroke-[3]" />
+            <span>Exit</span>
           </button>
-          
-          {/* Player 1 Quick Pill */}
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-            <div className="relative shrink-0">
-              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-amber-500/20 border-2 border-amber-400 flex items-center justify-center text-xl sm:text-2xl shadow-lg shadow-amber-500/20">
-                {p1?.avatarId || '👤'}
-              </div>
-              {p1Score > p2Score && (
-                <div className="absolute -top-1.5 -left-1 p-0.5 rounded-full bg-amber-400 text-slate-950 shadow-md">
-                  <Trophy className="w-3 h-3 fill-current" />
-                </div>
-              )}
+
+          {!isSolo && !isBotPlaying && (
+            <button
+              onClick={handleCopyCode}
+              className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900 border border-white/10 hover:border-cyan-400 text-[11px] font-mono font-bold text-cyan-300 transition cursor-pointer"
+              title="Copy room invite code"
+            >
+              <span>{room.roomId}</span>
+              {copiedCode ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3 text-slate-400" />}
+            </button>
+          )}
+        </div>
+
+        {/* Center: Clean LED Versus Scoreboard OR Solo Title */}
+        {isSolo ? (
+          <div className="flex items-center gap-2 px-4 py-1 rounded-xl led-well border border-violet-500/30">
+            <span className="text-xs">🕹️</span>
+            <span className="font-['Outfit'] font-black text-sm text-white tracking-wide">{game.title}</span>
+            <span className="text-[10px] font-mono font-bold text-violet-300 px-1.5 py-0.5 rounded bg-violet-500/20">SOLO</span>
+          </div>
+        ) : (
+          <div className="flex items-center gap-1.5 sm:gap-3 px-2.5 sm:px-4 py-1 rounded-xl led-well border border-white/10">
+            {/* P1 */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-base sm:text-lg leading-none">{p1?.avatarId || '👤'}</span>
+              <span className="hidden md:inline text-xs font-['Outfit'] font-black text-amber-300 max-w-[85px] truncate">
+                {p1?.uid === playerUid ? 'YOU' : p1?.nickname || 'P1'}
+              </span>
+              <span className="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-300 font-['Outfit'] font-black text-base sm:text-lg leading-none tabular-nums">
+                {p1Score}
+              </span>
             </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs sm:text-sm font-black text-white truncate font-['Outfit']">
-                  {p1?.nickname || 'Player 1'}
-                </span>
-                {p1?.uid === playerUid && (
-                  <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-amber-500/20 text-amber-300 font-bold font-mono border border-amber-500/30">
-                    YOU
-                  </span>
-                )}
-              </div>
-              <div className="text-[10px] text-amber-400/80 font-mono font-bold tracking-wider">
-                {p1Score > p2Score ? 'LEADING (+1)' : p1Score === p2Score ? 'TIED' : 'TRAILING'}
-              </div>
+
+            {/* Center Round */}
+            <div className="flex flex-col items-center px-1 sm:px-2">
+              <span className="text-[9px] font-mono font-black text-violet-300 tracking-wider uppercase leading-none">
+                R{room.currentRound}/{room.maxRounds}
+              </span>
+              <span className="hidden sm:block text-[10px] font-['Outfit'] font-bold text-slate-400 truncate max-w-[115px] mt-0.5">
+                {game.title}
+              </span>
             </div>
-            <div className="px-3 py-1 rounded-xl bg-slate-950 border border-amber-500/40 text-2xl sm:text-3xl font-black font-['Outfit'] text-amber-400 tabular-nums shadow-inner">
-              {p1Score}
+
+            {/* P2 */}
+            <div className="flex items-center gap-1.5">
+              <span className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 font-['Outfit'] font-black text-base sm:text-lg leading-none tabular-nums">
+                {p2Score}
+              </span>
+              <span className="hidden md:inline text-xs font-['Outfit'] font-black text-cyan-300 max-w-[85px] truncate">
+                {p2?.uid === playerUid ? 'YOU' : p2?.nickname || 'CyberBot'}
+              </span>
+              <span className="text-base sm:text-lg leading-none">{p2?.avatarId || '🤖'}</span>
             </div>
           </div>
+        )}
 
-          {/* Match Stage & Round Info */}
-          <div className="flex flex-col items-center px-2 shrink-0">
-            <div className="px-2.5 py-0.5 rounded-full bg-violet-500/25 border border-violet-400/40 text-[10px] font-black text-violet-300 font-mono tracking-widest uppercase mb-0.5 flex items-center gap-1">
-              <Zap className="w-2.5 h-2.5 text-violet-400 animate-pulse" />
-              <span>ROUND {room.currentRound} / {room.maxRounds}</span>
+        {/* Right: Quick Controls (Bot Skill, QR/2P Test, Sound) */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {!isSolo && isBotPlaying && (
+            <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-slate-950 border border-cyan-500/30">
+              {(['casual', 'pro', 'master'] as BotDifficulty[]).map((diff) => (
+                <button
+                  key={diff}
+                  onClick={() => {
+                    soundService.playClick();
+                    onSetBotDifficulty(diff);
+                  }}
+                  title={`Bot AI: ${diff}`}
+                  className={`px-2 py-1 rounded-lg text-[10px] font-mono font-black uppercase transition cursor-pointer ${
+                    botDifficulty === diff
+                      ? diff === 'master'
+                        ? 'bg-rose-500 text-white shadow'
+                        : diff === 'pro'
+                        ? 'bg-amber-400 text-slate-950 shadow'
+                        : 'bg-emerald-400 text-slate-950 shadow'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <span className="sm:hidden">{diff[0]}</span>
+                  <span className="hidden sm:inline">{diff}</span>
+                </button>
+              ))}
             </div>
-            <span className="text-xs sm:text-sm font-black text-slate-400 font-['Outfit'] tracking-wider">
-              {game.title}
+          )}
+
+          {!isSolo && !isBotPlaying && onShowQR && (
+            <button
+              onClick={onShowQR}
+              className="w-8 h-8 rounded-xl bg-slate-900 border border-slate-700 hover:border-cyan-400 text-cyan-300 flex items-center justify-center transition cursor-pointer"
+              title="Room QR Invite"
+            >
+              <QrCode className="w-4 h-4" />
+            </button>
+          )}
+
+          {!isSolo && !isBotPlaying && onOpenTestWindow && (
+            <button
+              onClick={onOpenTestWindow}
+              className="hidden md:flex w-8 h-8 rounded-xl bg-slate-900 border border-slate-700 hover:border-cyan-400 text-cyan-300 items-center justify-center transition cursor-pointer"
+              title="Dual Window 2P Test"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          <button
+            onClick={onToggleMute}
+            className={`w-8 h-8 rounded-xl border flex items-center justify-center transition cursor-pointer ${
+              isMuted
+                ? 'bg-rose-500/20 border-rose-500/50 text-rose-300'
+                : 'bg-slate-900 border-slate-700 text-slate-200 hover:text-white'
+            }`}
+            title={isMuted ? 'Unmute Sound' : 'Mute Sound'}
+          >
+            {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Incoming Reaction Banner */}
+      {incomingOppEmote && (
+        <div className="px-4 py-1 rounded-full bg-cyan-950/90 border border-cyan-400/60 text-cyan-200 text-xs font-mono font-bold shadow-lg animate-bounce">
+          {p2?.uid === playerUid ? p1?.nickname : p2?.nickname}: <span className="text-base ml-1">{incomingOppEmote}</span>
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* FULL-FOCUS CENTERED GAME STAGE (Zero Cramped Sidebars!)            */}
+      {/* =================================================================== */}
+      <div className="w-full flex flex-col items-center justify-center">
+        {children}
+      </div>
+
+      {/* =================================================================== */}
+      {/* COMPACT BOTTOM CONSOLE TRAY (Reactions + Live Bot Feed)             */}
+      {/* =================================================================== */}
+      {!isSolo && (
+        <div className="w-full max-w-2xl console-bezel rounded-2xl px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          {/* Bot Speech or Match Info */}
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <Bot className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+            <span className="text-[11px] font-mono text-slate-300 italic truncate">
+              {isBotPlaying ? `"${botSpeech.text}"` : `Live 60Hz P2P Match • ${game.title}`}
             </span>
           </div>
 
-          {/* Player 2 / CyberBot Quick Pill */}
-          <div className="flex items-center justify-end gap-2 sm:gap-3 min-w-0 flex-1 text-right">
-            <div className="px-3 py-1 rounded-xl bg-slate-950 border border-cyan-500/40 text-2xl sm:text-3xl font-black font-['Outfit'] text-cyan-400 tabular-nums shadow-inner">
-              {p2Score}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-end gap-1.5">
-                {p2?.uid === playerUid && (
-                  <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-cyan-500/20 text-cyan-300 font-bold font-mono border border-cyan-500/30">
-                    YOU
-                  </span>
-                )}
-                <span className="text-xs sm:text-sm font-black text-white truncate font-['Outfit']">
-                  {p2?.nickname || 'CyberBot AI'}
-                </span>
-              </div>
-              <div className="text-[10px] text-cyan-400/80 font-mono font-bold tracking-wider">
-                {isBotPlaying ? `AI • ${botDifficulty.toUpperCase()}` : 'RIVAL'}
-              </div>
-            </div>
-            <div className="relative shrink-0">
-              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-cyan-500/20 border-2 border-cyan-400 flex items-center justify-center text-xl sm:text-2xl shadow-lg shadow-cyan-500/20">
-                {p2?.avatarId || '🤖'}
-              </div>
-              {p2Score > p1Score && (
-                <div className="absolute -top-1.5 -right-1 p-0.5 rounded-full bg-cyan-400 text-slate-950 shadow-md">
-                  <Trophy className="w-3 h-3 fill-current" />
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Mobile Viewport-Optimized Scoreboard (< sm) */}
-        <div className="flex sm:hidden items-center justify-between gap-1.5">
-          <button
-            onClick={() => {
-              soundService.playClick();
-              onLeaveRoom();
-            }}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-violet-600/40 border border-violet-400/50 text-white font-['Outfit'] font-black text-xs active:scale-95 transition shrink-0"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 text-violet-300 stroke-[3]" />
-            <span>Arcade</span>
-          </button>
-
-          {/* Compact Duel Center Scores */}
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1">
-              <span className="text-sm">{p1?.avatarId || '👤'}</span>
-              <span className="text-lg font-black font-['Outfit'] text-amber-400 tabular-nums">{p1Score}</span>
-            </div>
-
-            <div className="px-2 py-0.5 rounded-full bg-slate-950 border border-white/10 text-[9px] font-mono text-slate-300 font-bold">
-              R{room.currentRound}/{room.maxRounds}
-            </div>
-
-            <div className="flex items-center gap-1">
-              <span className="text-lg font-black font-['Outfit'] text-cyan-400 tabular-nums">{p2Score}</span>
-              <span className="text-sm">{p2?.avatarId || '🤖'}</span>
-            </div>
-          </div>
-
-          <div className="text-[10px] font-mono font-bold text-slate-400 uppercase truncate max-w-[70px]">
-            {game.title}
-          </div>
-        </div>
-      </div>
-
-      {/* ======================================================== */}
-      {/* 2. MAIN COMBAT STAGE (3-Column Desktop / Full-Width Mobile) */}
-      {/* ======================================================== */}
-      <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        
-        {/* LEFT FLANK: Player Command Station (Hidden on small screens) */}
-        <div className="hidden lg:flex lg:col-span-2 flex-col gap-3 shrink-0">
-          {/* Player Battle Card */}
-          <div className="rounded-3xl bg-slate-950/80 border border-white/10 p-4 shadow-xl backdrop-blur-md">
-            <div className="flex items-center gap-3 mb-3">
-              <div className="w-14 h-14 rounded-2xl bg-amber-500/20 border-2 border-amber-400 flex items-center justify-center text-3xl shadow-lg shadow-amber-500/20">
-                {p1?.avatarId || '👤'}
-              </div>
-              <div>
-                <div className="text-base font-black text-white font-['Outfit'] truncate">
-                  {p1?.nickname || 'Fighter 1'}
-                </div>
-                <div className="text-xs text-amber-400 font-mono font-bold flex items-center gap-1">
-                  <Flame className="w-3.5 h-3.5 fill-current" />
-                  <span>STREAK: {realStreak}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Live Stats */}
-            <div className="grid grid-cols-2 gap-2 text-center text-xs font-mono mb-3">
-              <div className="p-2 rounded-xl bg-slate-900 border border-white/5">
-                <div className="text-slate-400 text-[10px]">CURRENT LEAD</div>
-                <div className="text-amber-400 font-black text-sm">
-                  {p1Score >= p2Score ? `+${p1Score - p2Score}` : `-${p2Score - p1Score}`}
-                </div>
-              </div>
-              <div className="p-2 rounded-xl bg-slate-900 border border-white/5">
-                <div className="text-slate-400 text-[10px]">WIN RATE</div>
-                <div className="text-emerald-400 font-black text-sm">{realWinRate}%</div>
-              </div>
-            </div>
-
-            {/* Quick Emote Reactions */}
-            <div className="pt-2 border-t border-white/10">
-              <div className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider mb-2">
-                Send Reaction
-              </div>
-              <div className="flex items-center justify-between gap-1">
-                {['🔥', '😎', '⚡', '👏', '💥'].map((emoji) => (
-                  <button
-                    key={emoji}
-                    onClick={() => handleSendEmote(emoji)}
-                    className="w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 flex items-center justify-center text-lg hover:scale-110 active:scale-95 transition shadow"
-                  >
-                    {emoji}
-                  </button>
-                ))}
-              </div>
-              {activeTaunt && (
-                <div className="mt-2 text-center py-1 rounded-lg bg-amber-500/20 text-amber-300 text-xs font-bold animate-bounce">
-                  Reaction sent: {activeTaunt}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Quick Match Controls */}
-          <div className="rounded-3xl bg-slate-950/80 border border-white/10 p-3 shadow-xl backdrop-blur-md flex items-center justify-between">
-            <button
-              onClick={onToggleMute}
-              className={`p-2.5 rounded-xl border flex items-center gap-1.5 text-xs font-bold transition ${
-                isMuted
-                  ? 'bg-rose-500/20 border-rose-500/50 text-rose-300'
-                  : 'bg-slate-900 border-white/10 text-slate-300 hover:text-white'
-              }`}
-            >
-              {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-              <span>{isMuted ? 'Muted' : 'Sound ON'}</span>
-            </button>
-
-            <button
-              onClick={onLeaveRoom}
-              className="p-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 text-xs font-bold flex items-center gap-1.5 transition active:scale-95"
-            >
-              <Flag className="w-4 h-4" />
-              <span>Surrender</span>
-            </button>
-          </div>
-        </div>
-
-        {/* CENTER COLUMN: The Active Game Stage (Expanded & Tactile) */}
-        <div className="lg:col-span-8 w-full flex flex-col items-center justify-center min-h-[420px]">
-          {incomingOppEmote && (
-            <div className="mb-2 px-4 py-1.5 rounded-full bg-cyan-950/90 border border-cyan-400/60 text-cyan-200 text-xs font-mono font-bold shadow-lg animate-bounce">
-              {p2?.uid === playerUid ? p1?.nickname : p2?.nickname} reacted: <span className="text-lg ml-1">{incomingOppEmote}</span>
-            </div>
-          )}
-          <div className="w-full flex flex-col items-center">
-            {children}
-          </div>
-
-          {/* MOBILE COMBAT COMMAND DECK (<lg only) */}
-          <div className="flex lg:hidden w-full max-w-xl flex-col gap-3 mt-5 px-1">
-            {/* Emote Reaction Bar */}
-            <div className="p-3 rounded-2xl bg-slate-950/80 border border-white/10 flex items-center justify-between gap-1 shadow-lg backdrop-blur-md">
-              <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider pl-1">
-                React:
-              </span>
-              <div className="flex items-center gap-1.5">
-                {['🔥', '😎', '⚡', '👏', '💥'].map((emoji) => (
-                  <button
-                    key={emoji}
-                    onClick={() => handleSendEmote(emoji)}
-                    className="w-10 h-10 rounded-xl bg-slate-900 border border-white/10 flex items-center justify-center text-xl hover:scale-110 active:scale-95 transition shadow-sm"
-                  >
-                    {emoji}
-                  </button>
-                ))}
-              </div>
-            </div>
+          {/* Quick Emotes */}
+          <div className="flex items-center gap-1 shrink-0">
             {activeTaunt && (
-              <div className="text-center py-1.5 rounded-xl bg-amber-500/20 text-amber-300 text-xs font-bold animate-bounce border border-amber-500/30">
-                Reaction Sent: {activeTaunt}
-              </div>
-            )}
-
-            {/* CyberBot Speech & Difficulty Bar (if playing vs Bot) */}
-            {isBotPlaying && (
-              <div className="p-3 rounded-2xl bg-slate-950/80 border border-cyan-500/30 shadow-lg backdrop-blur-md">
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[10px] font-mono font-bold text-cyan-400 flex items-center gap-1">
-                    <Bot className="w-3.5 h-3.5" />
-                    <span>CYBERBOT v2.4</span>
-                  </span>
-                  <div className="flex gap-1">
-                    {(['casual', 'pro', 'master'] as BotDifficulty[]).map((diff) => (
-                      <button
-                        key={diff}
-                        onClick={() => onSetBotDifficulty(diff)}
-                        className={`px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold uppercase transition ${
-                          botDifficulty === diff
-                            ? 'bg-cyan-500 text-slate-950 font-black shadow-sm'
-                            : 'bg-slate-900 text-slate-400 border border-white/5'
-                        }`}
-                      >
-                        {diff}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <p className="text-xs text-slate-300 italic">"{botSpeech.text}"</p>
-              </div>
-            )}
-
-            {/* Mobile Surrender & Sound Actions */}
-            <div className="flex items-center justify-between gap-2">
-              <button
-                onClick={onToggleMute}
-                className={`flex-1 py-2.5 px-3 rounded-xl border flex items-center justify-center gap-2 text-xs font-bold font-mono transition ${
-                  isMuted
-                    ? 'bg-rose-500/20 border-rose-500/50 text-rose-300'
-                    : 'bg-slate-900 border-white/10 text-slate-300'
-                }`}
-              >
-                {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-                <span>{isMuted ? 'Muted' : 'Sound ON'}</span>
-              </button>
-
-              <button
-                onClick={onLeaveRoom}
-                className="flex-1 py-2.5 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 text-xs font-bold font-mono flex items-center justify-center gap-2 transition active:scale-95"
-              >
-                <Flag className="w-4 h-4" />
-                <span>Surrender</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* RIGHT FLANK: CyberBot AI Core / Opponent Station (Hidden on small screens) */}
-        <div className="hidden lg:flex lg:col-span-2 flex-col gap-3 shrink-0">
-          <div className="rounded-3xl bg-slate-950/80 border border-cyan-500/20 p-4 shadow-xl backdrop-blur-md relative overflow-hidden">
-            {/* Ambient cyber glow */}
-            <div className="absolute top-0 right-0 w-32 h-32 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
-
-            <div className="flex items-center gap-3 mb-3">
-              <div className="relative">
-                <div className="w-14 h-14 rounded-2xl bg-cyan-500/20 border-2 border-cyan-400 flex items-center justify-center text-3xl shadow-lg shadow-cyan-500/30">
-                  {p2?.avatarId || '🤖'}
-                </div>
-                <div className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-400 border-2 border-slate-950 animate-ping" />
-                <div className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-400 border-2 border-slate-950" />
-              </div>
-              <div>
-                <div className="text-base font-black text-white font-['Outfit'] truncate">
-                  {p2?.nickname || 'CyberBot AI'}
-                </div>
-                <div className="text-xs text-cyan-400 font-mono font-bold flex items-center gap-1">
-                  <Bot className="w-3.5 h-3.5" />
-                  <span>NEURAL CORE v2.4</span>
-                </div>
-              </div>
-            </div>
-
-            {/* CyberBot Speech Bubble */}
-            <div className="p-3 rounded-2xl bg-slate-900/90 border border-cyan-500/30 shadow-inner mb-3 relative">
-              <div className="text-[10px] font-mono font-bold text-cyan-400 uppercase tracking-wider mb-1 flex items-center gap-1">
-                <Sparkles className="w-3 h-3 text-cyan-300" />
-                <span>AI Live Feed</span>
-              </div>
-              <p className="text-xs text-slate-200 font-medium italic">
-                "{botSpeech.text}"
-              </p>
-            </div>
-
-            {/* AI Difficulty Selector (If playing vs Bot) */}
-            {isBotPlaying && (
-              <div className="pt-2 border-t border-white/10">
-                <div className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center justify-between">
-                  <span>AI Difficulty</span>
-                  <span className="text-cyan-400 font-bold uppercase">{botDifficulty}</span>
-                </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {(['casual', 'pro', 'master'] as BotDifficulty[]).map((diff) => (
-                    <button
-                      key={diff}
-                      onClick={() => onSetBotDifficulty(diff)}
-                      className={`py-1.5 px-2 rounded-xl text-[11px] font-black uppercase font-mono tracking-wider transition ${
-                        botDifficulty === diff
-                          ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/30 font-extrabold'
-                          : 'bg-slate-900 text-slate-400 hover:text-white border border-white/5'
-                      }`}
-                    >
-                      {diff}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Connection Ping */}
-            <div className="mt-3 flex items-center justify-between text-[11px] font-mono text-slate-400 pt-2 border-t border-white/5">
-              <span>Sync Protocol</span>
-              <span className="text-emerald-400 font-bold flex items-center gap-1">
-                <Shield className="w-3 h-3" />
-                WebRTC 60Hz
+              <span className="text-[10px] font-mono font-bold text-amber-300 mr-1 animate-pulse">
+                Sent {activeTaunt}
               </span>
-            </div>
+            )}
+            {['🔥', '😎', '⚡', '👏', '💥'].map((emoji) => (
+              <button
+                key={emoji}
+                onClick={() => handleSendEmote(emoji)}
+                className="w-7 h-7 rounded-lg bg-slate-900 hover:bg-slate-800 border border-white/10 flex items-center justify-center text-sm hover:scale-110 active:scale-95 transition cursor-pointer"
+              >
+                {emoji}
+              </button>
+            ))}
           </div>
         </div>
-
-      </div>
+      )}
     </div>
   );
 };
