@@ -684,11 +684,13 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
         </div>
       </div>
 
-      {/* Main Flappy Spidey Canvas Stage */}
+      {/* Main Flappy Spidey Canvas Stage — exact 460x600 ratio, zero stretching */}
       <div
         onPointerDown={() => handleFlapRef.current()}
-        className="w-full aspect-[3/4] h-[58vh] min-h-[420px] max-h-[600px] rounded-3xl overflow-hidden shadow-2xl border-4 border-rose-500/40 cursor-pointer touch-none select-none relative bg-slate-950"
+        className="rounded-3xl overflow-hidden shadow-2xl border-4 border-rose-500/40 cursor-pointer touch-none select-none relative bg-slate-950 mx-auto"
         style={{
+          width: 'min(100%, calc(58dvh * 460 / 600), 420px)',
+          aspectRatio: '460 / 600',
           boxShadow: '0 0 50px rgba(225, 29, 72, 0.25), 0 25px 70px rgba(0, 0, 0, 0.8)'
         }}
       >

@@ -35,13 +35,7 @@ export const RPSView: React.FC<RPSViewProps> = ({ room, playerUid, onDispatchAct
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const isWinner = gameState.roundWinner === playerUid;
-  const isLoser  = gameState.roundWinner && gameState.roundWinner !== playerUid && gameState.roundWinner !== 'draw';
   const isDraw   = gameState.roundWinner === 'draw';
-
-  // Scores
-  const p1Wins = room.scores[playerUid] ?? gameState.roundScores?.[playerUid] ?? 0;
-  const p2Wins = opponentUid ? (room.scores[opponentUid] ?? gameState.roundScores?.[opponentUid] ?? 0) : 0;
-  const targetWins = room.maxRounds || gameState.targetWins || 3;
 
   useEffect(() => {
     if (gameState.phase === 'revealed') {
@@ -109,35 +103,8 @@ export const RPSView: React.FC<RPSViewProps> = ({ room, playerUid, onDispatchAct
     myCommit ? '🔒 Choice locked! Waiting for rival...' : 'Pick your weapon below ↓';
 
   return (
-    <div className="w-full max-w-2xl mx-auto flex flex-col items-center select-none gap-3 px-2">
-
-      {/* Score Row — pip-based */}
-      <div className="w-full flex items-center justify-between px-4 py-2.5 rounded-2xl bg-slate-900/90 border border-slate-700/60 shadow-md">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-black font-mono text-amber-400 truncate max-w-[80px]">YOU</span>
-          <div className="flex gap-1">
-            {Array.from({ length: targetWins }).map((_, i) => (
-              <div key={i} className={`w-4 h-4 rounded-full border-2 transition-all ${i < p1Wins ? 'bg-amber-400 border-amber-300 shadow-[0_0_8px_#f59e0b]' : 'bg-slate-800 border-slate-700'}`} />
-            ))}
-          </div>
-        </div>
-
-        <div className="flex flex-col items-center">
-          <span className="text-[10px] font-black font-mono text-violet-400 tracking-widest">ROUND {gameState.roundNumber || 1}</span>
-          <span className="text-[9px] font-mono text-slate-500">BEST OF {targetWins * 2 - 1}</span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <div className="flex gap-1">
-            {Array.from({ length: targetWins }).map((_, i) => (
-              <div key={i} className={`w-4 h-4 rounded-full border-2 transition-all ${i < p2Wins ? 'bg-cyan-400 border-cyan-300 shadow-[0_0_8px_#06b6d4]' : 'bg-slate-800 border-slate-700'}`} />
-            ))}
-          </div>
-          <span className="text-xs font-black font-mono text-cyan-400 truncate max-w-[80px]">{opponent?.nickname || 'RIVAL'}</span>
-        </div>
-      </div>
-
-      {/* Main Clash Arena */}
+    <div className="w-full max-w-2xl mx-auto flex flex-col items-center select-none gap-3 px-1">
+      {/* Main Clash Arena (Score lives in ArenaStage top bar) */}
       <div
         className={`w-full rounded-3xl border-2 overflow-hidden shadow-2xl relative transition-all duration-300 ${resultBg}`}
         style={{ background: 'linear-gradient(160deg, #0d081f 0%, #170d36 50%, #0a0518 100%)' }}

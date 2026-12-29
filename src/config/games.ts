@@ -124,7 +124,7 @@ export const GAMES_CATALOG: GameMetadata[] = [
   },
   {
     id: 'pong',
-    title: 'Air Hockey Duel',
+    title: 'Pong Battle',
     tagline: 'Hit the puck into your rival’s goal',
     howToPlay: 'Slide your paddle anywhere in your half to block shots and smash the puck into the top goal.',
     category: 'physics',
@@ -139,7 +139,7 @@ export const GAMES_CATALOG: GameMetadata[] = [
   },
   {
     id: 'tapfrenzy',
-    title: 'Tap Tug-of-War',
+    title: 'Tap Frenzy',
     tagline: 'Tap fast to push the beam over',
     howToPlay: 'Tap the big button as fast as you can! Push the center orb all the way to your rival’s side.',
     category: 'reflex',

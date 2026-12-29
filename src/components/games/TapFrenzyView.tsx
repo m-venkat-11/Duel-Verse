@@ -578,63 +578,25 @@ export const TapFrenzyView: React.FC<TapFrenzyViewProps> = ({ room, playerUid, b
     return () => clearInterval(id);
   }, [isHost, isBotPlaying, p1Uid, p2Uid, gameState.roundWinner]);
 
-  const p1Wins = room.scores[p1Uid] ?? gameState.scores?.[p1Uid] ?? 0;
-  const p2Wins = room.scores[p2Uid] ?? gameState.scores?.[p2Uid] ?? 0;
-  const targetWins = room.maxRounds || gameState.targetWins || 3;
-
   const cpsMax = 12;
   const cpsBars = Math.min(cpsMax, myCps);
   const isOvertime = timeLeft === 0 && gameState.roundWinner === null;
   const isLastSeconds = timeLeft <= 5 && timeLeft > 0 && gameState.roundWinner === null;
 
   return (
-    <div className="w-full max-w-2xl mx-auto flex flex-col items-center select-none gap-2.5 px-2">
-      {/* Top Match & Timer Header */}
-      <div className="w-full flex items-center justify-between px-3.5 py-2 rounded-2xl bg-slate-900/90 border border-slate-700/60 text-xs font-black font-mono shadow-md backdrop-blur-md">
-        <div className="flex items-center gap-2">
-          <span className="text-amber-400 truncate max-w-[75px]">{p1Nickname}</span>
-          <div className="flex gap-1">
-            {Array.from({ length: targetWins }).map((_, i) => (
-              <div
-                key={i}
-                className={`w-3 h-3 rounded-full border transition-all ${
-                  i < p1Wins
-                    ? 'bg-amber-400 border-amber-300 shadow-[0_0_6px_#f59e0b]'
-                    : 'bg-slate-800 border-slate-700'
-                }`}
-              />
-            ))}
-          </div>
-        </div>
-
-        <div
-          className={`flex items-center gap-1.5 px-3 py-1 rounded-full border font-mono text-[11px] ${
-            isOvertime
-              ? 'border-rose-500 bg-rose-500/20 text-rose-300 animate-pulse'
-              : isLastSeconds
-              ? 'border-amber-500 bg-amber-500/20 text-amber-300 animate-pulse'
-              : 'border-violet-500/40 bg-violet-600/20 text-violet-300'
-          }`}
-        >
-          <Clock className="w-3.5 h-3.5" />
-          <span>{isOvertime ? 'SUDDEN DEATH!' : `${timeLeft}s • R${gameState.roundNumber || 1}`}</span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <div className="flex gap-1">
-            {Array.from({ length: targetWins }).map((_, i) => (
-              <div
-                key={i}
-                className={`w-3 h-3 rounded-full border transition-all ${
-                  i < p2Wins
-                    ? 'bg-cyan-400 border-cyan-300 shadow-[0_0_6px_#06b6d4]'
-                    : 'bg-slate-800 border-slate-700'
-                }`}
-              />
-            ))}
-          </div>
-          <span className="text-cyan-400 truncate max-w-[75px]">{p2Nickname}</span>
-        </div>
+    <div className="w-full max-w-2xl mx-auto flex flex-col items-center select-none gap-2.5 px-1">
+      {/* Slim Timer Pill (Score lives in ArenaStage top bar) */}
+      <div
+        className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full border font-mono text-xs font-bold ${
+          isOvertime
+            ? 'border-rose-500 bg-rose-500/20 text-rose-300 animate-pulse'
+            : isLastSeconds
+            ? 'border-amber-500 bg-amber-500/20 text-amber-300 animate-pulse'
+            : 'border-violet-500/40 bg-violet-600/20 text-violet-200'
+        }`}
+      >
+        <Clock className="w-3.5 h-3.5" />
+        <span>{isOvertime ? 'Sudden Death!' : `${timeLeft}s Left`}</span>
       </div>
 
       {/* 60 FPS Plasma Beam Clash Canvas */}

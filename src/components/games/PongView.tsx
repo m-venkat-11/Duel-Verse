@@ -5,7 +5,7 @@ import { CanvasManager } from '../../engine/core/CanvasManager';
 import { JuiceEngine } from '../../engine/core/JuiceEngine';
 import { soundService } from '../../services/sound';
 import { normalizeBotDifficulty, type BotDifficulty } from '../../engine/cyberBotAi';
-import { Trophy, ChevronLeft, ChevronRight, Zap } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Zap } from 'lucide-react';
 
 interface PongViewProps {
   room: AuthoritativeRoomState<any>;
@@ -598,34 +598,13 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
     };
   }, [bottomUid, topUid, oppUid, isBotPlaying, isHost, myNickname, oppNickname, playerUid]);
 
-  const myScore = room.scores[playerUid] || 0;
-  const oppScore = room.scores[oppUid] || 0;
-  const targetWins = room.maxRounds || room.gameState?.targetScore || 5;
-
   return (
-    <div className="w-full max-w-md mx-auto flex flex-col items-center select-none gap-2 px-1">
-      {/* Sleek Match Bar */}
-      <div className="w-full flex items-center justify-between px-3 py-1.5 rounded-2xl bg-slate-900/90 border border-white/10 text-xs font-mono font-bold shadow-md">
-        <div className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse" />
-          <span className="text-rose-300 font-['Outfit'] font-black truncate max-w-[100px]">{oppNickname}</span>
-          <span className="text-rose-400 font-black text-base">{oppScore}</span>
-        </div>
-
-        <div className="flex items-center gap-1 text-[11px] text-amber-400 font-bold px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30">
-          <Trophy className="w-3 h-3" />
-          <span>TO {targetWins}</span>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <span className="text-cyan-400 font-black text-base">{myScore}</span>
-          <span className="text-cyan-300 font-['Outfit'] font-black truncate max-w-[100px]">{myNickname} (YOU)</span>
-          <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse" />
-        </div>
-      </div>
-
-      {/* 2D Free Movement Air Mallet Court */}
-      <div className="w-full h-[50vh] min-h-[310px] max-h-[450px] aspect-[460/640] rounded-3xl overflow-hidden shadow-2xl border-4 border-slate-800 relative bg-[#042f2e] cursor-pointer">
+    <div className="w-full max-w-md mx-auto flex flex-col items-center select-none gap-2.5">
+      {/* 2D Free Movement Air Mallet Court — exact 460x640 ratio, zero stretching */}
+      <div
+        className="rounded-3xl overflow-hidden shadow-2xl border-4 border-slate-800 relative bg-[#042f2e] cursor-pointer mx-auto"
+        style={{ width: 'min(100%, calc(56dvh * 460 / 640), 390px)', aspectRatio: '460 / 640' }}
+      >
         <canvas
           ref={canvasRef}
           style={{ touchAction: 'none' }}

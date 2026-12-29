@@ -5,6 +5,7 @@ interface GameArtworkProps {
   className?: string;
   size?: 'sm' | 'md' | 'lg' | 'hero';
   showBadge?: boolean;
+  fill?: boolean;
 }
 
 const COVER_MAP: Record<string, { image: string; fallbackGradient: string; title: string }> = {
@@ -36,12 +37,12 @@ const COVER_MAP: Record<string, { image: string; fallbackGradient: string; title
   tictactoe: {
     image: '/assets/tictactoe_cover.jpg',
     fallbackGradient: 'from-pink-600 via-rose-500 to-amber-500',
-    title: 'Tic-Tac-Toe Duel'
+    title: 'Tic-Tac-Toe+'
   },
   rps: {
     image: '/assets/rps_cover.jpg',
     fallbackGradient: 'from-amber-600 via-orange-500 to-red-600',
-    title: 'RPS Showdown'
+    title: 'Rock Paper Scissors'
   },
   memorymatch: {
     image: '/assets/memory_match_cover.jpg',
@@ -91,35 +92,33 @@ const COVER_MAP: Record<string, { image: string; fallbackGradient: string; title
   cybersudoku: {
     image: '/assets/cyber_sudoku_cover.jpg',
     fallbackGradient: 'from-indigo-600 via-violet-600 to-cyan-500',
-    title: 'Cyber Sudoku'
+    title: 'Sudoku'
   }
 };
 
 export const GameArtwork: React.FC<GameArtworkProps> = ({
   gameId,
   className = '',
-  showBadge = true
+  showBadge = true,
+  fill = false
 }) => {
   const [hasError, setHasError] = useState(false);
   const data = COVER_MAP[gameId] || COVER_MAP.obstaclerush;
   const isSolo =
     gameId === 'flappyspidey' ||
     gameId === 'cyber2048' ||
-    gameId === 'cybersudoku' ||
-    gameId.includes('spidey') ||
-    gameId.includes('2048') ||
-    gameId.includes('sudoku');
+    gameId === 'cybersudoku';
 
   return (
     <div
-      className={`relative w-full aspect-[16/9] overflow-hidden rounded-xl border border-white/10 shadow-lg bg-slate-900 ${className}`}
+      className={`relative w-full ${fill ? 'h-full' : 'aspect-[16/9]'} overflow-hidden rounded-xl bg-slate-900 ${className}`}
     >
       {!hasError ? (
         <img
           src={data.image}
           alt={data.title}
           onError={() => setHasError(true)}
-          className="w-full h-full object-cover object-center group-hover:scale-105 group-hover:brightness-110 transition-all duration-300 select-none"
+          className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300 select-none"
           loading="lazy"
         />
       ) : (
@@ -130,18 +129,18 @@ export const GameArtwork: React.FC<GameArtworkProps> = ({
         </div>
       )}
 
-      <div className="absolute inset-0 bg-gradient-to-t from-[#070b17]/90 via-transparent to-white/5 pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-white/5 pointer-events-none" />
 
       {showBadge && (
-        isSolo ? (
-          <div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-violet-950/90 backdrop-blur-md border border-violet-400/50 text-[9px] font-black uppercase tracking-wider text-violet-200 font-mono shadow-md">
-            🕹️ SOLO
-          </div>
-        ) : (
-          <div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/75 backdrop-blur-md border border-cyan-400/35 text-[9px] font-black uppercase tracking-wider text-cyan-200 font-mono shadow-md">
-            ⚔️ 1v1
-          </div>
-        )
+        <span
+          className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide backdrop-blur-md border shadow ${
+            isSolo
+              ? 'bg-violet-950/90 text-violet-200 border-violet-400/50'
+              : 'bg-black/75 text-cyan-200 border-cyan-400/40'
+          }`}
+        >
+          {isSolo ? 'Solo' : '1v1'}
+        </span>
       )}
     </div>
   );

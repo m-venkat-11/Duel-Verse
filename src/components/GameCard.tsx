@@ -8,21 +8,60 @@ interface GameCardProps {
   game: GameMetadata;
   isSelected?: boolean;
   onSelect: (gameId: string) => void;
-  onPlayVsAi?: (gameId: string) => void;
-  compact?: boolean;
+  variant?: 'default' | 'hero' | 'compact';
 }
 
 export const GameCard: React.FC<GameCardProps> = ({
   game,
   isSelected = false,
   onSelect,
-  compact = false
+  variant = 'default'
 }) => {
   const isSolo =
     game.category === 'solo' ||
     game.id === 'flappyspidey' ||
     game.id === 'cyber2048' ||
     game.id === 'cybersudoku';
+
+  if (variant === 'hero') {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          soundService.playClick();
+          onSelect(game.id);
+        }}
+        className="group relative w-full aspect-[16/9] rounded-2xl overflow-hidden text-left border border-white/10 hover:border-cyan-400/60 shadow-xl transition-all duration-200 hover:-translate-y-1 cursor-pointer bg-slate-900"
+      >
+        <GameArtwork gameId={game.id} fill showBadge={false} className="rounded-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#070b14]/95 via-[#070b14]/35 to-transparent pointer-events-none" />
+
+        <div className="absolute top-3 left-3 flex items-center gap-1.5">
+          <span className="px-2.5 py-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black uppercase tracking-wider shadow">
+            Hot
+          </span>
+          <span className="px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-white text-[10px] font-bold">
+            {isSolo ? 'Solo' : '1v1 / vs Bot'}
+          </span>
+        </div>
+
+        <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5 flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="font-['Outfit'] font-black text-xl sm:text-2xl text-white leading-tight truncate group-hover:text-cyan-300 transition-colors">
+              {game.title}
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-200/90 mt-0.5 line-clamp-1">
+              {game.tagline}
+            </p>
+          </div>
+
+          <span className="shrink-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-cyan-500 group-hover:bg-cyan-400 text-slate-950 flex items-center justify-center shadow-lg transition-transform group-hover:scale-105">
+            <Play className="w-5 h-5 fill-current ml-0.5" />
+          </span>
+        </div>
+      </button>
+    );
+  }
 
   return (
     <button
@@ -31,53 +70,50 @@ export const GameCard: React.FC<GameCardProps> = ({
         soundService.playClick();
         onSelect(game.id);
       }}
-      className={`group arcade-cartridge w-full text-left relative rounded-2xl overflow-hidden flex flex-col justify-between cursor-pointer ${
-        isSelected ? 'ring-2 ring-cyan-400 border-cyan-400 -translate-y-1' : ''
+      className={`group arcade-cartridge w-full text-left rounded-2xl overflow-hidden flex flex-col cursor-pointer ${
+        isSelected ? 'ring-2 ring-cyan-400 border-cyan-400' : ''
       }`}
     >
-      {/* Poster Image with Clean Bottom Vignette & Title */}
+      {/* Full-bleed 16:9 Artwork */}
       <div className="relative w-full">
         <GameArtwork
           gameId={game.id}
-          size={compact ? 'sm' : 'md'}
           showBadge={false}
-          className="rounded-none border-0 border-b border-white/10"
+          className="rounded-none border-0"
         />
 
-        {/* Single Clean Mode Badge */}
         <span
-          className={`absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wide shadow backdrop-blur-md border ${
+          className={`absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold tracking-wide shadow-md border ${
             isSolo
-              ? 'bg-violet-950/90 text-violet-200 border-violet-400/50'
-              : 'bg-black/75 text-cyan-200 border-cyan-400/40'
+              ? 'bg-violet-950/95 text-violet-100 border-violet-400/80'
+              : 'bg-slate-950/92 text-cyan-200 border-cyan-400/75'
           }`}
         >
-          {isSolo ? 'Solo' : '1v1 / vs Bot'}
+          {isSolo ? 'Solo' : '1v1'}
         </span>
-
-        {/* Title cleanly sitting over dark fade */}
-        <div className="absolute inset-x-0 bottom-0 px-3 pb-2.5 pt-8 bg-gradient-to-t from-[#070b17] via-[#070b17]/80 to-transparent">
-          <h3 className="font-['Outfit'] font-black text-lg text-white group-hover:text-cyan-300 transition-colors leading-tight truncate">
-            {game.title}
-          </h3>
-        </div>
       </div>
 
-      {/* Plain-English 1-Line Summary & 1 Clear Play CTA */}
-      <div className="p-3 pt-2 flex items-center justify-between gap-3 w-full">
-        <p className="text-xs text-slate-300 line-clamp-1 flex-1 font-medium">
-          {game.tagline}
-        </p>
+      {/* Clean Footer Below Thumbnail (Zero Clipping, High Readability) */}
+      <div className="p-3 sm:p-3.5 flex items-center justify-between gap-2.5 w-full">
+        <div className="min-w-0 flex-1">
+          <h3 className="font-['Outfit'] font-bold text-sm sm:text-base text-white group-hover:text-cyan-300 transition-colors leading-snug truncate">
+            {game.title}
+          </h3>
+          {variant !== 'compact' && (
+            <p className="text-xs text-slate-400 line-clamp-1 mt-0.5">
+              {game.tagline}
+            </p>
+          )}
+        </div>
 
         <span
-          className={`shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-['Outfit'] font-black text-xs transition ${
+          className={`shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-xl transition ${
             isSolo
-              ? 'bg-violet-600 group-hover:bg-violet-500 text-white'
+              ? 'bg-violet-600/90 group-hover:bg-violet-500 text-white'
               : 'bg-cyan-500 group-hover:bg-cyan-400 text-slate-950'
           }`}
         >
-          <Play className="w-3 h-3 fill-current" />
-          <span>Play</span>
+          <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
         </span>
       </div>
     </button>

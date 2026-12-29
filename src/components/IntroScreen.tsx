@@ -13,16 +13,16 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({ onEnter }) => {
     // Play initial subtle startup chime
     soundService.playCountdown?.(0);
 
-    // Smooth 2.4-second progress animation
+    // Smooth 1.8-second progress animation
     const startTime = Date.now();
-    const duration = 2400; // 2.4 seconds total intro duration
+    const duration = 1800;
 
     const progressInterval = setInterval(() => {
       const elapsed = Date.now() - startTime;
       const pct = Math.min(100, Math.round((elapsed / duration) * 100));
       setProgress(pct);
 
-      if (elapsed >= duration - 350) {
+      if (elapsed >= duration - 300) {
         setIsExiting(true);
       }
 
@@ -35,17 +35,19 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({ onEnter }) => {
     return () => clearInterval(progressInterval);
   }, [onEnter]);
 
-  const handleInstantSkip = () => {
+  const handleInstantSkip = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
     if (isExiting) return;
     setIsExiting(true);
-    setTimeout(onEnter, 250);
+    setTimeout(onEnter, 180);
   };
 
   return (
     <div
       onClick={handleInstantSkip}
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center p-6 bg-[#04060c] select-none cursor-pointer transition-all duration-500 overflow-hidden ${
-        isExiting ? 'opacity-0 scale-105 pointer-events-none' : 'opacity-100 scale-100'
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-center p-6 bg-[#070a12] select-none cursor-pointer transition-all duration-300 overflow-hidden ${
+        isExiting ? 'opacity-0 scale-105' : 'opacity-100 scale-100'
       }`}
     >
       {/* Background Animated Cyber Matrix & Radial Neon Atmosphere */}

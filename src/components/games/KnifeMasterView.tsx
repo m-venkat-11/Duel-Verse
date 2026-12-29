@@ -581,75 +581,59 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const p1Score = room.scores[p1Uid] ?? gameState?.scores?.[p1Uid] ?? 0;
-  const p2Score = room.scores[p2Uid] ?? gameState?.scores?.[p2Uid] ?? 0;
   const myKnives = isP1Local ? gameState?.p1KnivesLeft ?? 0 : gameState?.p2KnivesLeft ?? 0;
   const oppKnives = isP1Local ? gameState?.p2KnivesLeft ?? 0 : gameState?.p1KnivesLeft ?? 0;
 
   return (
-    <div className="w-full h-full flex flex-col items-center justify-center p-3 sm:p-4 select-none relative">
-      {/* Top Broadcast HUD */}
-      <div className="w-full max-w-[440px] flex items-center justify-between bg-slate-900/90 border border-white/10 rounded-2xl px-4 py-2 mb-2.5 shadow-xl">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center font-black text-amber-400 text-lg">
-            {p1Score}
-          </div>
-          <div className="flex flex-col">
-            <span className="text-[11px] font-black text-amber-300 tracking-wider uppercase truncate max-w-[100px]">
-              {p1Nickname}
-            </span>
-            <div className="flex items-center gap-0.5 mt-0.5">
-              {Array.from({ length: 7 }).map((_, i) => (
-                <span
-                  key={i}
-                  className={`w-1.5 h-3 rounded-sm transition-all ${
-                    i < (gameState?.p1KnivesLeft ?? 0) ? 'bg-amber-400 shadow-[0_0_6px_#fbbf24]' : 'bg-slate-800'
-                  }`}
-                />
-              ))}
-            </div>
+    <div className="w-full max-w-[440px] mx-auto flex flex-col items-center justify-center gap-2.5 select-none relative">
+      {/* Slim Knives Remaining Strip (Score lives in ArenaStage top bar) */}
+      <div className="w-full flex items-center justify-between bg-slate-900/90 border border-white/10 rounded-2xl px-3.5 py-2 shadow-lg">
+        <div className="flex flex-col gap-1">
+          <span className="text-[11px] font-bold text-amber-300 truncate max-w-[110px]">
+            {p1Uid === playerUid ? 'Your Knives' : p1Nickname}
+          </span>
+          <div className="flex items-center gap-1">
+            {Array.from({ length: 7 }).map((_, i) => (
+              <span
+                key={i}
+                className={`w-2 h-3 rounded-sm transition-all ${
+                  i < (gameState?.p1KnivesLeft ?? 0) ? 'bg-amber-400 shadow-[0_0_6px_#fbbf24]' : 'bg-slate-800'
+                }`}
+              />
+            ))}
           </div>
         </div>
 
-        <div className="flex flex-col items-center">
-          <span className="text-[10px] font-bold text-slate-400">
-            Round {room.currentRound} • First to {room.maxRounds}
-          </span>
-          <span className="text-xs font-black text-white mt-0.5">
-            {gameState?.roundWinner
-              ? gameState.roundWinner === playerUid
-                ? 'Round Won!'
-                : 'Opponent Cleared All!'
-              : 'Tap to Throw Knife'}
-          </span>
-        </div>
+        <span className="text-xs font-black text-slate-200 px-2.5 py-1 rounded-full bg-slate-800/90">
+          {gameState?.roundWinner
+            ? gameState.roundWinner === playerUid
+              ? 'Round Won!'
+              : 'Rival Cleared!'
+            : 'Avoid Blades'}
+        </span>
 
-        <div className="flex items-center gap-2.5">
-          <div className="flex flex-col items-end">
-            <span className="text-[11px] font-black text-sky-300 tracking-wider uppercase truncate max-w-[100px]">
-              {p2Nickname}
-            </span>
-            <div className="flex items-center gap-0.5 mt-0.5">
-              {Array.from({ length: 7 }).map((_, i) => (
-                <span
-                  key={i}
-                  className={`w-1.5 h-3 rounded-sm transition-all ${
-                    i < (gameState?.p2KnivesLeft ?? 0) ? 'bg-sky-400 shadow-[0_0_6px_#38bdf8]' : 'bg-slate-800'
-                  }`}
-                />
-              ))}
-            </div>
-          </div>
-          <div className="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-400/50 flex items-center justify-center font-black text-sky-400 text-lg">
-            {p2Score}
+        <div className="flex flex-col items-end gap-1">
+          <span className="text-[11px] font-bold text-sky-300 truncate max-w-[110px]">
+            {p2Uid === playerUid ? 'Your Knives' : isBotPlaying ? 'Computer' : p2Nickname}
+          </span>
+          <div className="flex items-center gap-1">
+            {Array.from({ length: 7 }).map((_, i) => (
+              <span
+                key={i}
+                className={`w-2 h-3 rounded-sm transition-all ${
+                  i < (gameState?.p2KnivesLeft ?? 0) ? 'bg-sky-400 shadow-[0_0_6px_#38bdf8]' : 'bg-slate-800'
+                }`}
+              />
+            ))}
           </div>
         </div>
       </div>
 
-      {/* Main Arena Canvas */}
+      {/* Main Arena Canvas — exact 440x470 ratio */}
       <div
         onPointerDown={handleThrow}
-        className="relative w-full max-w-[390px] aspect-[440/470] max-h-[52vh] bg-slate-950 rounded-3xl overflow-hidden border-2 border-white/10 shadow-[0_0_50px_rgba(15,23,42,0.9)] cursor-pointer active:scale-[0.99] transition-transform touch-none"
+        className="relative mx-auto bg-slate-950 rounded-3xl overflow-hidden border-2 border-white/10 shadow-[0_0_50px_rgba(15,23,42,0.9)] cursor-pointer active:scale-[0.99] transition-transform touch-none"
+        style={{ width: 'min(100%, calc(50dvh * 440 / 470), 400px)', aspectRatio: '440 / 470' }}
       >
         <canvas ref={canvasRef} className="w-full h-full block" />
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
-import { X, Copy, Check, Smartphone, Sparkles } from 'lucide-react';
+import { X, Copy, Check, Smartphone } from 'lucide-react';
 import { soundService } from '../services/sound';
 
 interface QRCodeModalProps {

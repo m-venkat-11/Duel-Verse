@@ -1423,27 +1423,24 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
     };
   }, [p1Uid, p2Uid, isHost, isBotPlaying, p1Nickname, p2Nickname, playerUid]);
 
-  const p1Score = room.scores[p1Uid] ?? gameState.scores?.[p1Uid] ?? 0;
-  const p2Score = room.scores[p2Uid] ?? gameState.scores?.[p2Uid] ?? 0;
-
   return (
     <div className="w-full max-w-2xl mx-auto flex flex-col items-center select-none gap-2.5 px-2">
-      {/* Compact Tank Armor & Powerup Strip */}
-      <div className="flex items-center justify-between w-full px-3.5 py-2 rounded-2xl bg-slate-900/90 border border-slate-700/60 text-xs shadow-md">
+      {/* Compact Tank Hearts & Active Powerup Strip (Score lives in ArenaStage top bar) */}
+      <div className="flex items-center justify-between w-full max-w-[540px] px-3.5 py-2 rounded-2xl bg-slate-900/90 border border-white/10 text-xs shadow-md">
         <div className="flex items-center gap-2">
           <span className="text-amber-400 font-bold">{p1Uid === playerUid ? 'You' : p1Nickname}</span>
-          <span className="text-xs text-rose-400 font-bold">
+          <span className="text-xs leading-none tracking-tight">
             {'❤️'.repeat(Math.max(0, playerUid === p1Uid ? myHpUi : oppHpUi))}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-violet-600/20 border border-violet-500/40 text-violet-200 text-xs font-bold">
-          <Crosshair className="w-3.5 h-3.5 text-cyan-400" />
-          <span>{activeBuffUi || `Score ${p1Score} - ${p2Score}`}</span>
+        <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-600/20 border border-violet-500/40 text-violet-200 text-xs font-bold leading-none">
+          <Crosshair className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+          <span>{activeBuffUi || `3-Hit Armor`}</span>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-xs text-rose-400 font-bold">
+          <span className="text-xs leading-none tracking-tight">
             {'❤️'.repeat(Math.max(0, playerUid === p2Uid ? myHpUi : oppHpUi))}
           </span>
           <span className="text-cyan-400 font-bold">
@@ -1452,8 +1449,11 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
         </div>
       </div>
 
-      {/* Tank Duel Arena Canvas */}
-      <div className="w-full max-w-[540px] aspect-[4/3] max-h-[52vh] rounded-3xl overflow-hidden shadow-2xl border-2 border-cyan-500/40 relative bg-slate-950">
+      {/* Tank Duel Arena Canvas — exact 4:3 aspect ratio, never stretched */}
+      <div
+        className="rounded-3xl overflow-hidden shadow-2xl border-2 border-cyan-500/40 relative bg-slate-950 mx-auto"
+        style={{ width: 'min(100%, calc(48dvh * 4 / 3), 560px)', aspectRatio: '4 / 3' }}
+      >
         <canvas ref={canvasRef} className="w-full h-full block touch-none cursor-crosshair" />
       </div>
 

@@ -248,12 +248,13 @@ class SoundEngine {
     }
   }
 
-  // Safe Haptic feedback trigger
+  // Safe Haptic feedback trigger (avoids browser console error before user gesture)
   public triggerHaptic(pattern: number | number[]) {
     try {
-      if (typeof window !== 'undefined' && 'vibrate' in navigator) {
-        navigator.vibrate(pattern);
-      }
+      if (typeof window === 'undefined' || !('vibrate' in navigator)) return;
+      const ua = (navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } }).userActivation;
+      if (ua && !ua.hasBeenActive) return;
+      navigator.vibrate(pattern);
     } catch {
       // Ignore vibration errors
     }

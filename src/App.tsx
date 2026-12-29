@@ -60,7 +60,7 @@ export function App() {
     }
     return true;
   });
-  const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>('master');
+  const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>('pro');
   const rpsHistoryRef = useRef<Array<{ humanChoice: string; botChoice: string; winner: string | null }>>([]);
   const lastRecordedRpsRoundRef = useRef<number>(0);
   const cardMemoryRef = useRef<Map<number, string>>(new Map());
@@ -437,7 +437,19 @@ export function App() {
           payload: { difficulty: botDifficulty },
           timestamp: Date.now()
         });
-        await activeTransport.startGame(newRoomId);
+        const needsCountdown = ['tankduel', 'sumospin', 'slapduel', 'knifemaster', 'obstaclerush', 'pong', 'tapfrenzy', 'reactionrush', 'numberblitz'].includes(gameId);
+        if (needsCountdown) {
+          await activeTransport.dispatchAction({
+            type: 'COUNTDOWN_START',
+            roomId: newRoomId,
+            playerUid: profile.uid,
+            payload: {},
+            timestamp: Date.now()
+          });
+          setShowCountdown(true);
+        } else {
+          await activeTransport.startGame(newRoomId);
+        }
       }
 
       // Initialize room state cleanly via single managed snapshot without leaking duplicate listeners
@@ -819,7 +831,7 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-slate-100 selection:bg-violet-500 selection:text-white">
+    <div className="min-h-[100dvh] flex flex-col bg-[var(--bg-primary)] text-slate-100 selection:bg-cyan-500 selection:text-slate-950">
       {/* Cinematic Intro Title Animation Screen */}
       {showIntro && (
         <IntroScreen onEnter={() => setShowIntro(false)} />
@@ -845,7 +857,13 @@ export function App() {
       )}
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col items-center w-full p-2 sm:p-3">
+      <main
+        className={`flex-1 flex flex-col items-center w-full ${
+          room && room.status !== 'waiting' && room.status !== 'ready'
+            ? 'p-2 sm:p-3 justify-start'
+            : 'px-4 sm:px-6 lg:px-8 py-4 sm:py-6'
+        }`}
+      >
         {!room ? (
           // Landing & Home View
           <HomeView

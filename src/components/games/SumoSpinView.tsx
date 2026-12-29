@@ -1084,53 +1084,32 @@ export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, bot
     pointerStickRef.current.dy = 0;
   };
 
-  const p1Score = room.scores[p1Uid] ?? gameState?.scores?.[p1Uid] ?? 0;
-  const p2Score = room.scores[p2Uid] ?? gameState?.scores?.[p2Uid] ?? 0;
-
   return (
-    <div className="w-full h-full flex flex-col items-center justify-center p-3 sm:p-4 select-none relative">
-      {/* Top Broadcast HUD */}
-      <div className="w-full max-w-[480px] flex items-center justify-between bg-slate-900/90 border border-white/10 rounded-2xl px-4 py-2 mb-2.5 shadow-xl">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center font-black text-amber-400 text-lg">
-            {p1Score}
-          </div>
-          <div className="flex flex-col">
-            <span className="text-[11px] font-black text-amber-300 uppercase tracking-wider truncate max-w-[105px]">
-              {p1Nickname}
-            </span>
-            <span className="text-[10px] font-bold text-amber-200/70">Spin {p1RpmUi}</span>
-          </div>
-        </div>
+    <div className="w-full max-w-[440px] mx-auto flex flex-col items-center justify-center gap-2.5 select-none relative">
+      {/* Slim Spin Power & Shrink Alert Strip */}
+      <div className="w-full flex items-center justify-between bg-slate-900/90 border border-white/10 rounded-2xl px-4 py-2 shadow-lg text-xs">
+        <span className="font-bold text-amber-300">
+          {p1Uid === playerUid ? 'You' : p1Nickname}: {p1RpmUi} RPM
+        </span>
 
-        <div className="flex flex-col items-center">
-          <span className="text-[10px] font-bold text-slate-400">
-            Round {room.currentRound} • First to {room.maxRounds}
-          </span>
-          <span
-            className={`text-xs font-black mt-0.5 ${
-              shrinkWarning ? 'text-rose-400 animate-pulse' : 'text-white'
-            }`}
-          >
-            {gameState?.roundWinner ? 'Ring Out!' : shrinkWarning ? 'Ring Shrinking!' : 'Spinner Ring'}
-          </span>
-        </div>
+        <span
+          className={`font-black px-2.5 py-0.5 rounded-full ${
+            shrinkWarning ? 'bg-rose-500/20 text-rose-300 animate-pulse' : 'bg-slate-800 text-slate-200'
+          }`}
+        >
+          {gameState?.roundWinner ? 'Ring Out!' : shrinkWarning ? 'Ring Shrinking!' : 'Knock Out Rival'}
+        </span>
 
-        <div className="flex items-center gap-2.5">
-          <div className="flex flex-col items-end">
-            <span className="text-[11px] font-black text-sky-300 uppercase tracking-wider truncate max-w-[105px]">
-              {p2Nickname}
-            </span>
-            <span className="text-[10px] font-bold text-sky-200/70">Spin {p2RpmUi}</span>
-          </div>
-          <div className="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-400/50 flex items-center justify-center font-black text-sky-400 text-lg">
-            {p2Score}
-          </div>
-        </div>
+        <span className="font-bold text-sky-300">
+          {p2Uid === playerUid ? 'You' : isBotPlaying ? 'Computer' : p2Nickname}: {p2RpmUi} RPM
+        </span>
       </div>
 
-      {/* Main Concave Stadium Canvas */}
-      <div className="relative w-full max-w-[400px] sm:max-w-[420px] aspect-square max-h-[52vh] bg-slate-950 rounded-3xl overflow-hidden border-2 border-white/10 shadow-[0_0_55px_rgba(15,23,42,0.95)] touch-none">
+      {/* Main Concave Stadium Canvas — exact 1:1 square */}
+      <div
+        className="relative mx-auto bg-slate-950 rounded-3xl overflow-hidden border-2 border-white/10 shadow-[0_0_55px_rgba(15,23,42,0.95)] touch-none"
+        style={{ width: 'min(100%, 48dvh, 420px)', aspectRatio: '1 / 1' }}
+      >
         <canvas
           ref={canvasRef}
           onPointerDown={handlePointerDown}

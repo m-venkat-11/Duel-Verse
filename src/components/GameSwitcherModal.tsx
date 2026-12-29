@@ -61,8 +61,8 @@ export const GameSwitcherModal: React.FC<GameSwitcherModalProps> = ({
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   {/* Artwork thumbnail */}
-                  <div className="w-20 h-14 rounded-xl overflow-hidden shrink-0 border border-white/10 shadow-md">
-                    <GameArtwork gameId={game.id} size="sm" />
+                  <div className="w-24 aspect-[16/9] rounded-xl overflow-hidden shrink-0 border border-white/10 shadow-md">
+                    <GameArtwork gameId={game.id} fill showBadge={false} />
                   </div>
 
                   <div className="min-w-0">

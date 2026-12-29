@@ -15,15 +15,15 @@
 }
 
 :root {
-  --bg-primary: #070a13;
-  --bg-secondary: #0d1222;
-  --bg-surface: #141c33;
-  --bg-card: rgba(18, 25, 46, 0.85);
-  --bg-card-hover: rgba(26, 36, 66, 0.95);
+  --bg-primary: #0b0f19;
+  --bg-secondary: #111726;
+  --bg-surface: #182135;
+  --bg-card: #131a2b;
+  --bg-card-hover: #1a243b;
 
-  --border-subtle: rgba(255, 255, 255, 0.1);
-  --border-active: rgba(139, 92, 246, 0.5);
-  --border-highlight: rgba(255, 255, 255, 0.22);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-active: rgba(34, 211, 238, 0.55);
+  --border-highlight: rgba(255, 255, 255, 0.18);
 
   --brand-violet: #8b5cf6;
   --brand-violet-hover: #7c3aed;
@@ -31,12 +31,12 @@
   --brand-cyan-hover: #0891b2;
 
   --player1-accent: #f59e0b;
-  --player1-bg: rgba(245, 158, 11, 0.18);
-  --player1-border: rgba(245, 158, 11, 0.5);
+  --player1-bg: rgba(245, 158, 11, 0.16);
+  --player1-border: rgba(245, 158, 11, 0.45);
 
   --player2-accent: #06b6d4;
-  --player2-bg: rgba(6, 182, 212, 0.18);
-  --player2-border: rgba(6, 182, 212, 0.5);
+  --player2-bg: rgba(6, 182, 212, 0.16);
+  --player2-border: rgba(6, 182, 212, 0.45);
 
   --success: #10b981;
   --warning: #f59e0b;
@@ -52,39 +52,51 @@
   --radius-xl: 32px;
   --radius-full: 9999px;
 
-  --shadow-glow-violet: 0 0 25px rgba(139, 92, 246, 0.4);
-  --shadow-glow-cyan: 0 0 25px rgba(6, 182, 212, 0.4);
-  --shadow-glow-amber: 0 0 25px rgba(245, 158, 11, 0.4);
-  --shadow-glow-rose: 0 0 25px rgba(244, 63, 94, 0.4);
-  --shadow-card: 0 14px 34px -10px rgba(0, 0, 0, 0.6);
+  --shadow-glow-violet: 0 0 24px rgba(139, 92, 246, 0.32);
+  --shadow-glow-cyan: 0 0 24px rgba(6, 182, 212, 0.32);
+  --shadow-glow-amber: 0 0 24px rgba(245, 158, 11, 0.32);
+  --shadow-glow-rose: 0 0 24px rgba(244, 63, 94, 0.32);
+  --shadow-card: 0 12px 32px -12px rgba(0, 0, 0, 0.65);
 }
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  -webkit-tap-highlight-color: transparent;
-  user-select: none;
-}
+/* Keep resets inside @layer base so Tailwind v4 @layer utilities (p-*, m-*, mx-auto, etc.) are never overridden! */
+@layer base {
+  *, *::before, *::after {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
 
-html, body {
-  width: 100%;
-  height: 100%;
-  overflow-x: hidden;
-  overscroll-behavior: none;
-  background-color: #050811;
-  background-image:
-    radial-gradient(ellipse 90% 55% at 50% -15%, rgba(124, 58, 237, 0.24), transparent),
-    radial-gradient(ellipse 65% 45% at 100% 100%, rgba(6, 182, 212, 0.16), transparent),
-    radial-gradient(ellipse 50% 40% at 0% 85%, rgba(244, 63, 94, 0.1), transparent),
-    linear-gradient(to right, rgba(56, 189, 248, 0.03) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(56, 189, 248, 0.03) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 44px 44px, 44px 44px;
-  color: #f1f5f9;
-  font-family: var(--font-body);
-  font-size: 16px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
+  html, body {
+    width: 100%;
+    min-height: 100%;
+    overflow-x: clip;
+    overscroll-behavior-y: none;
+    background-color: #0b0f19;
+    background-image:
+      radial-gradient(ellipse 80% 45% at 50% -10%, rgba(99, 102, 241, 0.16), transparent),
+      radial-gradient(ellipse 60% 40% at 95% 95%, rgba(6, 182, 212, 0.1), transparent),
+      radial-gradient(ellipse 50% 35% at 5% 85%, rgba(16, 185, 129, 0.06), transparent);
+    background-attachment: fixed;
+    color: #f1f5f9;
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #root {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  button, canvas, [role="button"] {
+    user-select: none;
+  }
+
+  input, textarea, select {
+    user-select: text;
+  }
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -95,45 +107,37 @@ html, body {
   scrollbar-width: none;
 }
 
-/* Gaming Console Bezel & LED Scoreboard Chrome */
+/* Gaming Portal Surface Chrome */
 .console-bezel {
-  background: linear-gradient(180deg, rgba(19, 26, 48, 0.94) 0%, rgba(8, 12, 24, 0.98) 100%);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: linear-gradient(180deg, rgba(22, 30, 49, 0.94) 0%, rgba(14, 19, 32, 0.98) 100%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 18px 40px -12px rgba(0, 0, 0, 0.75);
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 12px 32px -12px rgba(0, 0, 0, 0.7);
 }
 
 .led-well {
-  background: radial-gradient(circle at 50% 0%, rgba(15, 23, 42, 0.95), #03060f);
+  background: #090d16;
   box-shadow:
-    inset 0 2px 6px rgba(0, 0, 0, 0.85),
-    0 1px 0 rgba(255, 255, 255, 0.08);
+    inset 0 2px 6px rgba(0, 0, 0, 0.75),
+    0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .arcade-cartridge {
-  background: linear-gradient(180deg, #0f162b 0%, #070b17 100%);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 10px 24px -8px rgba(0, 0, 0, 0.7);
+  background: #131a2b;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.75);
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .arcade-cartridge:hover {
-  transform: translateY(-4px);
-  border-color: rgba(34, 211, 238, 0.5);
+  transform: translateY(-4px) scale(1.01);
+  border-color: rgba(34, 211, 238, 0.55);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    0 18px 34px -10px rgba(6, 182, 212, 0.28);
-}
-
-#root {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
+    0 16px 32px -12px rgba(6, 182, 212, 0.3),
+    0 0 0 1px rgba(34, 211, 238, 0.25);
 }
 
 /* Tabular figures for scoreboards and timers to avoid jitter */

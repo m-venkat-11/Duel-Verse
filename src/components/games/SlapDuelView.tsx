@@ -698,53 +698,11 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
     };
   }, [playerUid, oppUid, p1Nickname, p2Nickname, isP1]);
 
-  const p1Score = room.scores[p1Uid] ?? gameState.scores?.[p1Uid] ?? 0;
-  const p2Score = room.scores[p2Uid] ?? gameState.scores?.[p2Uid] ?? 0;
-  const targetScore = room.maxRounds || gameState.targetScore || 3;
   const myStrikes = gameState.falseDodges?.[playerUid] || 0;
 
   return (
-    <div className="w-full max-w-xl mx-auto flex flex-col items-center select-none gap-2.5 px-2">
-      {/* Top Score Header */}
-      <div className="w-full flex items-center justify-between px-3.5 py-2 rounded-2xl bg-slate-900/90 border border-slate-700/60 text-xs font-black font-mono shadow-md">
-        <div className="flex items-center gap-2">
-          <span className="text-amber-400 font-bold truncate max-w-[75px]">{p1Nickname}</span>
-          <div className="flex gap-1">
-            {Array.from({ length: targetScore }).map((_, i) => (
-              <div
-                key={i}
-                className={`w-3.5 h-3.5 rounded-full border transition-all ${
-                  i < p1Score
-                    ? 'bg-amber-400 border-amber-300 shadow-[0_0_8px_#f59e0b]'
-                    : 'bg-slate-800 border-slate-700'
-                }`}
-              />
-            ))}
-          </div>
-        </div>
-
-        <div className="px-3 py-1 rounded-full bg-violet-600/20 text-violet-300 border border-violet-500/40 text-[11px]">
-          FIRST TO {targetScore} SLAPS
-        </div>
-
-        <div className="flex items-center gap-2">
-          <div className="flex gap-1">
-            {Array.from({ length: targetScore }).map((_, i) => (
-              <div
-                key={i}
-                className={`w-3.5 h-3.5 rounded-full border transition-all ${
-                  i < p2Score
-                    ? 'bg-cyan-400 border-cyan-300 shadow-[0_0_8px_#06b6d4]'
-                    : 'bg-slate-800 border-slate-700'
-                }`}
-              />
-            ))}
-          </div>
-          <span className="text-cyan-400 font-bold truncate max-w-[75px]">{p2Nickname}</span>
-        </div>
-      </div>
-
-      // Role + Warnings Banner
+    <div className="w-full max-w-xl mx-auto flex flex-col items-center select-none gap-2.5 px-1">
+      {/* Role + Warnings Banner (Score lives in ArenaStage top bar) */}
       <div className="w-full flex flex-col gap-1.5">
         <div
           className={`w-full py-2 px-4 rounded-2xl text-center font-black font-['Outfit'] text-sm border-2 shadow-lg flex items-center justify-center gap-2 ${
@@ -785,8 +743,11 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
         )}
       </div>
 
-      {/* Slap Duel Canvas */}
-      <div className="w-full max-w-[420px] aspect-[480/420] max-h-[48vh] rounded-3xl overflow-hidden shadow-2xl border-2 border-violet-500/40 relative bg-[#020617]">
+      {/* Slap Duel Canvas — exact 480x460 aspect ratio */}
+      <div
+        className="rounded-3xl overflow-hidden shadow-2xl border-2 border-violet-500/40 relative bg-[#020617] mx-auto"
+        style={{ width: 'min(100%, calc(48dvh * 480 / 460), 420px)', aspectRatio: '480 / 460' }}
+      >
         <canvas ref={canvasRef} className="w-full h-full block" />
         {roundMessage && (
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 px-4 py-2 rounded-2xl bg-slate-950/95 border-2 border-amber-400/70 text-white font-['Outfit'] font-black text-xs sm:text-sm text-center shadow-2xl pointer-events-none whitespace-nowrap">

@@ -1106,9 +1106,12 @@ export const ObstacleRushView: React.FC<ObstacleRushViewProps> = ({ room, player
   }, [p1Uid, p2Uid, isBotPlaying, isHost, p1Nickname, p2Nickname, playerUid]);
 
   return (
-    <div className="w-full max-w-md mx-auto flex flex-col items-center select-none gap-2 px-1">
-      {/* Canvas Gauntlet Stage - Running UPWARDS with Zero-Lag Architecture */}
-      <div className="w-full h-[52vh] min-h-[320px] max-h-[460px] aspect-[460/640] rounded-3xl overflow-hidden shadow-2xl border-4 border-slate-800 relative bg-[#030712] cursor-pointer">
+    <div className="w-full max-w-md mx-auto flex flex-col items-center select-none gap-2.5">
+      {/* Canvas Gauntlet Stage — exact 460x640 ratio, zero stretching */}
+      <div
+        className="rounded-3xl overflow-hidden shadow-2xl border-4 border-slate-800 relative bg-[#030712] cursor-pointer mx-auto"
+        style={{ width: 'min(100%, calc(56dvh * 460 / 640), 390px)', aspectRatio: '460 / 640' }}
+      >
         <canvas
           ref={canvasRef}
           style={{ touchAction: 'none' }}

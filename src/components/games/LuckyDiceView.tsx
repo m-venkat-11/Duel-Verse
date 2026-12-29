@@ -574,12 +574,12 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
           ? '#10b981'
           : isMatchedBot
           ? '#06b6d4'
-          : 'rgba(245, 158, 11, 0.28)';
-        ctx.font = '800 10px "Outfit", sans-serif';
+          : 'rgba(245, 158, 11, 0.72)';
+        ctx.font = '800 11px "Outfit", sans-serif';
         ctx.fillText(
-          isMatchedPlayer ? '★ MATCH! ★' : isMatchedBot ? 'MATCHED' : `DIE #${idx + 1}`,
+          isMatchedPlayer ? '★ MATCH! ★' : isMatchedBot ? 'RIVAL MATCH' : `DIE #${idx + 1}`,
           home.x,
-          home.y + 38
+          home.y + 68
         );
         ctx.restore();
       });
@@ -778,13 +778,7 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
           });
         });
 
-        // Die ID Badge label under settled die
-        if (die.isSettled) {
-          ctx.fillStyle = '#fbbf24';
-          ctx.font = '900 11px "Outfit", sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText(`DIE #${die.id + 1}`, die.x, die.y + 26);
-        }
+        // Pedestal label is rendered cleanly below the pedestal ring so it never overlaps the 3D cube!
       });
 
       ctx.restore();
@@ -926,22 +920,26 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
         </div>
       </div>
 
-      {/* 3. 3D Dice Felt Table */}
-      <div className="w-full h-[34vh] min-h-[225px] max-h-[295px] aspect-[460/380] rounded-3xl overflow-hidden shadow-2xl border-4 border-amber-900/60 relative bg-[#01120b]">
+      {/* 3. 3D Dice Felt Table — exact 460x380 ratio so dice are never squashed! */}
+      <div
+        className="rounded-3xl overflow-hidden shadow-2xl border-4 border-amber-900/70 relative bg-[#01120b] mx-auto"
+        style={{ width: 'min(100%, calc(35dvh * 460 / 380), 420px)', aspectRatio: '460 / 380' }}
+      >
         <canvas ref={canvasRef} className="w-full h-full block select-none" />
-
-        {rollAnnouncement && (
-          <div
-            className={`absolute bottom-2 left-1/2 -translate-x-1/2 px-3.5 py-1 rounded-full text-xs font-bold shadow-2xl pointer-events-none whitespace-nowrap border transition-all ${
-              isRolling
-                ? 'bg-slate-950/95 border-amber-400/50 text-amber-300 animate-pulse'
-                : 'bg-amber-950/95 border-amber-400 text-amber-200'
-            }`}
-          >
-            {rollAnnouncement}
-          </div>
-        )}
       </div>
+
+      {/* Roll Result Pill — cleanly positioned between table and controls (never overlapping rim!) */}
+      {rollAnnouncement && (
+        <div
+          className={`px-4 py-1.5 rounded-full text-xs font-bold shadow-lg whitespace-nowrap border transition-all ${
+            isRolling
+              ? 'bg-slate-900 border-amber-400/50 text-amber-300 animate-pulse'
+              : 'bg-amber-950/90 border-amber-400/80 text-amber-200'
+          }`}
+        >
+          {rollAnnouncement}
+        </div>
+      )}
 
       {/* 4. Clear Your Numbers & Direct 1-6 Number Bar */}
       <div className="w-full bg-slate-950/90 border border-amber-500/30 rounded-2xl p-3 flex flex-col gap-2.5 shadow-lg">
