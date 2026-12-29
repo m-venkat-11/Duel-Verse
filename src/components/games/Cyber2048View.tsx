@@ -116,17 +116,15 @@ export const Cyber2048View: React.FC<Cyber2048ViewProps> = ({ onDispatchAction }
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [gameState]);
 
-  // Touch Swipe navigation
-  const handleTouchStart = (e: React.TouchEvent) => {
-    const touch = e.touches[0];
-    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+  // Touch & Mouse Swipe navigation
+  const handlePointerDown = (e: React.PointerEvent) => {
+    touchStartRef.current = { x: e.clientX, y: e.clientY };
   };
 
-  const handleTouchEnd = (e: React.TouchEvent) => {
+  const handlePointerUp = (e: React.PointerEvent) => {
     if (!touchStartRef.current) return;
-    const touch = e.changedTouches[0];
-    const dx = touch.clientX - touchStartRef.current.x;
-    const dy = touch.clientY - touchStartRef.current.y;
+    const dx = e.clientX - touchStartRef.current.x;
+    const dy = e.clientY - touchStartRef.current.y;
     touchStartRef.current = null;
 
     const absDx = Math.abs(dx);
@@ -145,15 +143,15 @@ export const Cyber2048View: React.FC<Cyber2048ViewProps> = ({ onDispatchAction }
 
   return (
     <div className="w-full max-w-xl mx-auto flex flex-col items-center select-none gap-3 px-2">
-      {/* Top Score Billboard */}
-      <div className="w-full flex items-center justify-between px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-slate-900/90 border border-slate-700/60 text-xs font-black font-mono shadow-md backdrop-blur-md">
+      {/* Score Strip */}
+      <div className="w-full flex items-center justify-between px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-slate-900/90 border border-slate-700/60 text-xs shadow-md backdrop-blur-md">
         <div className="flex items-center gap-2">
           <span className="text-xl">🔢</span>
           <div>
-            <div className="text-sm font-['Outfit'] font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-violet-400">
-              CYBER 2048
+            <div className="text-sm font-['Outfit'] font-black text-white">
+              2048 Puzzle
             </div>
-            <div className="text-[10px] text-slate-400 font-mono hidden xs:block">NEON FUSION</div>
+            <div className="text-[11px] text-slate-400 hidden xs:block">Merge matching tiles</div>
           </div>
         </div>
 
@@ -207,11 +205,14 @@ export const Cyber2048View: React.FC<Cyber2048ViewProps> = ({ onDispatchAction }
         </div>
       </div>
 
-      {/* 4×4 Matrix Grid Board */}
+      {/* 4×4 Puzzle Board */}
       <div
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-        className="w-full aspect-square max-w-[420px] p-2.5 sm:p-4 rounded-3xl bg-slate-950 border-2 border-violet-500/40 shadow-2xl grid grid-cols-4 grid-rows-4 gap-2 sm:gap-3 relative overflow-hidden touch-none select-none"
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={() => {
+          touchStartRef.current = null;
+        }}
+        className="w-full aspect-square max-w-[420px] p-2.5 sm:p-4 rounded-3xl bg-slate-950 border-2 border-violet-500/40 shadow-2xl grid grid-cols-4 grid-rows-4 gap-2 sm:gap-3 relative overflow-hidden touch-none select-none cursor-grab active:cursor-grabbing"
         style={{
           boxShadow: '0 0 50px rgba(139, 92, 246, 0.25), inset 0 2px 6px rgba(255, 255, 255, 0.08)'
         }}
@@ -244,23 +245,23 @@ export const Cyber2048View: React.FC<Cyber2048ViewProps> = ({ onDispatchAction }
           <div className="absolute inset-0 bg-black/80 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center animate-pop-in z-20">
             <span className="text-5xl animate-bounce mb-2">🎉</span>
             <h3 className="text-3xl font-black font-['Outfit'] text-amber-300 drop-shadow-lg">
-              YOU REACHED 2048!
+              You Reached 2048!
             </h3>
-            <p className="text-xs text-slate-300 mt-1 max-w-xs font-mono">
-              Quantum matrix completed! Keep pushing to 4096 and beyond!
+            <p className="text-xs text-slate-300 mt-1 max-w-xs">
+              Awesome job! Keep sliding tiles to reach 4096 or start fresh.
             </p>
             <div className="flex items-center gap-3 mt-5">
               <button
                 onClick={() => setGameState({ ...gameState, keepPlaying: true })}
-                className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black font-['Outfit'] text-sm shadow-xl active:scale-95 transition"
+                className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black font-['Outfit'] text-sm shadow-xl active:scale-95 transition cursor-pointer"
               >
-                KEEP PLAYING
+                Keep Playing
               </button>
               <button
                 onClick={handleRestart}
-                className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold font-mono text-xs border border-white/10 active:scale-95 transition"
+                className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs border border-white/10 active:scale-95 transition cursor-pointer"
               >
-                NEW GAME
+                New Game
               </button>
             </div>
           </div>
@@ -271,33 +272,33 @@ export const Cyber2048View: React.FC<Cyber2048ViewProps> = ({ onDispatchAction }
           <div className="absolute inset-0 bg-black/85 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center animate-pop-in z-20">
             <span className="text-5xl mb-2">🔒</span>
             <h3 className="text-3xl font-black font-['Outfit'] text-rose-400 tracking-tight">
-              MATRIX LOCKED!
+              Game Over
             </h3>
-            <p className="text-xs text-slate-400 mt-1 font-mono">
+            <p className="text-xs text-slate-300 mt-1">
               No moves left • Score: {gameState.score}
             </p>
             <div className="flex flex-col sm:flex-row items-center gap-3 mt-5">
               {gameState.canUndo && (
                 <button
                   onClick={handleUndo}
-                  className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold font-mono text-xs border border-white/20 active:scale-95 transition flex items-center gap-1.5"
+                  className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-white/20 active:scale-95 transition flex items-center gap-1.5 cursor-pointer"
                 >
                   <Undo2 className="w-4 h-4" />
-                  <span>UNDO MOVE</span>
+                  <span>Undo Move</span>
                 </button>
               )}
               <button
                 onClick={handleRestart}
-                className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-violet-600 text-white font-black font-['Outfit'] text-sm shadow-xl active:scale-95 transition flex items-center gap-1.5"
+                className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-violet-600 text-white font-black font-['Outfit'] text-sm shadow-xl active:scale-95 transition flex items-center gap-1.5 cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
-                <span>TRY AGAIN</span>
+                <span>Try Again</span>
               </button>
               <button
                 onClick={() => onDispatchAction('leave', {})}
-                className="px-5 py-2.5 rounded-xl bg-slate-900 border border-white/20 text-white font-mono text-xs font-bold active:scale-95 transition"
+                className="px-5 py-2.5 rounded-xl bg-slate-900 border border-white/20 text-white text-xs font-bold active:scale-95 transition cursor-pointer"
               >
-                EXIT TO ARCADE
+                Back to Games
               </button>
             </div>
           </div>
@@ -334,8 +335,8 @@ export const Cyber2048View: React.FC<Cyber2048ViewProps> = ({ onDispatchAction }
         </div>
       </div>
 
-      <p className="text-xs text-slate-400 font-mono text-center">
-        ⌨️ Desktop: Arrow Keys / WASD • Mobile: Swipe anywhere or use Pad
+      <p className="text-xs text-slate-400 text-center">
+        Use Arrow keys, WASD, or swipe anywhere on the board
       </p>
     </div>
   );

@@ -159,27 +159,32 @@ export const CyberSudokuView: React.FC<CyberSudokuViewProps> = ({ onDispatchActi
   return (
     <div className="w-full max-w-xl mx-auto flex flex-col items-center select-none gap-2 px-2">
       {/* Top Difficulty Controls */}
-      <div className="w-full flex items-center justify-between px-3 py-2 sm:px-4 rounded-2xl bg-slate-900/90 border border-slate-700/60 text-xs font-mono shadow-md backdrop-blur-md">
+      <div className="w-full flex items-center justify-between px-3 py-2 sm:px-4 rounded-2xl bg-slate-900/90 border border-slate-700/60 text-xs shadow-md backdrop-blur-md">
         <div className="flex items-center gap-2">
           <span className="text-base">🧩</span>
-          <div className="text-sm font-['Outfit'] font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-indigo-300">
-            CYBER SUDOKU
+          <div className="text-sm font-['Outfit'] font-black text-white">
+            Sudoku
           </div>
         </div>
 
         {/* Difficulty Selector Tabs */}
         <div className="flex items-center gap-1 p-1 bg-slate-950 rounded-xl border border-white/5">
-          {(['casual', 'tactical', 'hacker', 'master'] as SudokuDifficulty[]).map((d) => (
+          {([
+            { id: 'casual', label: 'Easy' },
+            { id: 'tactical', label: 'Med' },
+            { id: 'hacker', label: 'Hard' },
+            { id: 'master', label: 'Expert' }
+          ] as Array<{ id: SudokuDifficulty; label: string }>).map(({ id, label }) => (
             <button
-              key={d}
-              onClick={() => handleDifficultyChange(d)}
-              className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold uppercase transition ${
-                gameState.difficulty === d
+              key={id}
+              onClick={() => handleDifficultyChange(id)}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                gameState.difficulty === id
                   ? 'bg-cyan-500 text-slate-950 font-black shadow-sm'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              {d.slice(0, 4)}
+              {label}
             </button>
           ))}
         </div>
@@ -234,12 +239,12 @@ export const CyberSudokuView: React.FC<CyberSudokuViewProps> = ({ onDispatchActi
           </span>
         </div>
 
-        <div className="text-[11px] font-bold text-cyan-300 uppercase tracking-wider hidden sm:block">
+        <div className="text-xs font-bold text-cyan-300 hidden sm:block">
           {gameState.variant === 'mini6x6'
-            ? '⚡ 6×6 Rapid Matrix (2×3 Boxes)'
+            ? '6×6 Quick (2×3 Boxes)'
             : gameState.variant === 'diagonalX'
-            ? '⚔️ Sudoku-X (Diagonal Laser Constraint)'
-            : '🧩 9×9 Standard Cyber Matrix'}
+            ? 'Diagonal X (Match Diagonals Too)'
+            : '9×9 Classic Sudoku'}
         </div>
 
         <div className="flex items-center gap-1.5 text-cyan-400 font-bold tabular-nums">
@@ -332,23 +337,23 @@ export const CyberSudokuView: React.FC<CyberSudokuViewProps> = ({ onDispatchActi
           <div className="absolute inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center animate-pop-in z-20">
             <span className="text-5xl animate-bounce mb-2">🏆</span>
             <h3 className="text-3xl font-black font-['Outfit'] text-cyan-300 drop-shadow-lg">
-              MATRIX HACKED!
+              Puzzle Solved!
             </h3>
-            <p className="text-xs text-slate-300 mt-1 max-w-xs font-mono">
-              Variant: {gameState.variant.toUpperCase()} • Time: {formatTime(seconds)} • Mistakes: {gameState.mistakes}
+            <p className="text-xs text-slate-300 mt-1 max-w-xs">
+              Time: {formatTime(seconds)} • Mistakes: {gameState.mistakes}
             </p>
             <div className="flex flex-col sm:flex-row items-center gap-3 mt-5">
               <button
                 onClick={() => handleDifficultyChange(gameState.difficulty)}
-                className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-slate-950 font-black font-['Outfit'] text-sm shadow-xl active:scale-95 transition"
+                className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-slate-950 font-black font-['Outfit'] text-sm shadow-xl active:scale-95 transition cursor-pointer"
               >
-                PLAY NEXT MATRIX
+                New Puzzle
               </button>
               <button
                 onClick={() => onDispatchAction('leave', {})}
-                className="px-5 py-2.5 rounded-xl bg-slate-900 border border-white/20 text-white font-mono text-xs font-bold active:scale-95 transition"
+                className="px-5 py-2.5 rounded-xl bg-slate-900 border border-white/20 text-white text-xs font-bold active:scale-95 transition cursor-pointer"
               >
-                EXIT TO ARCADE
+                Back to Games
               </button>
             </div>
           </div>
@@ -359,24 +364,24 @@ export const CyberSudokuView: React.FC<CyberSudokuViewProps> = ({ onDispatchActi
           <div className="absolute inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center animate-pop-in z-20">
             <span className="text-5xl mb-2">❌</span>
             <h3 className="text-3xl font-black font-['Outfit'] text-rose-400 tracking-tight">
-              3 MISTAKES! FAILED
+              3 Mistakes — Game Over
             </h3>
-            <p className="text-xs text-slate-400 mt-1 font-mono">
-              Syntax breach detected in logical matrix
+            <p className="text-xs text-slate-300 mt-1">
+              You ran out of lives. Want to try a fresh puzzle?
             </p>
             <div className="flex flex-col sm:flex-row items-center gap-3 mt-5">
               <button
                 onClick={() => handleDifficultyChange(gameState.difficulty)}
-                className="px-6 py-2.5 rounded-xl bg-rose-600 text-white font-black font-['Outfit'] text-sm shadow-xl active:scale-95 transition flex items-center gap-1.5"
+                className="px-6 py-2.5 rounded-xl bg-rose-600 text-white font-black font-['Outfit'] text-sm shadow-xl active:scale-95 transition flex items-center gap-1.5 cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
-                <span>RETRY PUZZLE</span>
+                <span>Try Again</span>
               </button>
               <button
                 onClick={() => onDispatchAction('leave', {})}
-                className="px-5 py-2.5 rounded-xl bg-slate-900 border border-white/20 text-white font-mono text-xs font-bold active:scale-95 transition"
+                className="px-5 py-2.5 rounded-xl bg-slate-900 border border-white/20 text-white text-xs font-bold active:scale-95 transition cursor-pointer"
               >
-                EXIT TO ARCADE
+                Back to Games
               </button>
             </div>
           </div>

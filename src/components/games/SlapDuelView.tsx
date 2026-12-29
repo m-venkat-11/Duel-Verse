@@ -323,50 +323,62 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
     };
 
     const executeBotSlap = () => {
-      if (cancelled) return;
+        if (activeAttackBusyRef.current) return;
       activeAttackBusyRef.current = true;
-      opHandRef.current = { pose: 'slap', timer: 0.38, offsetY: 0, scale: 1, rot: 0 };
-      soundService.playImpact(1.2);
+      opHandRef.current = { pose: 'windup', timer: 0.32, offsetY: 0, scale: 1, rot: 0 };
+      soundService.playCountdown(1);
+      ringEffectRef.current = { x: 240, y: 155, r: 10, alpha: 0.9, color: '#f59e0b' };
+      setStatusMsg('⚡ WATCH OUT — DODGE!', 580);
 
-      // Give human a fair 210ms reflex reaction window during windup/swing
-      setTimeout(() => {
-        activeAttackBusyRef.current = false;
-        if (cancelled) return;
-        const gs = gameStateRef.current;
-        const humanFrozenNow = (gs.frozenUntil?.[playerUid] || 0) > Date.now();
-        const dodged = myDodgingWindowUntilRef.current > Date.now() && !humanFrozenNow;
-
-        if (dodged) {
-          soundService.playFalseStart();
-          ringEffectRef.current = { x: 240, y: 315, r: 15, alpha: 0.9, color: '#fbbf24' };
-          setStatusMsg('💨 NICE DODGE! YOUR TURN TO SLAP!', 1000);
-          onDispatchActionRef.current('SLAP_STRIKE', {
-            attackerUid: p2Uid,
-            actingUid: p2Uid,
-            isDodging: true
-          });
-        } else {
-          soundService.playGoal();
-          if (navigator.vibrate) try { navigator.vibrate([50, 30, 80]); } catch {}
-          flashAlphaRef.current = 0.7;
-          myHandRef.current = { pose: 'hit', timer: 0.5, offsetY: 0, scale: 1, rot: 0 };
-          ringEffectRef.current = { x: 240, y: 310, r: 20, alpha: 1.0, color: '#f43f5e' };
-          juiceRef.current?.addTrauma(0.65);
-          juiceRef.current?.emitExplosion(240, 315, 36);
-          setStatusMsg('💥 BOT SLAPPED YOU!', 900);
-          onDispatchActionRef.current('SLAP_STRIKE', {
-            attackerUid: p2Uid,
-            actingUid: p2Uid,
-            isDodging: false
-          });
-          // Schedule next bot attack if still attacker and match continues
-          setTimeout(() => {
-            if (!cancelled && gameStateRef.current.attackerUid === p2Uid) {
-              scheduleBotTurn();
-            }
-          }, 950);
+      // 300ms visual telegraph before strike so defender can react fairly
+      actionTimeout = setTimeout(() => {
+        if (cancelled) {
+          activeAttackBusyRef.current = false;
+          return;
         }
-      }, 215);
+        opHandRef.current = { pose: 'slap', timer: 0.38, offsetY: 0, scale: 1, rot: 0 };
+        soundService.playImpact(1.2);
+
+        // Fair 280ms reflex reaction window during swing
+        setTimeout(() => {
+          activeAttackBusyRef.current = false;
+          if (cancelled) return;
+          const gs = gameStateRef.current;
+          const humanFrozenNow = (gs.frozenUntil?.[playerUid] || 0) > Date.now();
+          const dodged = myDodgingWindowUntilRef.current > Date.now() && !humanFrozenNow;
+
+          if (dodged) {
+            soundService.playFalseStart();
+            ringEffectRef.current = { x: 240, y: 315, r: 15, alpha: 0.9, color: '#fbbf24' };
+            setStatusMsg('Nice dodge! Your turn to slap!', 1000);
+            onDispatchActionRef.current('SLAP_STRIKE', {
+              attackerUid: p2Uid,
+              actingUid: p2Uid,
+              isDodging: true
+            });
+          } else {
+            soundService.playGoal();
+            if (navigator.vibrate) try { navigator.vibrate([50, 30, 80]); } catch {}
+            flashAlphaRef.current = 0.7;
+            myHandRef.current = { pose: 'hit', timer: 0.5, offsetY: 0, scale: 1, rot: 0 };
+            ringEffectRef.current = { x: 240, y: 310, r: 20, alpha: 1.0, color: '#f43f5e' };
+            juiceRef.current?.addTrauma(0.65);
+            juiceRef.current?.emitExplosion(240, 315, 36);
+            setStatusMsg(`${isBotPlaying ? 'Computer' : p2Nickname} slapped your hand!`, 900);
+            onDispatchActionRef.current('SLAP_STRIKE', {
+              attackerUid: p2Uid,
+              actingUid: p2Uid,
+              isDodging: false
+            });
+            // Schedule next bot attack if still attacker and match continues
+            setTimeout(() => {
+              if (!cancelled && gameStateRef.current.attackerUid === p2Uid) {
+                scheduleBotTurn();
+              }
+            }, 950);
+          }
+        }, 280);
+      }, 300);
     };
 
     if (gameState.attackerUid === p2Uid) {
@@ -401,7 +413,11 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
       let targetScale = 1.0;
       let targetRot = 0;
 
-      if (h.pose === 'slap') {
+      if (h.pose === 'windup') {
+        targetY = -dir * 34;
+        targetScale = 1.14;
+        targetRot = -dir * 0.16;
+      } else if (h.pose === 'slap') {
         targetY = dir * 105;
         targetScale = 1.18;
         targetRot = dir * 0.14;
@@ -728,7 +744,7 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
         </div>
       </div>
 
-      {/* Role + Strikes Banner */}
+      // Role + Warnings Banner
       <div className="w-full flex flex-col gap-1.5">
         <div
           className={`w-full py-2 px-4 rounded-2xl text-center font-black font-['Outfit'] text-sm border-2 shadow-lg flex items-center justify-center gap-2 ${
@@ -740,28 +756,28 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
           {isAttacker ? (
             <>
               <Swords className="w-5 h-5" />
-              <span>YOUR ATTACK — SLAP OR FEINT TO TRICK RIVAL!</span>
+              <span>Your Turn to Slap! (Use Fake to bait)</span>
             </>
           ) : (
             <>
               <Shield className="w-5 h-5" />
-              <span>YOU DEFEND — DODGE ONLY ON REAL SLAP!</span>
+              <span>Defend! Tap Dodge only when rival swings!</span>
             </>
           )}
         </div>
 
         {!isAttacker && (
-          <div className="w-full flex items-center justify-between px-3 py-1 rounded-xl bg-slate-900/80 border border-slate-800 text-[11px] font-mono">
-            <span className="text-slate-400">FALSE DODGE STRIKES (3 = STUN):</span>
+          <div className="w-full flex items-center justify-between px-3 py-1 rounded-xl bg-slate-900/80 border border-slate-800 text-xs font-semibold">
+            <span className="text-slate-400">Early Flinch Warnings (3 = Stun):</span>
             <div className="flex items-center gap-1.5">
               {[1, 2, 3].map((s) => (
                 <span
                   key={s}
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
                     s <= myStrikes ? 'bg-rose-500 text-white shadow-[0_0_8px_#f43f5e]' : 'bg-slate-800 text-slate-500'
                   }`}
                 >
-                  X{s}
+                  {s}
                 </span>
               ))}
             </div>
@@ -769,11 +785,11 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
         )}
       </div>
 
-      {/* 60 FPS Red-Hands Duel Canvas */}
+      {/* Slap Duel Canvas */}
       <div className="w-full max-w-[420px] aspect-[480/420] max-h-[48vh] rounded-3xl overflow-hidden shadow-2xl border-2 border-violet-500/40 relative bg-[#020617]">
         <canvas ref={canvasRef} className="w-full h-full block" />
         {roundMessage && (
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 px-4 py-2 rounded-2xl bg-slate-950/95 border-2 border-amber-400/70 text-white font-mono font-black text-xs sm:text-sm text-center shadow-2xl pointer-events-none whitespace-nowrap">
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 px-4 py-2 rounded-2xl bg-slate-950/95 border-2 border-amber-400/70 text-white font-['Outfit'] font-black text-xs sm:text-sm text-center shadow-2xl pointer-events-none whitespace-nowrap">
             {roundMessage}
           </div>
         )}
@@ -785,23 +801,23 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
           <div className="grid grid-cols-3 gap-2.5">
             <button
               onPointerDown={handleFeint}
-              className="h-15 rounded-2xl bg-slate-900 border-2 border-amber-500/50 hover:border-amber-400 text-amber-300 font-black font-['Outfit'] active:scale-95 shadow-md flex items-center justify-center gap-1 text-sm cursor-pointer"
+              className="h-14 rounded-2xl bg-slate-900 border-2 border-amber-500/50 hover:border-amber-400 text-amber-300 font-black font-['Outfit'] active:scale-95 shadow-md flex items-center justify-center gap-1 text-sm cursor-pointer"
             >
-              <span>🎭 FEINT</span>
+              <span>Fake</span>
             </button>
             <button
               onPointerDown={handleAttackerSlap}
-              className="col-span-2 h-15 rounded-2xl bg-gradient-to-r from-amber-500 to-rose-500 border-2 border-amber-300 text-slate-950 font-black font-['Outfit'] text-xl active:scale-95 shadow-2xl shadow-amber-500/30 flex items-center justify-center gap-2 cursor-pointer"
+              className="col-span-2 h-14 rounded-2xl bg-gradient-to-r from-amber-500 to-rose-500 border-2 border-amber-300 text-slate-950 font-black font-['Outfit'] text-xl active:scale-95 shadow-2xl shadow-amber-500/30 flex items-center justify-center gap-2 cursor-pointer"
             >
               <Swords className="w-6 h-6 fill-current" />
-              <span>SLAP NOW!</span>
+              <span>SLAP!</span>
             </button>
           </div>
         ) : (
           <button
             onPointerDown={handleDefenderDodge}
             disabled={myFrozen}
-            className={`w-full h-15 rounded-2xl border-2 font-black font-['Outfit'] text-xl active:scale-95 shadow-2xl flex items-center justify-center gap-2 transition cursor-pointer ${
+            className={`w-full h-14 rounded-2xl border-2 font-black font-['Outfit'] text-xl active:scale-95 shadow-2xl flex items-center justify-center gap-2 transition cursor-pointer ${
               myFrozen
                 ? 'bg-slate-800 border-rose-500/50 text-rose-300 cursor-not-allowed opacity-80'
                 : 'bg-gradient-to-r from-cyan-500 to-blue-600 border-cyan-300 text-slate-950 shadow-cyan-500/30'
@@ -810,20 +826,20 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
             {myFrozen ? (
               <>
                 <Lock className="w-5 h-5 animate-pulse" />
-                <span>FROZEN! ({Math.max(0, ((myFrozenUntil - nowTs) / 1000)).toFixed(1)}s)</span>
+                <span>Stunned! ({Math.max(0, ((myFrozenUntil - nowTs) / 1000)).toFixed(1)}s)</span>
               </>
             ) : (
               <>
                 <Shield className="w-6 h-6 fill-current" />
-                <span>DODGE / PULL BACK!</span>
+                <span>DODGE!</span>
               </>
             )}
           </button>
         )}
       </div>
 
-      <p className="text-[11px] text-slate-400 font-mono text-center">
-        ⌨️ Desktop: Spacebar to Slap/Dodge • 'F' to Feint
+      <p className="text-xs text-slate-400 text-center">
+        Keyboard: Spacebar to Slap or Dodge • F key to Fake
       </p>
     </div>
   );

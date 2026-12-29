@@ -137,10 +137,10 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
   const oppUid = p1Uid === playerUid ? p2Uid : p1Uid;
   const isBotPlaying = Boolean(room.players['bot_rival'] || p2Uid === 'bot_rival' || p2Uid.startsWith('bot_') || players.length < 2);
 
-  const p1Nickname = room.players[p1Uid]?.nickname || 'Player 1';
-  const p2Nickname = room.players[p2Uid]?.nickname || 'CyberBot';
+  const oppNickname = isBotPlaying ? 'Computer' : room.players[oppUid]?.nickname || 'Friend';
 
   const diceCount = gameState?.diceCount || 3;
+  const [selectedDieIdx, setSelectedDieIdx] = useState<number>(0);
   const diceCountRef = useRef(diceCount);
   diceCountRef.current = diceCount;
   const oppUidRef = useRef(oppUid);
@@ -319,8 +319,8 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
       }
       // 2. Reveal authoritative rolled values banner
       if (state.currentRoll) {
-        const roller = state.lastRolledBy === playerUid ? 'YOU' : p2Nickname;
-        setRollAnnouncement(`${roller} ROLLED: [ ${state.currentRoll.join(' - ')} ]`);
+        const roller = state.lastRolledBy === playerUid ? 'You' : oppNickname;
+        setRollAnnouncement(`${roller} rolled: ${state.currentRoll.join(' - ')}`);
       }
       // 3. Reveal round winner celebration if round ended
       if (state.roundWinnerUid) {
@@ -347,12 +347,12 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
     if (curRoll > prevRollCount.current) {
       prevRollCount.current = curRoll;
       if (gameState?.currentRoll) {
-        const roller = gameState.lastRolledBy === playerUid ? 'YOU ARE' : `${p2Nickname.toUpperCase()} IS`;
-        setRollAnnouncement(`🎲 ${roller} SHOOTING THE CRAPS DICE...`);
+        const roller = gameState.lastRolledBy === playerUid ? 'Rolling' : `${oppNickname} rolling`;
+        setRollAnnouncement(`🎲 ${roller}...`);
         trigger3DCrapsToss(gameState.currentRoll);
       }
     }
-  }, [room.currentRound, gameState?.rollCount, gameState?.currentRoll, gameState?.lastRolledBy, playerUid, p2Nickname]);
+  }, [room.currentRound, gameState?.rollCount, gameState?.currentRoll, gameState?.lastRolledBy, playerUid, oppNickname]);
 
   // Automated CyberBot roll trigger (Guarantees bot ALWAYS takes turn without stalling!)
   useEffect(() => {
@@ -530,10 +530,10 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
       ctx.lineWidth = 1.5;
       ctx.strokeRect(TABLE_LEFT + 16, TABLE_TOP + 18, TABLE_RIGHT - TABLE_LEFT - 32, TABLE_BOTTOM - TABLE_TOP - 36);
 
-      ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.25)';
       ctx.font = '900 12px "Outfit", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('★ DUELVERSE HIGH ROLLER CRAPS ★', W / 2, TABLE_TOP + 36);
+      ctx.fillText('★ LUCKY DICE ARENA ★', W / 2, TABLE_TOP + 36);
 
       // Dedicated Symmetrical Felt Landing Pedestals (Golden Rings on Table)
       const activeCount = diceCountRef.current;
@@ -574,10 +574,10 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
           ? '#10b981'
           : isMatchedBot
           ? '#06b6d4'
-          : 'rgba(245, 158, 11, 0.25)';
+          : 'rgba(245, 158, 11, 0.28)';
         ctx.font = '800 10px "Outfit", sans-serif';
         ctx.fillText(
-          isMatchedPlayer ? '★ MATCH! ★' : isMatchedBot ? 'BOT MATCH' : `SLOT #${idx + 1}`,
+          isMatchedPlayer ? '★ MATCH! ★' : isMatchedBot ? 'MATCHED' : `DIE #${idx + 1}`,
           home.x,
           home.y + 38
         );
@@ -804,25 +804,32 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
   const handleSelectDiceCount = (cnt: number) => {
     if (isRolling || cnt === diceCount) return;
     soundService.playCountdown(1);
+    setSelectedDieIdx(0);
     onDispatchActionRef.current('LUCKY_DICE_SET_COUNT', { diceCount: cnt });
   };
 
-  const handleCycleBet = (dieIndex: number) => {
+  const handleSetDieNumber = (dieIndex: number, num: number) => {
     if (isRolling || myCleared[dieIndex]) return;
     soundService.playImpact(0.8);
-    const existing = myGuesses ? myGuesses[dieIndex] : (dieIndex * 2 + 1) % 6 + 1;
-    const nextBet = (existing % 6) + 1; // Cycles 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 1
-
-    onDispatchActionRef.current('LUCKY_DICE_CHANGE_BET', { dieIndex, newBet: nextBet });
+    onDispatchActionRef.current('LUCKY_DICE_CHANGE_BET', { dieIndex, newBet: num });
 
     // Preview rotation on 3D die
     const die = diceRef.current[dieIndex];
     if (die) {
-      die.targetValue = nextBet;
-      const targetAngle = FACE_ALIGNMENTS[nextBet] || [0, 0, 0];
+      die.targetValue = num;
+      const targetAngle = FACE_ALIGNMENTS[num] || [0, 0, 0];
       die.rotX = targetAngle[0];
       die.rotY = targetAngle[1];
       die.rotZ = targetAngle[2];
+    }
+
+    // Move focus to next uncleared die for effortless setup
+    for (let step = 1; step < diceCount; step++) {
+      const candidate = (dieIndex + step) % diceCount;
+      if (!myCleared[candidate]) {
+        setSelectedDieIdx(candidate);
+        break;
+      }
     }
   };
 
@@ -855,33 +862,38 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
   const oppGuesses = gameState?.guesses?.[oppUid] || Array.from({ length: diceCount }, (_, i) => ((i * 2 + 2) % 6) + 1);
   const oppCleared = displayedCleared[oppUid] || new Array(diceCount).fill(false);
 
+  const activeDieIdx =
+    selectedDieIdx < diceCount && !myCleared[selectedDieIdx]
+      ? selectedDieIdx
+      : Math.max(0, myCleared.findIndex((c) => !c));
+
   const isMyTurn = gameState?.currentTurn === playerUid;
 
   return (
-    <div className="w-full max-w-lg mx-auto flex flex-col items-center select-none gap-2 px-1">
-      {/* 1. Compact Turn Spotlight + Dice Quantity Selector Strip */}
-      <div className="w-full flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-amber-500/35 rounded-2xl px-3 py-1.5 shadow-lg">
-        <div className="flex items-center gap-1.5">
-          <Dices className={`w-4 h-4 ${isMyTurn ? 'text-amber-400 animate-spin-slow' : 'text-cyan-400'}`} />
-          <span className={`font-black font-['Outfit'] text-xs sm:text-sm ${isMyTurn ? 'text-amber-300' : 'text-cyan-300'}`}>
-            {isMyTurn ? '⭐ YOUR TURN!' : `🤖 ${p2Nickname.toUpperCase()} ROLLING...`}
+    <div className="w-full max-w-lg mx-auto flex flex-col items-center select-none gap-2.5 px-1">
+      {/* 1. Clear Turn Status + How Many Dice Selector */}
+      <div className="w-full flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-amber-500/35 rounded-2xl px-3.5 py-2 shadow-lg">
+        <div className="flex items-center gap-2">
+          <Dices className={`w-4 h-4 ${isMyTurn ? 'text-amber-400' : 'text-cyan-400'}`} />
+          <span className={`font-black font-['Outfit'] text-sm ${isMyTurn ? 'text-amber-300' : 'text-cyan-300'}`}>
+            {isMyTurn ? 'Your Turn to Roll' : `${oppNickname}'s Turn`}
           </span>
-          <span className="text-[10px] font-mono text-slate-400">
+          <span className="text-xs font-semibold text-slate-400">
             ({myCleared.filter(Boolean).length}/{diceCount} vs {oppCleared.filter(Boolean).length}/{diceCount})
           </span>
         </div>
 
         <div className="flex items-center gap-1">
-          <span className="text-[10px] font-mono font-bold text-amber-300 mr-1 hidden sm:inline">DICE:</span>
+          <span className="text-xs font-semibold text-slate-300 mr-1">Dice:</span>
           {[1, 2, 3, 4, 5].map((cnt) => (
             <button
               key={cnt}
               onClick={() => handleSelectDiceCount(cnt)}
               disabled={isRolling}
-              title={`Play with ${cnt} dice`}
-              className={`w-6 h-6 rounded-lg font-black font-['Outfit'] text-xs flex items-center justify-center transition cursor-pointer ${
+              title={`Play with ${cnt} ${cnt === 1 ? 'die' : 'dice'}`}
+              className={`w-7 h-7 rounded-lg font-black font-['Outfit'] text-xs flex items-center justify-center transition cursor-pointer ${
                 diceCount === cnt
-                  ? 'bg-amber-400 text-slate-950 font-black shadow border border-yellow-200'
+                  ? 'bg-amber-400 text-slate-950 shadow'
                   : 'bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700'
               } ${isRolling ? 'opacity-40 cursor-not-allowed' : 'active:scale-95'}`}
             >
@@ -891,10 +903,10 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
         </div>
       </div>
 
-      {/* 2. Opponent Targets */}
-      <div className="w-full bg-slate-950/90 border border-slate-800/80 rounded-xl px-3 py-1 flex items-center justify-between shadow">
-        <span className="text-[10px] font-mono font-bold text-cyan-400">
-          {oppUid === playerUid ? 'YOU' : p2Nickname}:
+      {/* 2. Opponent's Numbers */}
+      <div className="w-full bg-slate-950/90 border border-slate-800/80 rounded-xl px-3 py-1.5 flex items-center justify-between shadow">
+        <span className="text-xs font-bold text-cyan-400">
+          {oppNickname}&apos;s Picks:
         </span>
         <div className="flex items-center gap-1.5">
           {Array.from({ length: diceCount }).map((_, idx) => (
@@ -906,7 +918,7 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
                   : 'bg-slate-900 border-slate-800 text-slate-300'
               }`}
             >
-              <span className="text-[9px] text-slate-500">#{idx + 1}</span>
+              <span className="text-[10px] text-slate-400">#{idx + 1}</span>
               <span className="font-black text-cyan-300">{oppGuesses[idx]}</span>
               {oppCleared[idx] && <CheckCircle2 className="w-3 h-3 text-emerald-400 stroke-[3]" />}
             </div>
@@ -914,17 +926,16 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
         </div>
       </div>
 
-      {/* 3. Vegas Craps Table Canvas (Sized cleanly for 1-screen fit!) */}
-      <div className="w-full h-[35vh] min-h-[235px] max-h-[310px] aspect-[460/380] rounded-3xl overflow-hidden shadow-2xl border-4 border-amber-900/60 relative bg-[#01120b]">
+      {/* 3. 3D Dice Felt Table */}
+      <div className="w-full h-[34vh] min-h-[225px] max-h-[295px] aspect-[460/380] rounded-3xl overflow-hidden shadow-2xl border-4 border-amber-900/60 relative bg-[#01120b]">
         <canvas ref={canvasRef} className="w-full h-full block select-none" />
 
-        {/* Live Roll Callout Banner on Table (Hidden while rolling; reveals only on settle!) */}
         {rollAnnouncement && (
           <div
-            className={`absolute bottom-2 left-1/2 -translate-x-1/2 px-3.5 py-1 rounded-full text-[10px] font-mono font-bold shadow-2xl pointer-events-none whitespace-nowrap border transition-all ${
+            className={`absolute bottom-2 left-1/2 -translate-x-1/2 px-3.5 py-1 rounded-full text-xs font-bold shadow-2xl pointer-events-none whitespace-nowrap border transition-all ${
               isRolling
                 ? 'bg-slate-950/95 border-amber-400/50 text-amber-300 animate-pulse'
-                : 'bg-amber-950/95 border-amber-400 text-amber-200 shadow-amber-500/40 scale-105'
+                : 'bg-amber-950/95 border-amber-400 text-amber-200'
             }`}
           >
             {rollAnnouncement}
@@ -932,84 +943,108 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
         )}
       </div>
 
-      {/* 6. Player's Prediction Chips (Spacious & Interactive) */}
-      <div className="w-full bg-slate-950/90 border-2 border-amber-500/30 rounded-2xl p-2.5 flex items-center justify-between shadow-lg">
-        <div className="flex flex-col">
-          <span className="text-[11px] font-mono font-black text-amber-400">YOUR TARGETS:</span>
-          <span className="text-[9px] font-mono text-slate-400">Tap chip to cycle (1–6)</span>
-        </div>
+      {/* 4. Clear Your Numbers & Direct 1-6 Number Bar */}
+      <div className="w-full bg-slate-950/90 border border-amber-500/30 rounded-2xl p-3 flex flex-col gap-2.5 shadow-lg">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-bold text-amber-300">Your Lucky Numbers:</span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {Array.from({ length: diceCount }).map((_, idx) => {
+              const isCleared = Boolean(myCleared[idx]);
+              const isSelected = !isCleared && idx === activeDieIdx;
+              return (
+                <button
+                  key={idx}
+                  onClick={() => !isCleared && setSelectedDieIdx(idx)}
+                  disabled={isRolling || isCleared}
+                  className={`px-2.5 py-1.5 rounded-xl border-2 flex items-center gap-1.5 font-['Outfit'] transition cursor-pointer ${
+                    isCleared
+                      ? 'bg-emerald-950 border-emerald-400 text-emerald-300'
+                      : isSelected
+                      ? 'bg-amber-500/20 border-amber-400 text-white shadow-md shadow-amber-500/20 scale-105'
+                      : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-amber-400/60'
+                  }`}
+                >
+                  <span className="text-[10px] font-bold text-slate-400">Die #{idx + 1}</span>
+                  <span className="text-base font-black text-amber-300">{myGuesses[idx]}</span>
+                  {isCleared && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 stroke-[3]" />}
+                </button>
+              );
+            })}
 
-        <div className="flex items-center gap-2">
-          {Array.from({ length: diceCount }).map((_, idx) => (
             <button
-              key={idx}
-              onClick={() => handleCycleBet(idx)}
+              onClick={handleRandomizeAllBets}
               disabled={isRolling}
-              className={`px-3 py-1.5 rounded-xl border-2 flex items-center gap-1.5 font-mono active:scale-95 transition-all cursor-pointer ${
-                myCleared[idx]
-                  ? 'bg-emerald-950 border-emerald-400 text-emerald-300 shadow-md shadow-emerald-500/40 animate-pulse'
-                  : 'bg-slate-900 border-amber-400/60 text-white hover:border-amber-400'
-              } ${isRolling ? 'opacity-70 cursor-not-allowed' : ''}`}
-              title="Click to cycle lucky number"
+              className="p-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-amber-400 text-slate-300 hover:text-white active:scale-95 transition cursor-pointer"
+              title="Pick random numbers"
             >
-              <span className="text-[10px] text-amber-400/80">#{idx + 1}</span>
-              <span className="text-base font-black text-amber-300">{myGuesses[idx]}</span>
-              {myCleared[idx] ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 stroke-[3]" />
-              ) : (
-                <span className="text-[9px] text-slate-400">✎</span>
-              )}
+              <RefreshCw className="w-4 h-4 text-cyan-400" />
             </button>
-          ))}
-
-          {/* Quick Randomize Button */}
-          <button
-            onClick={handleRandomizeAllBets}
-            disabled={isRolling}
-            className={`p-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-amber-400 text-slate-300 hover:text-white active:scale-95 transition cursor-pointer ${
-              isRolling ? 'opacity-40 cursor-not-allowed' : ''
-            }`}
-            title="Randomize all lucky targets"
-          >
-            <RefreshCw className="w-4 h-4 text-cyan-400" />
-          </button>
+          </div>
         </div>
+
+        {/* Direct 1-6 Number Picker for the selected Die */}
+        {!myCleared.every(Boolean) && (
+          <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
+            <span className="text-xs font-semibold text-slate-300 shrink-0">
+              Set Die #{activeDieIdx + 1}:
+            </span>
+            <div className="grid grid-cols-6 gap-1.5 flex-1 max-w-xs">
+              {[1, 2, 3, 4, 5, 6].map((num) => {
+                const chosen = myGuesses[activeDieIdx] === num;
+                return (
+                  <button
+                    key={num}
+                    onClick={() => handleSetDieNumber(activeDieIdx, num)}
+                    disabled={isRolling}
+                    className={`h-9 rounded-xl font-['Outfit'] font-black text-sm transition cursor-pointer ${
+                      chosen
+                        ? 'bg-amber-400 text-slate-950 shadow'
+                        : 'bg-slate-800 hover:bg-slate-700 text-white border border-slate-700'
+                    } ${isRolling ? 'opacity-40 cursor-not-allowed' : 'active:scale-95'}`}
+                  >
+                    {num}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* 7. Giant Tactile Arcade Spin / Roll Button */}
+      {/* 5. Big Unmistakable Roll Button */}
       <div className="w-full pt-0.5">
         {isRolling ? (
-          <div className="w-full h-14 rounded-2xl bg-amber-500/20 border-2 border-amber-400/60 flex items-center justify-center gap-2.5 text-amber-300 font-mono font-bold text-sm shadow-xl shadow-amber-500/20 animate-pulse">
+          <div className="w-full h-14 rounded-2xl bg-amber-500/20 border-2 border-amber-400/60 flex items-center justify-center gap-2.5 text-amber-300 font-['Outfit'] font-bold text-base animate-pulse">
             <RefreshCw className="w-5 h-5 animate-spin text-amber-400" />
-            <span>🎲 CRAPS DICE TUMBLING ON TABLE...</span>
+            <span>Rolling dice...</span>
           </div>
         ) : isMyTurn ? (
           <button
             onClick={handleRollDice}
             className="w-full h-14 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 hover:brightness-110 active:scale-95 text-slate-950 font-black font-['Outfit'] text-lg flex items-center justify-center gap-2.5 shadow-xl shadow-amber-500/40 transition-all cursor-pointer"
           >
-            <Dices className="w-6 h-6 animate-bounce" />
-            <span>🎲 SHOOT THE CRAPS DICE! (YOUR TURN)</span>
+            <Dices className="w-6 h-6" />
+            <span>Roll Dice</span>
           </button>
         ) : (
-          <div className="w-full h-14 rounded-2xl bg-slate-900/90 border-2 border-slate-700 flex items-center justify-center gap-2 text-cyan-300 font-mono text-sm font-bold shadow-md">
+          <div className="w-full h-14 rounded-2xl bg-slate-900/90 border border-slate-700 flex items-center justify-center gap-2 text-cyan-300 font-['Outfit'] text-sm font-bold">
             <RefreshCw className="w-4 h-4 animate-spin text-cyan-400" />
-            <span>{isBotPlaying ? 'CyberBot is shooting the dice...' : 'Waiting for opponent to shoot...'}</span>
+            <span>{isBotPlaying ? 'Computer is rolling...' : `Waiting for ${oppNickname} to roll...`}</span>
           </div>
         )}
       </div>
 
-      {/* 8. Round Over Celebration Banner (Revealed ONLY after dice settle!) */}
+      {/* 6. Round Winner Banner */}
       {!isRolling && displayedWinner && (
-        <div className="w-full p-3.5 rounded-2xl bg-gradient-to-r from-amber-600 via-yellow-500 to-amber-600 border-2 border-amber-300 text-slate-950 flex flex-col items-center justify-center gap-1 shadow-2xl animate-fade-in text-center">
-          <Trophy className="w-8 h-8 text-slate-950 animate-bounce" />
-          <h3 className="text-xl font-black font-['Outfit']">
+        <div className="w-full p-3.5 rounded-2xl bg-gradient-to-r from-amber-600 via-yellow-500 to-amber-600 border-2 border-amber-300 text-slate-950 flex flex-col items-center justify-center gap-1 shadow-2xl text-center">
+          <Trophy className="w-7 h-7 text-slate-950 animate-bounce" />
+          <h3 className="text-lg font-black font-['Outfit']">
             {displayedWinner === playerUid
-              ? '🎉 JACKPOT! YOU WON THE ROUND!'
-              : `👑 ${room.players[displayedWinner]?.nickname || 'OPPONENT'} WINS!`}
+              ? 'You Won This Round!'
+              : `${oppNickname} Won This Round!`}
           </h3>
-          <p className="text-[11px] font-mono font-bold text-slate-900">
-            All targets cleared! Next round begins in 2 seconds...
+          <p className="text-xs font-bold text-slate-900">
+            All numbers matched! Next round starting...
           </p>
         </div>
       )}

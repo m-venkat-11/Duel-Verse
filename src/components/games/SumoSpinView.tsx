@@ -1099,20 +1099,20 @@ export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, bot
             <span className="text-[11px] font-black text-amber-300 uppercase tracking-wider truncate max-w-[105px]">
               {p1Nickname}
             </span>
-            <span className="text-[10px] font-bold text-amber-200/70">{p1RpmUi} RPM</span>
+            <span className="text-[10px] font-bold text-amber-200/70">Spin {p1RpmUi}</span>
           </div>
         </div>
 
         <div className="flex flex-col items-center">
-          <span className="text-[9px] font-black tracking-[0.22em] text-slate-400 uppercase">
+          <span className="text-[10px] font-bold text-slate-400">
             Round {room.currentRound} • First to {room.maxRounds}
           </span>
           <span
-            className={`text-xs font-black uppercase tracking-wider mt-0.5 ${
+            className={`text-xs font-black mt-0.5 ${
               shrinkWarning ? 'text-rose-400 animate-pulse' : 'text-white'
             }`}
           >
-            {gameState?.roundWinner ? 'RING OUT!' : shrinkWarning ? 'RING SHRINKING!' : 'Orb Clash Arena'}
+            {gameState?.roundWinner ? 'Ring Out!' : shrinkWarning ? 'Ring Shrinking!' : 'Spinner Ring'}
           </span>
         </div>
 
@@ -1121,7 +1121,7 @@ export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, bot
             <span className="text-[11px] font-black text-sky-300 uppercase tracking-wider truncate max-w-[105px]">
               {p2Nickname}
             </span>
-            <span className="text-[10px] font-bold text-sky-200/70">{p2RpmUi} RPM</span>
+            <span className="text-[10px] font-bold text-sky-200/70">Spin {p2RpmUi}</span>
           </div>
           <div className="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-400/50 flex items-center justify-center font-black text-sky-400 text-lg">
             {p2Score}
@@ -1154,9 +1154,9 @@ export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, bot
 
       {/* Bottom Controls Row: Tip + Slam Dash Trigger */}
       <div className="w-full max-w-[480px] mt-3 flex items-center gap-3">
-        <div className="hidden sm:flex flex-col px-3.5 py-2 rounded-2xl bg-slate-900/80 border border-white/10 text-[10px] text-slate-300 font-bold uppercase tracking-wider">
-          <span>Move: Drag / WASD</span>
-          <span className="text-cyan-300">Grab ⚡RPM & 🛡️Titan Orbs</span>
+        <div className="hidden sm:flex flex-col px-3.5 py-2 rounded-2xl bg-slate-900/80 border border-white/10 text-[11px] text-slate-300 font-semibold">
+          <span>Move: Drag or WASD</span>
+          <span className="text-cyan-300">Collect orbs for power boosts</span>
         </div>
 
         <button

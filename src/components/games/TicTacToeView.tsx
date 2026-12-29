@@ -73,10 +73,10 @@ export const TicTacToeView: React.FC<TicTacToeViewProps> = ({
 
   return (
     <div className="w-full max-w-md mx-auto flex flex-col items-center select-none gap-2 px-1">
-      {/* Game Mode Rule Pill */}
-      <div className="flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-violet-600/20 text-violet-300 border border-violet-500/40 text-[10px] font-mono">
-        <RefreshCw className="w-3 h-3 text-cyan-400" />
-        <span>INFINITE 3-PIECE FIFO • NO STALEMATES</span>
+      {/* Clear Moving-3 Rule Pill */}
+      <div className="flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-violet-600/20 text-violet-200 border border-violet-500/40 text-xs font-medium">
+        <RefreshCw className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+        <span>Max 3 marks each — 4th removes oldest!</span>
       </div>
 
       {/* Status Pill */}
@@ -87,11 +87,11 @@ export const TicTacToeView: React.FC<TicTacToeViewProps> = ({
         <span className="text-center">{statusMsg}</span>
       </div>
 
-      {/* Player Legend & 3-Slot Quivers */}
-      <div className="w-full flex items-center justify-between px-3 py-1.5 rounded-2xl bg-slate-900/80 border border-slate-800 text-xs font-bold font-mono">
+      {/* Quick Player Slots */}
+      <div className="w-full flex items-center justify-between px-3 py-1.5 rounded-2xl bg-slate-900/80 border border-slate-800 text-xs font-bold">
         <div className="flex items-center gap-2">
           <span className="text-amber-400 text-lg font-black leading-none">✕</span>
-          <span className="text-slate-300">You ({mySymbol})</span>
+          <span className="text-slate-200">You ({mySymbol})</span>
           <div className="flex items-center gap-0.5">
             {[0, 1, 2].map((slot) => (
               <div

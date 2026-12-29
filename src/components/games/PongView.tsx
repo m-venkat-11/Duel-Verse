@@ -669,8 +669,8 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
         </button>
       </div>
 
-      <p className="text-[10px] text-slate-400 font-mono text-center">
-        ⚡ Move mallet anywhere in 2D • Push forward toward the net to SMASH!
+      <p className="text-xs text-slate-400 text-center">
+        Drag anywhere on the table (or use arrows) to hit the puck!
       </p>
     </div>
   );

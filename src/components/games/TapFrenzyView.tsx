@@ -642,13 +642,13 @@ export const TapFrenzyView: React.FC<TapFrenzyViewProps> = ({ room, playerUid, b
         <canvas ref={canvasRef} className="w-full h-full block" />
       </div>
 
-      {/* Beam Dominance Bar + CPS Overdrive Meter */}
+      {/* Power Bar + Tap Speed Meter */}
       <div className="w-full p-2.5 rounded-2xl bg-slate-950/90 border border-slate-800 flex flex-col gap-2">
-        <div className="flex items-center justify-between text-[11px] font-mono font-bold">
+        <div className="flex items-center justify-between text-xs font-bold">
           <span className="text-amber-400 flex items-center gap-1">
             <Flame className="w-3.5 h-3.5" /> {Math.round(p1Percent)}%
           </span>
-          <span className="text-slate-400 text-[10px]">BEAM DOMINANCE</span>
+          <span className="text-slate-400 text-[11px]">TUG-OF-WAR POWER</span>
           <span className="text-cyan-400 flex items-center gap-1">
             {Math.round(p2Percent)}% <Sparkles className="w-3.5 h-3.5" />
           </span>
@@ -664,9 +664,9 @@ export const TapFrenzyView: React.FC<TapFrenzyViewProps> = ({ room, playerUid, b
           />
         </div>
 
-        {/* CPS Meter */}
+        {/* Speed Meter */}
         <div className="flex items-center gap-2.5 pt-0.5">
-          <span className="text-[10px] font-black font-mono text-slate-400">SPEED</span>
+          <span className="text-[11px] font-bold text-slate-400">SPEED</span>
           <div className="flex gap-0.5 flex-1">
             {Array.from({ length: cpsMax }).map((_, i) => (
               <div
@@ -684,16 +684,16 @@ export const TapFrenzyView: React.FC<TapFrenzyViewProps> = ({ room, playerUid, b
             ))}
           </div>
           <span
-            className={`text-[11px] font-black font-mono w-16 text-right ${
+            className={`text-xs font-bold w-20 text-right ${
               isFrenzy ? 'text-amber-400 animate-pulse' : 'text-slate-300'
             }`}
           >
-            {myCps} CPS{isFrenzy ? ' ⚡' : ''}
+            {myCps}/sec{isFrenzy ? ' ⚡' : ''}
           </span>
         </div>
       </div>
 
-      {/* Giant Reactor Mash Pad */}
+      {/* Giant Tap Button */}
       <div className="w-full flex flex-col items-center">
         <button
           ref={btnRef}
@@ -709,14 +709,14 @@ export const TapFrenzyView: React.FC<TapFrenzyViewProps> = ({ room, playerUid, b
         >
           <div className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/30 to-transparent pointer-events-none" />
 
-          {/* Golden 3X Surge Orb */}
+          {/* Golden 3X Orb */}
           {goldenBubble && (
             <div
               onPointerDown={handlePopGolden}
               className="absolute z-30 w-16 h-16 rounded-full bg-gradient-to-tr from-amber-400 via-yellow-200 to-white border-2 border-white shadow-[0_0_30px_#fbbf24] flex flex-col items-center justify-center font-black font-['Outfit'] text-slate-950 text-xs animate-bounce cursor-pointer active:scale-125 transition-transform"
               style={{ left: `${goldenBubble.x}%`, top: `${goldenBubble.y}%` }}
             >
-              <span className="text-[9px] text-rose-700 font-extrabold">SURGE</span>
+              <span className="text-[9px] text-rose-700 font-extrabold">BONUS</span>
               <span className="text-sm font-black leading-none">3X!</span>
             </div>
           )}
@@ -734,17 +734,17 @@ export const TapFrenzyView: React.FC<TapFrenzyViewProps> = ({ room, playerUid, b
             <div className="flex items-center gap-2">
               <Zap className="w-8 h-8 text-white drop-shadow-lg fill-current" />
               <span className="text-2xl sm:text-3xl font-black font-['Outfit'] tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
-                {gameState.roundWinner ? 'ROUND OVER' : 'TAP TO OVERPOWER!'}
+                {gameState.roundWinner ? 'ROUND OVER' : 'TAP FAST!'}
               </span>
             </div>
             {!gameState.roundWinner && (
               <div className="flex items-center gap-2 mt-1">
-                <span className="text-xs font-black font-mono px-3 py-0.5 rounded-full bg-black/40 text-white border border-white/20">
-                  {myCps} CPS
+                <span className="text-xs font-bold px-3 py-0.5 rounded-full bg-black/40 text-white border border-white/20">
+                  {myCps} taps/sec
                 </span>
                 {isFrenzy && (
-                  <span className="text-xs font-black font-mono px-2.5 py-0.5 rounded-full bg-amber-300 text-slate-950 animate-pulse font-extrabold">
-                    ⚡ 1.5× BEAM FRENZY!
+                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-300 text-slate-950 animate-pulse">
+                    ⚡ 1.5× Boost!
                   </span>
                 )}
               </div>
@@ -752,8 +752,8 @@ export const TapFrenzyView: React.FC<TapFrenzyViewProps> = ({ room, playerUid, b
           </div>
         </button>
 
-        <p className="text-[11px] text-slate-400 font-mono mt-1.5 text-center">
-          📱 Tap rapidly • Catch glowing 3X orbs • ⌨️ Desktop: Space or W/Enter
+        <p className="text-xs text-slate-400 mt-1.5 text-center">
+          Tap the button (or Spacebar) as fast as you can • Hit golden 3X orbs for bonus power!
         </p>
       </div>
     </div>

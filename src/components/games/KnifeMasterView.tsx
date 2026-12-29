@@ -474,12 +474,12 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
         juice.renderParticles(ctx, 1);
 
         // Player Side Labels inside Canvas
-        ctx.font = '800 10px Inter, system-ui, sans-serif';
+        ctx.font = '800 11px Inter, system-ui, sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
-        ctx.fillText(`TOP: ${p2Nickname.toUpperCase()} (${gs?.p2KnivesLeft ?? 0} LEFT)`, 14, 22);
-        ctx.fillStyle = 'rgba(251, 191, 36, 0.85)';
-        ctx.fillText(`BOT: ${p1Nickname.toUpperCase()} (${gs?.p1KnivesLeft ?? 0} LEFT)`, 14, H - 14);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.9)';
+        ctx.fillText(`${p2Nickname}: ${gs?.p2KnivesLeft ?? 0} knives left`, 14, 22);
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.9)';
+        ctx.fillText(`${p1Nickname}: ${gs?.p1KnivesLeft ?? 0} knives left`, 14, H - 14);
 
         ctx.restore();
       },
@@ -492,19 +492,24 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
     };
   }, [p1Uid, p2Uid, isHost, isP1Local, playerUid, p1Nickname, p2Nickname]);
 
-  // Gap-Finding CyberBot AI scaled across Casual / Pro / Master
+  // Gap-Finding Computer AI scaled smoothly across Easy / Normal / Hard
   useEffect(() => {
     if (!isBotPlaying || !isHost) return;
+    let lastBotThrowMs = 0;
 
     const timer = window.setInterval(() => {
       const gs = gameStateRef.current;
       if (roomStatusRef.current !== 'playing' || !gs || gs.roundWinner) return;
       if (gs.p2KnivesLeft <= 0) return;
 
-      // Prevent overlapping bot throws in flight
+      // Prevent overlapping bot throws in flight and pace throws fairly
       if (flyingKnivesRef.current.some((f) => !f.isP1)) return;
 
       const diff = botDifficultyRef.current;
+      const cooldownMs = diff === 'master' ? 380 : diff === 'pro' ? 520 : 760;
+      const nowMs = performance.now();
+      if (nowMs - lastBotThrowMs < cooldownMs) return;
+
       const estimatedFlightTime = 0.088;
       const rawSpeed = gs.rotationSpeed || 2.15;
       const baseSpeed = rawSpeed < 0.3 ? rawSpeed * 60 : rawSpeed;
@@ -522,8 +527,9 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
         if (diff !== 'casual' || Math.random() > 0.32) return;
       }
 
-      const fireChance = diff === 'master' ? 0.92 : diff === 'pro' ? 0.68 : 0.45;
+      const fireChance = diff === 'master' ? 0.9 : diff === 'pro' ? 0.68 : 0.45;
       if (Math.random() < fireChance) {
+        lastBotThrowMs = nowMs;
         flyingKnivesRef.current.push({
           x: 220,
           y: 52,
@@ -606,15 +612,15 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
         </div>
 
         <div className="flex flex-col items-center">
-          <span className="text-[9px] font-black tracking-[0.22em] text-slate-400 uppercase">
+          <span className="text-[10px] font-bold text-slate-400">
             Round {room.currentRound} • First to {room.maxRounds}
           </span>
-          <span className="text-xs font-black text-white uppercase tracking-wider mt-0.5">
+          <span className="text-xs font-black text-white mt-0.5">
             {gameState?.roundWinner
               ? gameState.roundWinner === playerUid
-                ? 'BLADE MASTER!'
-                : 'RIVAL CLEARED!'
-              : 'Precision Strike'}
+                ? 'Round Won!'
+                : 'Opponent Cleared All!'
+              : 'Tap to Throw Knife'}
           </span>
         </div>
 
@@ -666,7 +672,7 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
         type="button"
         onClick={handleThrow}
         disabled={Boolean(gameState?.roundWinner) || myKnives <= 0 || throwCooldownActive}
-        className={`w-full max-w-[440px] mt-3 py-3.5 rounded-2xl font-black uppercase tracking-widest text-sm transition-all flex items-center justify-between px-5 border ${
+        className={`w-full max-w-[440px] mt-3 py-3.5 rounded-2xl font-black text-sm transition-all flex items-center justify-between px-5 border cursor-pointer ${
           gameState?.roundWinner || myKnives <= 0
             ? 'bg-slate-800/70 text-slate-500 border-white/5 cursor-not-allowed'
             : throwCooldownActive
@@ -674,7 +680,7 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
             : 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:brightness-110 active:scale-[0.97] text-slate-950 border-amber-300/60 shadow-[0_8px_30px_rgba(245,158,11,0.35)]'
         }`}
       >
-        <span>🗡️ Throw Cyber-Blade (Space / Tap)</span>
+        <span>🗡️ Throw Knife (Tap or Space)</span>
         <span className="px-2.5 py-0.5 rounded-lg bg-slate-950/30 text-white text-xs">
           {myKnives} Left • Opp {oppKnives}
         </span>

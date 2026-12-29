@@ -20,32 +20,50 @@ export const ReactionRushView: React.FC<ReactionRushViewProps> = ({
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const signalTimeRef = useRef<number | null>(null);
 
-  const opponent = Object.values(room.players).find(p => p.uid !== playerUid);
-
   useEffect(() => {
-    if (gameState.phase === 'countdown') {
+    let active = true;
+    const initTimer = setTimeout(() => {
+      if (!active) return;
+      if (gameState.phase !== 'countdown') {
+        setIsSignalActive(false);
+        setElapsedMs(null);
+        signalTimeRef.current = null;
+        return;
+      }
+
       const remainingMs = gameState.signalScheduledAt - Date.now();
       if (remainingMs <= 0) {
         setIsSignalActive(true);
-        signalTimeRef.current = Date.now() - (0 - remainingMs);
+        signalTimeRef.current = Date.now() - Math.abs(remainingMs);
         soundService.playSignalAlert?.();
       } else {
         setIsSignalActive(false);
+        setElapsedMs(null);
         signalTimeRef.current = null;
-        const timer = setTimeout(() => {
+      }
+    }, 0);
+
+    let signalTimer: ReturnType<typeof setTimeout> | null = null;
+    if (gameState.phase === 'countdown') {
+      const remainingMs = gameState.signalScheduledAt - Date.now();
+      if (remainingMs > 0) {
+        signalTimer = setTimeout(() => {
+          if (!active) return;
           setIsSignalActive(true);
           signalTimeRef.current = Date.now();
           soundService.playSignalAlert?.();
         }, remainingMs);
-        return () => clearTimeout(timer);
       }
-    } else {
-      setIsSignalActive(false);
-      signalTimeRef.current = null;
     }
+
+    return () => {
+      active = false;
+      clearTimeout(initTimer);
+      if (signalTimer) clearTimeout(signalTimer);
+    };
   }, [gameState.phase, gameState.signalScheduledAt]);
 
-  // Live elapsed timer when signal is active
+  // Live elapsed timer while green signal is active
   useEffect(() => {
     if (isSignalActive && gameState.phase === 'countdown') {
       tickRef.current = setInterval(() => {
@@ -53,11 +71,13 @@ export const ReactionRushView: React.FC<ReactionRushViewProps> = ({
           setElapsedMs(Date.now() - signalTimeRef.current);
         }
       }, 50);
-    } else {
-      if (tickRef.current) clearInterval(tickRef.current);
-      setElapsedMs(null);
     }
-    return () => { if (tickRef.current) clearInterval(tickRef.current); };
+    return () => {
+      if (tickRef.current) {
+        clearInterval(tickRef.current);
+        tickRef.current = null;
+      }
+    };
   }, [isSignalActive, gameState.phase]);
 
   const handleTap = () => {
@@ -71,46 +91,20 @@ export const ReactionRushView: React.FC<ReactionRushViewProps> = ({
   const isRoundWinner = gameState.roundWinner === playerUid;
 
   const getReactionTier = (ms: number) => {
-    if (ms < 150) return { label: '⚡ GODLIKE!', color: 'text-violet-400' };
-    if (ms < 220) return { label: '🔥 LIGHTNING!', color: 'text-amber-400' };
-    if (ms < 320) return { label: '👍 SHARP!', color: 'text-emerald-400' };
-    if (ms < 450) return { label: '😐 AVERAGE', color: 'text-cyan-400' };
-    return { label: '🐢 TOO SLOW', color: 'text-rose-400' };
+    if (ms < 160) return { label: '⚡ Super Fast!', color: 'text-violet-300' };
+    if (ms < 230) return { label: '🔥 Lightning Reflex!', color: 'text-amber-300' };
+    if (ms < 330) return { label: '👍 Nice Speed!', color: 'text-emerald-300' };
+    if (ms < 450) return { label: 'Good', color: 'text-cyan-300' };
+    return { label: 'A bit slow', color: 'text-rose-300' };
   };
-
-  // Win strips
-  const myWins = gameState.roundWins?.[playerUid] || 0;
-  const opWins = gameState.roundWins?.[opponent?.uid || ''] || 0;
-  const target = gameState.targetWins || 3;
 
   return (
     <div className="w-full max-w-2xl mx-auto flex flex-col items-center select-none gap-3 px-2">
-      {/* Win strips at top */}
-      <div className="flex items-center justify-between w-full text-xs font-black font-mono">
-        <div className="flex items-center gap-1.5">
-          <span className="text-amber-400">YOU</span>
-          <div className="flex gap-1">
-            {Array.from({ length: target }).map((_, i) => (
-              <div key={i} className={`w-5 h-5 rounded-md border ${i < myWins ? 'bg-amber-400 border-amber-300' : 'bg-slate-800 border-slate-700'}`} />
-            ))}
-          </div>
-        </div>
-        <span className="text-slate-500 text-[11px]">ROUND {gameState.round || 1}</span>
-        <div className="flex items-center gap-1.5">
-          <div className="flex gap-1">
-            {Array.from({ length: target }).map((_, i) => (
-              <div key={i} className={`w-5 h-5 rounded-md border ${i < opWins ? 'bg-cyan-400 border-cyan-300' : 'bg-slate-800 border-slate-700'}`} />
-            ))}
-          </div>
-          <span className="text-cyan-400">{opponent?.nickname?.split(' ')[0] || 'RIVAL'}</span>
-        </div>
-      </div>
-
-      {/* Reflex Pad — the main interactive element */}
+      {/* Main Tap Pad */}
       <button
         onClick={handleTap}
-        className={`w-full rounded-3xl flex flex-col items-center justify-center p-8 text-center cursor-pointer shadow-2xl transition-all duration-75 border-4 active:scale-95 select-none touch-manipulation
-          ${gameState.phase === 'round_result'
+        className={`w-full rounded-3xl flex flex-col items-center justify-center p-8 text-center cursor-pointer shadow-2xl transition-all duration-75 border-4 active:scale-95 select-none touch-manipulation ${
+          gameState.phase === 'round_result'
             ? myFalseStart
               ? 'bg-rose-950 border-rose-500 shadow-rose-500/20'
               : isRoundWinner
@@ -119,8 +113,7 @@ export const ReactionRushView: React.FC<ReactionRushViewProps> = ({
             : isSignalActive
             ? 'bg-emerald-500 border-white shadow-[0_0_60px_rgba(16,185,129,0.6)] scale-[1.02]'
             : 'bg-slate-900 border-rose-500/60 shadow-rose-900/20'
-          }
-        `}
+        }`}
         style={{ minHeight: '340px' }}
       >
         {gameState.phase === 'round_result' ? (
@@ -128,17 +121,26 @@ export const ReactionRushView: React.FC<ReactionRushViewProps> = ({
             {myFalseStart ? (
               <>
                 <span className="text-6xl">⛔</span>
-                <h3 className="text-3xl font-black font-mono text-rose-400 tracking-tight">FALSE START!</h3>
-                <p className="text-xs text-rose-300 font-medium">You tapped before the green signal!</p>
+                <h3 className="text-3xl font-black font-['Outfit'] text-rose-400 tracking-tight">
+                  Too Early!
+                </h3>
+                <p className="text-sm text-rose-200 font-medium">
+                  Wait until the pad turns green before tapping!
+                </p>
               </>
             ) : isRoundWinner ? (
               <>
                 <span className="text-6xl">🏆</span>
-                <h3 className="text-2xl font-black font-mono text-emerald-300 tracking-tight">ROUND WIN!</h3>
+                <h3 className="text-2xl font-black font-['Outfit'] text-emerald-300 tracking-tight">
+                  Round Won!
+                </h3>
                 {myReactionMs && (
                   <div className="flex flex-col items-center gap-1">
-                    <span className="text-5xl font-black font-mono text-white tabular-nums">{myReactionMs}<span className="text-2xl text-emerald-400">ms</span></span>
-                    <span className={`text-sm font-black font-mono ${getReactionTier(myReactionMs).color}`}>
+                    <span className="text-5xl font-black font-['Outfit'] text-white tabular-nums">
+                      {myReactionMs}
+                      <span className="text-2xl text-emerald-400 ml-1">ms</span>
+                    </span>
+                    <span className={`text-sm font-bold ${getReactionTier(myReactionMs).color}`}>
                       {getReactionTier(myReactionMs).label}
                     </span>
                   </div>
@@ -147,30 +149,40 @@ export const ReactionRushView: React.FC<ReactionRushViewProps> = ({
             ) : (
               <>
                 <span className="text-6xl">💨</span>
-                <h3 className="text-2xl font-black font-mono text-slate-300">RIVAL WAS QUICKER</h3>
+                <h3 className="text-2xl font-black font-['Outfit'] text-slate-200">
+                  Opponent Was Faster
+                </h3>
                 <p className="text-xs text-slate-400 font-medium">Next round starting soon...</p>
               </>
             )}
           </div>
         ) : isSignalActive ? (
           <div className="flex flex-col items-center gap-2 animate-pop-in">
-            <span className="text-7xl font-black font-mono text-slate-950">⚡</span>
-            <h2 className="text-6xl font-black font-mono text-slate-950 tracking-tighter drop-shadow">TAP!</h2>
+            <span className="text-7xl font-black text-slate-950">⚡</span>
+            <h2 className="text-6xl font-black font-['Outfit'] text-slate-950 tracking-tight drop-shadow">
+              TAP NOW!
+            </h2>
             {elapsedMs !== null && (
-              <span className="text-2xl font-black font-mono text-slate-800 tabular-nums">{elapsedMs}ms</span>
+              <span className="text-2xl font-black font-mono text-slate-800 tabular-nums">
+                {elapsedMs}ms
+              </span>
             )}
           </div>
         ) : (
           <div className="flex flex-col items-center gap-3">
             <div className="w-16 h-16 rounded-full border-4 border-rose-400/60 border-t-rose-400 animate-spin" />
-            <h3 className="text-3xl font-black font-mono text-rose-400 tracking-tight">WAIT...</h3>
-            <p className="text-xs text-rose-400/60 font-medium">Tap when it turns GREEN! Don't false start.</p>
+            <h3 className="text-3xl font-black font-['Outfit'] text-rose-400 tracking-tight">
+              WAIT...
+            </h3>
+            <p className="text-sm text-rose-200/75 font-medium">
+              Get ready! Tap as soon as it turns green.
+            </p>
           </div>
         )}
       </button>
 
-      <p className="text-[11px] text-slate-500 font-medium text-center">
-        Tap the pad ONLY when it flashes green ⚡ to win the round
+      <p className="text-xs text-slate-400 font-medium text-center">
+        Do not tap while red — tap fast as soon as you see green!
       </p>
     </div>
   );

@@ -6,7 +6,7 @@ import { CanvasManager } from '../../engine/core/CanvasManager';
 import { JuiceEngine } from '../../engine/core/JuiceEngine';
 import { soundService } from '../../services/sound';
 import { normalizeBotDifficulty, type BotDifficulty } from '../../engine/cyberBotAi';
-import { Flame, Sparkles, Crosshair, Shield, Zap } from 'lucide-react';
+import { Crosshair, Shield, Zap } from 'lucide-react';
 
 interface TankDuelViewProps {
   room: AuthoritativeRoomState<TankDuelState>;
@@ -164,9 +164,6 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
   const p2Nickname = room.players[p2Uid]?.nickname || 'CyberBot';
 
   const roundWinnerNameRef = useRef<string | null>(null);
-  const [controlMode, setControlMode] = useState<'arcade' | 'onebutton'>('arcade');
-  const controlModeRef = useRef(controlMode);
-  controlModeRef.current = controlMode;
 
   const [myHpUi, setMyHpUi] = useState(3);
   const [oppHpUi, setOppHpUi] = useState(3);
@@ -188,7 +185,6 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
     left: false,
     right: false,
     fire: false,
-    oneButtonDown: false,
   });
 
   // Keyboard controls
@@ -263,7 +259,6 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
       [p2Uid]: createTank(568, 240, Math.PI, '#06b6d4', '#22d3ee'),
     };
 
-    const tankDriving = { [p1Uid]: false, [p2Uid]: false };
     let roundPauseTimer = 0;
     let isRoundOver = false;
     let knownRound = roomRef.current.currentRound || 1;
@@ -291,11 +286,7 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
         mouseState.active = true;
         mouseState.x = pt.x;
         mouseState.y = pt.y;
-        if (controlModeRef.current === 'onebutton') {
-          mobileControls.current.oneButtonDown = true;
-        } else {
-          mobileControls.current.fire = true;
-        }
+        mobileControls.current.fire = true;
       } else {
         canvas.setPointerCapture(e.pointerId);
         touchDrag.active = true;
@@ -321,9 +312,7 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
     };
 
     const onPointerUp = (e: PointerEvent) => {
-      if (e.pointerType === 'mouse') {
-        mobileControls.current.oneButtonDown = false;
-      } else {
+      if (e.pointerType !== 'mouse') {
         touchDrag.active = false;
       }
     };
@@ -476,8 +465,6 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
       tanks[p1Uid] = createTank(72, 240, 0, '#f59e0b', '#fbbf24');
       tanks[p2Uid] = createTank(568, 240, Math.PI, '#06b6d4', '#22d3ee');
 
-      tankDriving[p1Uid] = false;
-      tankDriving[p2Uid] = false;
       bullets.length = 0;
       powerUps.length = 0;
       scorchMarks.length = 0;
@@ -571,91 +558,61 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
       if (myTank && myTank.alive) {
         const curSpeed = MOVE_SPEED * (myTank.turboTimer > 0 ? 1.42 : 1.0);
 
-        if (controlModeRef.current === 'onebutton') {
-          const isHolding =
-            mobileControls.current.oneButtonDown ||
-            keysDown.current[' '] ||
-            keysDown.current['w'] ||
-            keysDown.current['arrowup'] ||
-            keysDown.current['enter'];
+        // 8-Way Directional Drive (WASD / Arrows / Touch Joystick / D-pad)
+        let moveX = 0;
+        let moveY = 0;
+        if (keysDown.current['a'] || keysDown.current['arrowleft'] || mobileControls.current.left) moveX -= 1;
+        if (keysDown.current['d'] || keysDown.current['arrowright'] || mobileControls.current.right) moveX += 1;
+        if (keysDown.current['w'] || keysDown.current['arrowup'] || mobileControls.current.up) moveY -= 1;
+        if (keysDown.current['s'] || keysDown.current['arrowdown'] || mobileControls.current.down) moveY += 1;
 
-          if (isHolding) {
-            tankDriving[playerUid] = true;
-            const resolved = resolveTankWallSlide(
-              myTank.x + Math.cos(myTank.angle) * curSpeed * cdt,
-              myTank.y + Math.sin(myTank.angle) * curSpeed * cdt,
-              TANK_RADIUS
-            );
-            myTank.x = resolved.x;
-            myTank.y = resolved.y;
-            myTank.turretAngle = myTank.angle;
-            myTank.trackAnim += cdt * 16;
-            if (Math.random() < 0.35) treadMarks.push({ x: myTank.x, y: myTank.y, angle: myTank.angle, alpha: 0.45 });
-          } else {
-            if (tankDriving[playerUid]) {
-              fireBullet(playerUid);
-              tankDriving[playerUid] = false;
-            }
-            myTank.angle += ROT_SPEED * 0.65 * cdt;
-            myTank.turretAngle = myTank.angle;
+        if (moveX === 0 && moveY === 0 && touchDrag.active) {
+          const tdx = touchDrag.currX - touchDrag.startX;
+          const tdy = touchDrag.currY - touchDrag.startY;
+          const tdist = Math.hypot(tdx, tdy);
+          if (tdist > 8) {
+            const mag = Math.min(1, tdist / 36);
+            moveX = (tdx / tdist) * mag;
+            moveY = (tdy / tdist) * mag;
           }
-        } else {
-          // 8-Way Directional Arcade Drive (WASD / Arrows / Touch Joystick / D-pad)
-          let moveX = 0;
-          let moveY = 0;
-          if (keysDown.current['a'] || keysDown.current['arrowleft'] || mobileControls.current.left) moveX -= 1;
-          if (keysDown.current['d'] || keysDown.current['arrowright'] || mobileControls.current.right) moveX += 1;
-          if (keysDown.current['w'] || keysDown.current['arrowup'] || mobileControls.current.up) moveY -= 1;
-          if (keysDown.current['s'] || keysDown.current['arrowdown'] || mobileControls.current.down) moveY += 1;
+        }
 
-          if (moveX === 0 && moveY === 0 && touchDrag.active) {
-            const tdx = touchDrag.currX - touchDrag.startX;
-            const tdy = touchDrag.currY - touchDrag.startY;
-            const tdist = Math.hypot(tdx, tdy);
-            if (tdist > 8) {
-              const mag = Math.min(1, tdist / 36);
-              moveX = (tdx / tdist) * mag;
-              moveY = (tdy / tdist) * mag;
-            }
-          }
+        const moveMag = Math.hypot(moveX, moveY);
+        if (moveMag > 0.05) {
+          const desiredHull = Math.atan2(moveY, moveX);
+          const hullDiff = wrapAngle(desiredHull - myTank.angle);
+          const maxTurn = ROT_SPEED * cdt;
+          myTank.angle += Math.abs(hullDiff) <= maxTurn ? hullDiff : Math.sign(hullDiff) * maxTurn;
 
-          const moveMag = Math.hypot(moveX, moveY);
-          if (moveMag > 0.05) {
-            const desiredHull = Math.atan2(moveY, moveX);
-            const hullDiff = wrapAngle(desiredHull - myTank.angle);
-            const maxTurn = ROT_SPEED * cdt;
-            myTank.angle += Math.abs(hullDiff) <= maxTurn ? hullDiff : Math.sign(hullDiff) * maxTurn;
+          const clampMag = Math.min(1, moveMag);
+          const nx = moveX / (moveMag || 1);
+          const ny = moveY / (moveMag || 1);
+          const resolved = resolveTankWallSlide(
+            myTank.x + nx * curSpeed * clampMag * cdt,
+            myTank.y + ny * curSpeed * clampMag * cdt,
+            TANK_RADIUS
+          );
+          myTank.x = resolved.x;
+          myTank.y = resolved.y;
+          myTank.trackAnim += cdt * 18 * clampMag;
+          if (Math.random() < 0.35) treadMarks.push({ x: myTank.x, y: myTank.y, angle: myTank.angle, alpha: 0.45 });
+        }
 
-            const clampMag = Math.min(1, moveMag);
-            const nx = moveX / (moveMag || 1);
-            const ny = moveY / (moveMag || 1);
-            const resolved = resolveTankWallSlide(
-              myTank.x + nx * curSpeed * clampMag * cdt,
-              myTank.y + ny * curSpeed * clampMag * cdt,
-              TANK_RADIUS
-            );
-            myTank.x = resolved.x;
-            myTank.y = resolved.y;
-            myTank.trackAnim += cdt * 18 * clampMag;
-            if (Math.random() < 0.35) treadMarks.push({ x: myTank.x, y: myTank.y, angle: myTank.angle, alpha: 0.45 });
-          }
+        // Turret Aiming: Mouse reticle on desktop; smart auto-aim toward opponent when using D-pad / touch
+        let desiredTurret = myTank.angle;
+        if (mouseState.active) {
+          desiredTurret = Math.atan2(mouseState.y - myTank.y, mouseState.x - myTank.x);
+        } else if (oppTank && oppTank.alive) {
+          desiredTurret = Math.atan2(oppTank.y - myTank.y, oppTank.x - myTank.x);
+        }
+        const tDiff = wrapAngle(desiredTurret - myTank.turretAngle);
+        const maxTurretTurn = TURRET_ROT_SPEED * cdt;
+        myTank.turretAngle += Math.abs(tDiff) <= maxTurretTurn ? tDiff : Math.sign(tDiff) * maxTurretTurn;
 
-          // Turret Aiming: Mouse reticle if active, else soft-track hull/opponent cleanly
-          let desiredTurret = myTank.angle;
-          if (mouseState.active) {
-            desiredTurret = Math.atan2(mouseState.y - myTank.y, mouseState.x - myTank.x);
-          } else if (oppTank && oppTank.alive && moveMag < 0.1) {
-            desiredTurret = Math.atan2(oppTank.y - myTank.y, oppTank.x - myTank.x);
-          }
-          const tDiff = wrapAngle(desiredTurret - myTank.turretAngle);
-          const maxTurretTurn = TURRET_ROT_SPEED * cdt;
-          myTank.turretAngle += Math.abs(tDiff) <= maxTurretTurn ? tDiff : Math.sign(tDiff) * maxTurretTurn;
-
-          const isFire = keysDown.current[' '] || keysDown.current['enter'] || mobileControls.current.fire;
-          if (isFire && myTank.reload === 0) {
-            fireBullet(playerUid);
-            mobileControls.current.fire = false;
-          }
+        const isFire = keysDown.current[' '] || keysDown.current['enter'] || mobileControls.current.fire;
+        if (isFire && myTank.reload === 0) {
+          fireBullet(playerUid);
+          mobileControls.current.fire = false;
         }
       }
 
@@ -1399,7 +1356,7 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
       }
 
       // Desktop Mouse Crosshair Reticle
-      if (mouseState.active && controlModeRef.current === 'arcade') {
+      if (mouseState.active) {
         ctx.save();
         ctx.translate(mouseState.x, mouseState.y);
         ctx.strokeStyle = 'rgba(251, 191, 36, 0.8)';
@@ -1419,7 +1376,7 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
       }
 
       // Touch Analog Stick Overlay
-      if (touchDrag.active && controlModeRef.current === 'arcade') {
+      if (touchDrag.active) {
         ctx.save();
         ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
         ctx.lineWidth = 2.5;
@@ -1445,7 +1402,7 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
         ctx.textAlign = 'center';
         ctx.shadowColor = '#fbbf24';
         ctx.shadowBlur = 18;
-        ctx.fillText(`💥 ${curWinner.toUpperCase()} WINS THE ROUND!`, W / 2, H / 2 + 8);
+        ctx.fillText(`${curWinner} won this round!`, W / 2, H / 2 + 8);
         ctx.shadowBlur = 0;
       }
 
@@ -1471,34 +1428,27 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
 
   return (
     <div className="w-full max-w-2xl mx-auto flex flex-col items-center select-none gap-2.5 px-2">
-      {/* Top Broadcast HUD */}
-      <div className="flex items-center justify-between w-full px-3.5 py-2 rounded-2xl bg-slate-900/90 border border-slate-700/60 text-xs font-mono shadow-md">
+      {/* Compact Tank Armor & Powerup Strip */}
+      <div className="flex items-center justify-between w-full px-3.5 py-2 rounded-2xl bg-slate-900/90 border border-slate-700/60 text-xs shadow-md">
         <div className="flex items-center gap-2">
-          <span className="text-amber-400 font-black">{p1Nickname}</span>
-          <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-black">{p1Score}</span>
-          <span className="text-[10px] text-emerald-400 font-bold hidden sm:inline">
+          <span className="text-amber-400 font-bold">{p1Uid === playerUid ? 'You' : p1Nickname}</span>
+          <span className="text-xs text-rose-400 font-bold">
             {'❤️'.repeat(Math.max(0, playerUid === p1Uid ? myHpUi : oppHpUi))}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-violet-600/20 border border-violet-500/40 text-violet-300 text-[10px] font-bold">
-          <Crosshair className="w-3 h-3 text-cyan-400" />
-          <span>{activeBuffUi || `ROUND ${room.currentRound || 1} • FIRST TO ${room.maxRounds || gameState.targetScore || 3}`}</span>
+        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-violet-600/20 border border-violet-500/40 text-violet-200 text-xs font-bold">
+          <Crosshair className="w-3.5 h-3.5 text-cyan-400" />
+          <span>{activeBuffUi || `Score ${p1Score} - ${p2Score}`}</span>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <span className="text-[10px] text-emerald-400 font-bold hidden sm:inline">
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-rose-400 font-bold">
             {'❤️'.repeat(Math.max(0, playerUid === p2Uid ? myHpUi : oppHpUi))}
           </span>
-          <span className="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-black">{p2Score}</span>
-          <span className="text-cyan-400 font-black">{p2Nickname}</span>
-          <button
-            type="button"
-            onClick={() => setControlMode(controlMode === 'arcade' ? 'onebutton' : 'arcade')}
-            className="ml-1 px-2 py-1 rounded-xl bg-violet-600/30 hover:bg-violet-600/50 border border-violet-400/40 text-violet-200 font-bold text-[10px] transition cursor-pointer"
-          >
-            {controlMode === 'onebutton' ? '⚡ 1-Btn' : '🎯 Arcade'}
-          </button>
+          <span className="text-cyan-400 font-bold">
+            {p2Uid === playerUid ? 'You' : isBotPlaying ? 'Computer' : p2Nickname}
+          </span>
         </div>
       </div>
 
@@ -1507,101 +1457,71 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
         <canvas ref={canvasRef} className="w-full h-full block touch-none cursor-crosshair" />
       </div>
 
-      {/* Mobile / Arcade Action Bar */}
-      {controlMode === 'onebutton' ? (
-        <div className="w-full max-w-md pt-1">
+      {/* Intuitive Controls Bar */}
+      <div className="w-full flex items-center justify-between gap-3 max-w-md pt-1">
+        {/* 8-Way D-Pad for Mobile / Touch */}
+        <div className="grid grid-cols-3 gap-1 w-36">
+          <div />
           <button
             type="button"
-            onPointerDown={() => {
-              mobileControls.current.oneButtonDown = true;
-            }}
-            onPointerUp={() => {
-              mobileControls.current.oneButtonDown = false;
-            }}
-            onPointerLeave={() => {
-              mobileControls.current.oneButtonDown = false;
-            }}
-            onPointerCancel={() => {
-              mobileControls.current.oneButtonDown = false;
-            }}
-            className="w-full h-20 rounded-3xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 p-1 shadow-2xl active:scale-[0.98] transition-transform select-none touch-none cursor-pointer"
+            onPointerDown={() => (mobileControls.current.up = true)}
+            onPointerUp={() => (mobileControls.current.up = false)}
+            onPointerLeave={() => (mobileControls.current.up = false)}
+            onPointerCancel={() => (mobileControls.current.up = false)}
+            className="h-10 rounded-xl bg-slate-900 border border-slate-700 active:border-cyan-400 text-slate-200 font-black text-sm touch-manipulation cursor-pointer"
           >
-            <div className="w-full h-full rounded-[20px] bg-slate-950 flex flex-col items-center justify-center p-2 text-center">
-              <span className="text-sm sm:text-base font-black font-['Outfit'] text-white tracking-wider flex items-center gap-2">
-                <Flame className="w-5 h-5 text-amber-400 animate-pulse" />
-                <span>HOLD TO DRIVE • RELEASE TO FIRE!</span>
-                <Sparkles className="w-5 h-5 text-rose-400" />
-              </span>
-              <span className="text-[11px] text-amber-300/80 font-mono">3-HP Armor • Power-Ups • Destructible Crates</span>
-            </div>
+            ▲
           </button>
-        </div>
-      ) : (
-        <div className="w-full flex items-center justify-between gap-3 max-w-md pt-1">
-          {/* 8-Way D-Pad for Mobile / Touch */}
-          <div className="grid grid-cols-3 gap-1 w-36">
-            <div />
-            <button
-              type="button"
-              onPointerDown={() => (mobileControls.current.up = true)}
-              onPointerUp={() => (mobileControls.current.up = false)}
-              onPointerLeave={() => (mobileControls.current.up = false)}
-              onPointerCancel={() => (mobileControls.current.up = false)}
-              className="h-10 rounded-xl bg-slate-900 border border-slate-700 active:border-cyan-400 text-slate-200 font-black text-sm touch-manipulation cursor-pointer"
-            >
-              ▲
-            </button>
-            <div />
-            <button
-              type="button"
-              onPointerDown={() => (mobileControls.current.left = true)}
-              onPointerUp={() => (mobileControls.current.left = false)}
-              onPointerLeave={() => (mobileControls.current.left = false)}
-              onPointerCancel={() => (mobileControls.current.left = false)}
-              className="h-10 rounded-xl bg-slate-900 border border-slate-700 active:border-cyan-400 text-slate-200 font-black text-sm touch-manipulation cursor-pointer"
-            >
-              ◀
-            </button>
-            <button
-              type="button"
-              onPointerDown={() => (mobileControls.current.down = true)}
-              onPointerUp={() => (mobileControls.current.down = false)}
-              onPointerLeave={() => (mobileControls.current.down = false)}
-              onPointerCancel={() => (mobileControls.current.down = false)}
-              className="h-10 rounded-xl bg-slate-900 border border-slate-700 active:border-cyan-400 text-slate-200 font-black text-sm touch-manipulation cursor-pointer"
-            >
-              ▼
-            </button>
-            <button
-              type="button"
-              onPointerDown={() => (mobileControls.current.right = true)}
-              onPointerUp={() => (mobileControls.current.right = false)}
-              onPointerLeave={() => (mobileControls.current.right = false)}
-              onPointerCancel={() => (mobileControls.current.right = false)}
-              className="h-10 rounded-xl bg-slate-900 border border-slate-700 active:border-cyan-400 text-slate-200 font-black text-sm touch-manipulation cursor-pointer"
-            >
-              ▶
-            </button>
-          </div>
-
-          {/* Big Fire Trigger */}
+          <div />
           <button
             type="button"
-            onPointerDown={() => {
-              mobileControls.current.fire = true;
-            }}
-            className="flex-1 h-16 rounded-2xl bg-gradient-to-r from-amber-500 to-rose-500 border-2 border-amber-300 active:scale-95 flex items-center justify-center gap-2 text-base font-black text-slate-950 shadow-xl shadow-amber-500/30 font-['Outfit'] touch-manipulation cursor-pointer"
+            onPointerDown={() => (mobileControls.current.left = true)}
+            onPointerUp={() => (mobileControls.current.left = false)}
+            onPointerLeave={() => (mobileControls.current.left = false)}
+            onPointerCancel={() => (mobileControls.current.left = false)}
+            className="h-10 rounded-xl bg-slate-900 border border-slate-700 active:border-cyan-400 text-slate-200 font-black text-sm touch-manipulation cursor-pointer"
           >
-            <Zap className="w-5 h-5 text-slate-950 fill-current" />
-            <span>FIRE CANNON</span>
+            ◀
+          </button>
+          <button
+            type="button"
+            onPointerDown={() => (mobileControls.current.down = true)}
+            onPointerUp={() => (mobileControls.current.down = false)}
+            onPointerLeave={() => (mobileControls.current.down = false)}
+            onPointerCancel={() => (mobileControls.current.down = false)}
+            className="h-10 rounded-xl bg-slate-900 border border-slate-700 active:border-cyan-400 text-slate-200 font-black text-sm touch-manipulation cursor-pointer"
+          >
+            ▼
+          </button>
+          <button
+            type="button"
+            onPointerDown={() => (mobileControls.current.right = true)}
+            onPointerUp={() => (mobileControls.current.right = false)}
+            onPointerLeave={() => (mobileControls.current.right = false)}
+            onPointerCancel={() => (mobileControls.current.right = false)}
+            className="h-10 rounded-xl bg-slate-900 border border-slate-700 active:border-cyan-400 text-slate-200 font-black text-sm touch-manipulation cursor-pointer"
+          >
+            ▶
           </button>
         </div>
-      )}
 
-      <div className="flex flex-wrap items-center justify-center gap-3 text-[11px] text-slate-400 font-mono">
-        <span>⌨️ WASD / Arrows Move • Mouse Aim • Click / Space Fire</span>
+        {/* Big Fire Trigger */}
+        <button
+          type="button"
+          onPointerDown={() => {
+            mobileControls.current.fire = true;
+          }}
+          className="flex-1 h-16 rounded-2xl bg-gradient-to-r from-amber-500 to-rose-500 border-2 border-amber-300 active:scale-95 flex items-center justify-center gap-2 text-base font-black text-slate-950 shadow-xl shadow-amber-500/30 font-['Outfit'] touch-manipulation cursor-pointer"
+        >
+          <Zap className="w-5 h-5 text-slate-950 fill-current" />
+          <span>Fire Cannon</span>
+        </button>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-slate-400">
+        <span>Move: Arrow keys or WASD (or drag screen) • Shoot: Click or Space</span>
         <span className="inline-flex items-center gap-1 text-cyan-400">
-          <Shield className="w-3 h-3" /> 3 Armor HP + Powerups
+          <Shield className="w-3.5 h-3.5" /> 3 Lives
         </span>
       </div>
     </div>
