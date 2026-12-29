@@ -118,7 +118,7 @@ export const NumberBlitzView: React.FC<NumberBlitzViewProps> = ({
   }
 
   return (
-    <div className="w-full max-w-2xl mx-auto flex flex-col items-center select-none gap-3 px-1">
+    <div className="w-full max-w-3xl mx-auto flex flex-col items-center select-none gap-3.5 px-1">
       {/* HUD: timer + score + rival */}
       <div className="w-full flex items-center gap-2.5">
         <div className="relative w-14 h-14 shrink-0">

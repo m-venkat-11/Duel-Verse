@@ -142,7 +142,7 @@ export const Cyber2048View: React.FC<Cyber2048ViewProps> = ({ onDispatchAction }
   };
 
   return (
-    <div className="w-full max-w-xl mx-auto flex flex-col items-center select-none gap-3 px-2">
+    <div className="w-full max-w-2xl mx-auto flex flex-col items-center select-none gap-3 px-2">
       {/* Score Strip */}
       <div className="w-full flex items-center justify-between px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-slate-900/90 border border-slate-700/60 text-xs shadow-md backdrop-blur-md">
         <div className="flex items-center gap-2">
@@ -212,8 +212,10 @@ export const Cyber2048View: React.FC<Cyber2048ViewProps> = ({ onDispatchAction }
         onPointerCancel={() => {
           touchStartRef.current = null;
         }}
-        className="w-full aspect-square max-w-[420px] p-2.5 sm:p-4 rounded-3xl bg-slate-950 border-2 border-violet-500/40 shadow-2xl grid grid-cols-4 grid-rows-4 gap-2 sm:gap-3 relative overflow-hidden touch-none select-none cursor-grab active:cursor-grabbing"
+        className="p-3 sm:p-4 rounded-3xl bg-slate-950 border-2 border-violet-500/40 shadow-2xl grid grid-cols-4 grid-rows-4 gap-2.5 sm:gap-3 relative overflow-hidden touch-none select-none cursor-grab active:cursor-grabbing mx-auto"
         style={{
+          width: 'min(100%, 58dvh, 500px)',
+          aspectRatio: '1 / 1',
           boxShadow: '0 0 50px rgba(139, 92, 246, 0.25), inset 0 2px 6px rgba(255, 255, 255, 0.08)'
         }}
       >

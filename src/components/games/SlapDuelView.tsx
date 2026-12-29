@@ -461,98 +461,193 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
       ctx.rotate(anim.rot);
       ctx.scale(anim.scale, anim.scale);
 
-      // Dynamic shadow beneath raised hand
-      const heightShadow = anim.pose === 'slap' ? 14 : 6;
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-      ctx.beginPath();
-      ctx.ellipse(0, heightShadow, 46, 52, 0, 0, Math.PI * 2);
-      ctx.fill();
+      const isHit = anim.pose === 'hit';
+      const isWindup = anim.pose === 'windup';
+      const darkTrim = isBottom ? '#78350f' : '#164e63';
+      const skinHi = isHit ? '#fecaca' : isWindup ? '#fef08a' : isBottom ? '#fde68a' : '#cffafe';
+      const mainTone = isHit ? '#ef4444' : glow;
 
-      // Speed wind streaks during slap or dodge
-      if (anim.pose === 'slap' || anim.pose === 'dodge') {
-        ctx.strokeStyle = glow;
-        ctx.lineWidth = 2.5;
-        ctx.globalAlpha = 0.6;
-        for (let sx = -32; sx <= 32; sx += 16) {
-          ctx.beginPath();
-          ctx.moveTo(sx, 20);
-          ctx.lineTo(sx, 70);
-          ctx.stroke();
-        }
-        ctx.globalAlpha = 1;
-      }
-
-      // Wrist Cuff / Forearm
-      ctx.fillStyle = '#0f172a';
-      ctx.strokeStyle = primary;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.roundRect(-28, 32, 56, 36, 10);
-      ctx.fill();
-      ctx.stroke();
-
-      // Palm Gauntlet Base
-      const palmGrad = ctx.createLinearGradient(-35, -20, 35, 35);
-      palmGrad.addColorStop(0, anim.pose === 'hit' ? '#ef4444' : primary);
-      palmGrad.addColorStop(1, '#1e293b');
-      ctx.fillStyle = palmGrad;
-      ctx.shadowColor = anim.pose === 'hit' ? '#ef4444' : glow;
-      ctx.shadowBlur = isAtk ? 18 : 10;
-      ctx.beginPath();
-      ctx.roundRect(-36, -24, 72, 62, 18);
-      ctx.fill();
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-
-      // 4 Fingers (Index, Middle, Ring, Pinky)
-      const fingerSpecs = [
-        { x: -25, w: 13, h: 42 },
-        { x: -8, w: 14, h: 50 },
-        { x: 9, w: 14, h: 46 },
-        { x: 25, w: 12, h: 36 }
-      ];
-      for (const f of fingerSpecs) {
-        ctx.fillStyle = anim.pose === 'hit' ? '#f87171' : glow;
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(f.x - f.w / 2, -22 - f.h, f.w, f.h + 6, f.w / 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-
-      // Thumb
+      // Grounded multi-layer contact shadow
+      const heightShadow = anim.pose === 'slap' ? 18 : anim.pose === 'windup' ? 22 : 9;
       ctx.save();
-      ctx.translate(-34, 6);
-      ctx.rotate(-0.55);
-      ctx.fillStyle = anim.pose === 'hit' ? '#f87171' : glow;
+      const shadowGrad = ctx.createRadialGradient(0, heightShadow + 8, 8, 0, heightShadow + 8, 66);
+      shadowGrad.addColorStop(0, 'rgba(0, 0, 0, 0.65)');
+      shadowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = shadowGrad;
       ctx.beginPath();
-      ctx.roundRect(-7, -30, 14, 34, 7);
+      ctx.ellipse(0, heightShadow + 8, 62, 74, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.stroke();
       ctx.restore();
 
-      // Glowing Cyber Core Emblem on Palm
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.arc(0, 8, 13, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = anim.pose === 'hit' ? '#ef4444' : glow;
-      ctx.beginPath();
-      ctx.arc(0, 8, 7, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Frozen Lock Overlay
-      if (isFrozen) {
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 4;
+      // Telegraph Danger Halo during Windup!
+      if (isWindup) {
+        ctx.save();
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 3.5;
+        ctx.shadowColor = '#f59e0b';
+        ctx.shadowBlur = 22;
         ctx.beginPath();
-        ctx.arc(0, -10, 56, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frozenFrac);
+        ctx.arc(0, -10, 66 + Math.sin(timeAcc * 28) * 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Dramatic Speed Streaks during Slap / Dodge
+      if (anim.pose === 'slap' || anim.pose === 'dodge') {
+        ctx.save();
+        const stGrad = ctx.createLinearGradient(0, -40, 0, 90);
+        stGrad.addColorStop(0, 'rgba(255,255,255,0)');
+        stGrad.addColorStop(0.5, glow);
+        stGrad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.strokeStyle = stGrad;
+        ctx.lineWidth = 3;
+        for (let sx = -40; sx <= 40; sx += 16) {
+          ctx.beginPath();
+          ctx.moveTo(sx, -20);
+          ctx.lineTo(sx, 86);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Armored Forearm Sleeve & Metallic Wrist Cuff
+      const cuffGrad = ctx.createLinearGradient(-32, 34, 32, 74);
+      cuffGrad.addColorStop(0, '#0f172a');
+      cuffGrad.addColorStop(0.35, '#334155');
+      cuffGrad.addColorStop(0.7, '#1e293b');
+      cuffGrad.addColorStop(1, '#020617');
+      ctx.fillStyle = cuffGrad;
+      ctx.strokeStyle = primary;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(-30, 34, 60, 42, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      // Wrist energy band
+      ctx.fillStyle = mainTone;
+      ctx.shadowColor = mainTone;
+      ctx.shadowBlur = 12;
+      ctx.fillRect(-26, 44, 52, 5);
+      ctx.shadowBlur = 0;
+
+      // Sculpted 3D Anatomical Palm Base (tapered wrist -> wide knuckles)
+      const palmGrad = ctx.createRadialGradient(-10, -4, 6, 0, 10, 52);
+      palmGrad.addColorStop(0, skinHi);
+      palmGrad.addColorStop(0.42, mainTone);
+      palmGrad.addColorStop(0.85, primary);
+      palmGrad.addColorStop(1, darkTrim);
+      ctx.fillStyle = palmGrad;
+      ctx.shadowColor = isHit ? '#ef4444' : mainTone;
+      ctx.shadowBlur = isAtk || isWindup ? 22 : 12;
+      ctx.beginPath();
+      ctx.moveTo(-27, 36);
+      ctx.quadraticCurveTo(-42, 16, -39, -12);
+      ctx.quadraticCurveTo(-36, -28, -22, -28);
+      ctx.lineTo(22, -28);
+      ctx.quadraticCurveTo(37, -28, 39, -10);
+      ctx.quadraticCurveTo(40, 16, 27, 36);
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // 4 Sculpted Fingers with Joint Segments, Specular Highlight & Knuckle Ridge
+      const fingerSpecs = [
+        { x: -27, w: 14, h: 48, lean: -0.09 },
+        { x: -9, w: 15, h: 58, lean: -0.02 },
+        { x: 10, w: 14.5, h: 53, lean: 0.03 },
+        { x: 27, w: 12.5, h: 42, lean: 0.1 }
+      ];
+      for (const f of fingerSpecs) {
+        ctx.save();
+        ctx.translate(f.x, -22);
+        ctx.rotate(f.lean);
+        const fGrad = ctx.createLinearGradient(-f.w / 2, -f.h, f.w / 2, 0);
+        fGrad.addColorStop(0, skinHi);
+        fGrad.addColorStop(0.45, mainTone);
+        fGrad.addColorStop(1, primary);
+        ctx.fillStyle = fGrad;
+        ctx.strokeStyle = darkTrim;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(-f.w / 2, -f.h, f.w, f.h + 10, f.w / 2);
+        ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+        // Joint crease lines
+        ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+        ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.arc(0, -10, 52, 0, Math.PI * 2);
+        ctx.moveTo(-f.w * 0.32, -f.h * 0.38);
+        ctx.lineTo(f.w * 0.32, -f.h * 0.38);
+        ctx.moveTo(-f.w * 0.3, -f.h * 0.68);
+        ctx.lineTo(f.w * 0.3, -f.h * 0.68);
+        ctx.stroke();
+
+        // Glossy top knuckle plate / fingertip gleam
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.beginPath();
+        ctx.ellipse(-f.w * 0.12, -f.h + 8, f.w * 0.22, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Anatomical Sculpted Thumb
+      ctx.save();
+      ctx.translate(-34, 14);
+      ctx.rotate(-0.62);
+      const tGrad = ctx.createLinearGradient(-8, -38, 8, 0);
+      tGrad.addColorStop(0, skinHi);
+      tGrad.addColorStop(0.5, mainTone);
+      tGrad.addColorStop(1, primary);
+      ctx.fillStyle = tGrad;
+      ctx.strokeStyle = darkTrim;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-8, -38, 16, 42, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.4)';
+      ctx.beginPath();
+      ctx.ellipse(-1.5, -29, 3.5, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Glowing Cyber Armor Palm Emblem & Knuckle Plates
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 7, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      const coreGrad = ctx.createRadialGradient(-2, 5, 1, 0, 7, 9);
+      coreGrad.addColorStop(0, '#ffffff');
+      coreGrad.addColorStop(0.5, isHit ? '#ef4444' : glow);
+      coreGrad.addColorStop(1, isHit ? '#7f1d1d' : primary);
+      ctx.fillStyle = coreGrad;
+      ctx.beginPath();
+      ctx.arc(0, 7, 9, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Frozen Ice Ring Overlay
+      if (isFrozen) {
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 5;
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.arc(0, -8, 62, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frozenFrac);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+        ctx.beginPath();
+        ctx.arc(0, -8, 56, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -585,19 +680,51 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
       const scaleY = canvasMgr.height / H;
       ctx.scale(scaleX, scaleY);
 
-      // 1. Arcade Duel Table Surface
-      const bg = ctx.createRadialGradient(W / 2, H / 2, 30, W / 2, H / 2, 320);
-      bg.addColorStop(0, '#1e1b4b');
-      bg.addColorStop(0.6, '#0f172a');
-      bg.addColorStop(1, '#020617');
+      // 1. Stadium Duel Arena Surface (Dramatic dual spotlights + wood/slate grain)
+      const bg = ctx.createRadialGradient(W / 2, H / 2, 24, W / 2, H / 2, 340);
+      bg.addColorStop(0, '#2a1f5c');
+      bg.addColorStop(0.55, '#12182e');
+      bg.addColorStop(1, '#050814');
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
 
-      // Neon Center Duel Circle & Strike Line
-      ctx.strokeStyle = 'rgba(139, 92, 246, 0.35)';
+      // Horizontal arena table planks / slate sheen
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.02)';
+      for (let py = 0; py < H; py += 28) {
+        ctx.fillRect(0, py, W, 14);
+      }
+
+      // Outer Brass & Neon Side Rails
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.45)';
       ctx.lineWidth = 3;
+      ctx.strokeRect(10, 10, W - 20, H - 20);
+      ctx.strokeStyle = 'rgba(6, 182, 212, 0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(16, 16, W - 32, H - 32);
+
+      // Dual Overhead Spotlight Cones
+      const topSpot = ctx.createRadialGradient(W / 2, 130, 14, W / 2, 130, 150);
+      topSpot.addColorStop(0, 'rgba(34, 211, 238, 0.2)');
+      topSpot.addColorStop(1, 'rgba(34, 211, 238, 0)');
+      ctx.fillStyle = topSpot;
+      ctx.fillRect(0, 0, W, H / 2);
+
+      const botSpot = ctx.createRadialGradient(W / 2, 330, 14, W / 2, 330, 150);
+      botSpot.addColorStop(0, 'rgba(251, 191, 36, 0.2)');
+      botSpot.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      ctx.fillStyle = botSpot;
+      ctx.fillRect(0, H / 2, W, H / 2);
+
+      // Layered Center Duel Ring & Brass Strike Line
+      ctx.strokeStyle = 'rgba(139, 92, 246, 0.45)';
+      ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.arc(W / 2, H / 2, 110, 0, Math.PI * 2);
+      ctx.arc(W / 2, H / 2, 116, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(W / 2, H / 2, 92, 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
@@ -701,11 +828,24 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
   const myStrikes = gameState.falseDodges?.[playerUid] || 0;
 
   return (
-    <div className="w-full max-w-xl mx-auto flex flex-col items-center select-none gap-2.5 px-1">
-      {/* Role + Warnings Banner (Score lives in ArenaStage top bar) */}
-      <div className="w-full flex flex-col gap-1.5">
+    <div className="w-full max-w-5xl mx-auto flex flex-col lg:flex-row items-center lg:items-center justify-center select-none gap-4 lg:gap-7 px-1">
+      {/* LEFT / MAIN STAGE: HUGE Sculpted Red-Hands Arena */}
+      <div
+        className="rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.85)] border-2 border-violet-500/45 relative bg-[#020617] mx-auto shrink-0"
+        style={{ width: 'min(100%, calc(66dvh * 480 / 460), 580px)', aspectRatio: '480 / 460' }}
+      >
+        <canvas ref={canvasRef} className="w-full h-full block" />
+        {roundMessage && (
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 px-5 py-2.5 rounded-2xl bg-slate-950/95 border-2 border-amber-400/80 text-white font-['Outfit'] font-black text-xs sm:text-sm text-center shadow-2xl pointer-events-none whitespace-nowrap">
+            {roundMessage}
+          </div>
+        )}
+      </div>
+
+      {/* RIGHT / MOBILE BOTTOM: Fight Control Deck */}
+      <div className="w-full max-w-md lg:w-[320px] flex flex-col gap-3 shrink-0">
         <div
-          className={`w-full py-2 px-4 rounded-2xl text-center font-black font-['Outfit'] text-sm border-2 shadow-lg flex items-center justify-center gap-2 ${
+          className={`w-full py-3 px-4 rounded-2xl text-center font-black font-['Outfit'] text-sm sm:text-base border-2 shadow-lg flex items-center justify-center gap-2 ${
             isAttacker
               ? 'bg-amber-500/20 border-amber-400 text-amber-300'
               : 'bg-cyan-500/20 border-cyan-400 text-cyan-300'
@@ -714,25 +854,25 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
           {isAttacker ? (
             <>
               <Swords className="w-5 h-5" />
-              <span>Your Turn to Slap! (Use Fake to bait)</span>
+              <span>Your Turn to Slap!</span>
             </>
           ) : (
             <>
               <Shield className="w-5 h-5" />
-              <span>Defend! Tap Dodge only when rival swings!</span>
+              <span>Defend! Watch for Swing</span>
             </>
           )}
         </div>
 
         {!isAttacker && (
-          <div className="w-full flex items-center justify-between px-3 py-1 rounded-xl bg-slate-900/80 border border-slate-800 text-xs font-semibold">
-            <span className="text-slate-400">Early Flinch Warnings (3 = Stun):</span>
+          <div className="w-full flex items-center justify-between px-4 py-2.5 rounded-2xl console-bezel text-xs font-semibold">
+            <span className="text-slate-300">Early Flinches (3 = Stun):</span>
             <div className="flex items-center gap-1.5">
               {[1, 2, 3].map((s) => (
                 <span
                   key={s}
-                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
-                    s <= myStrikes ? 'bg-rose-500 text-white shadow-[0_0_8px_#f43f5e]' : 'bg-slate-800 text-slate-500'
+                  className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold ${
+                    s <= myStrikes ? 'bg-rose-500 text-white shadow-[0_0_10px_#f43f5e]' : 'bg-slate-800 text-slate-500'
                   }`}
                 >
                   {s}
@@ -741,67 +881,53 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
             </div>
           </div>
         )}
-      </div>
 
-      {/* Slap Duel Canvas — exact 480x460 aspect ratio */}
-      <div
-        className="rounded-3xl overflow-hidden shadow-2xl border-2 border-violet-500/40 relative bg-[#020617] mx-auto"
-        style={{ width: 'min(100%, calc(48dvh * 480 / 460), 420px)', aspectRatio: '480 / 460' }}
-      >
-        <canvas ref={canvasRef} className="w-full h-full block" />
-        {roundMessage && (
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 px-4 py-2 rounded-2xl bg-slate-950/95 border-2 border-amber-400/70 text-white font-['Outfit'] font-black text-xs sm:text-sm text-center shadow-2xl pointer-events-none whitespace-nowrap">
-            {roundMessage}
-          </div>
-        )}
-      </div>
-
-      {/* Action Triggers */}
-      <div className="w-full max-w-md pt-0.5">
-        {isAttacker ? (
-          <div className="grid grid-cols-3 gap-2.5">
+        <div className="w-full">
+          {isAttacker ? (
+            <div className="grid grid-cols-3 lg:grid-cols-1 gap-2.5">
+              <button
+                onPointerDown={handleAttackerSlap}
+                className="col-span-2 lg:col-span-1 lg:order-1 h-16 lg:h-20 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 border-2 border-amber-300 text-slate-950 font-black font-['Outfit'] text-xl lg:text-2xl active:scale-95 shadow-2xl shadow-amber-500/30 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Swords className="w-6 h-6 fill-current" />
+                <span>SLAP!</span>
+              </button>
+              <button
+                onPointerDown={handleFeint}
+                className="lg:order-2 h-16 lg:h-14 rounded-2xl bg-slate-900 border-2 border-amber-500/50 hover:border-amber-400 text-amber-300 font-black font-['Outfit'] active:scale-95 shadow-md flex items-center justify-center gap-1 text-sm lg:text-base cursor-pointer"
+              >
+                <span>Fake Out (F)</span>
+              </button>
+            </div>
+          ) : (
             <button
-              onPointerDown={handleFeint}
-              className="h-14 rounded-2xl bg-slate-900 border-2 border-amber-500/50 hover:border-amber-400 text-amber-300 font-black font-['Outfit'] active:scale-95 shadow-md flex items-center justify-center gap-1 text-sm cursor-pointer"
+              onPointerDown={handleDefenderDodge}
+              disabled={myFrozen}
+              className={`w-full h-16 lg:h-20 rounded-2xl border-2 font-black font-['Outfit'] text-xl lg:text-2xl active:scale-95 shadow-2xl flex items-center justify-center gap-2 transition cursor-pointer ${
+                myFrozen
+                  ? 'bg-slate-800 border-rose-500/50 text-rose-300 cursor-not-allowed opacity-80'
+                  : 'bg-gradient-to-r from-cyan-500 to-blue-600 border-cyan-300 text-slate-950 shadow-cyan-500/30'
+              }`}
             >
-              <span>Fake</span>
+              {myFrozen ? (
+                <>
+                  <Lock className="w-5 h-5 animate-pulse" />
+                  <span>Stunned! ({Math.max(0, ((myFrozenUntil - nowTs) / 1000)).toFixed(1)}s)</span>
+                </>
+              ) : (
+                <>
+                  <Shield className="w-6 h-6 fill-current" />
+                  <span>DODGE!</span>
+                </>
+              )}
             </button>
-            <button
-              onPointerDown={handleAttackerSlap}
-              className="col-span-2 h-14 rounded-2xl bg-gradient-to-r from-amber-500 to-rose-500 border-2 border-amber-300 text-slate-950 font-black font-['Outfit'] text-xl active:scale-95 shadow-2xl shadow-amber-500/30 flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Swords className="w-6 h-6 fill-current" />
-              <span>SLAP!</span>
-            </button>
-          </div>
-        ) : (
-          <button
-            onPointerDown={handleDefenderDodge}
-            disabled={myFrozen}
-            className={`w-full h-14 rounded-2xl border-2 font-black font-['Outfit'] text-xl active:scale-95 shadow-2xl flex items-center justify-center gap-2 transition cursor-pointer ${
-              myFrozen
-                ? 'bg-slate-800 border-rose-500/50 text-rose-300 cursor-not-allowed opacity-80'
-                : 'bg-gradient-to-r from-cyan-500 to-blue-600 border-cyan-300 text-slate-950 shadow-cyan-500/30'
-            }`}
-          >
-            {myFrozen ? (
-              <>
-                <Lock className="w-5 h-5 animate-pulse" />
-                <span>Stunned! ({Math.max(0, ((myFrozenUntil - nowTs) / 1000)).toFixed(1)}s)</span>
-              </>
-            ) : (
-              <>
-                <Shield className="w-6 h-6 fill-current" />
-                <span>DODGE!</span>
-              </>
-            )}
-          </button>
-        )}
-      </div>
+          )}
+        </div>
 
-      <p className="text-xs text-slate-400 text-center">
-        Keyboard: Spacebar to Slap or Dodge • F key to Fake
-      </p>
+        <p className="text-xs text-slate-400 text-center">
+          Spacebar: Slap or Dodge • F key: Fake Out
+        </p>
+      </div>
     </div>
   );
 };

@@ -664,9 +664,9 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
   }, []);
 
   return (
-    <div ref={containerRef} className="w-full max-w-xl mx-auto flex flex-col items-center select-none gap-2.5 px-2">
+    <div ref={containerRef} className="w-full max-w-4xl mx-auto flex flex-col items-center select-none gap-2.5 px-1">
       {/* Top Score Strip */}
-      <div className="w-full flex items-center justify-between px-3 py-2 sm:px-4 rounded-2xl bg-slate-900/90 border border-slate-700/60 text-xs font-black font-mono shadow-md backdrop-blur-md">
+      <div className="w-full max-w-[520px] flex items-center justify-between px-4 py-2 rounded-2xl console-bezel text-xs font-black">
         <span className="text-rose-400 font-bold flex items-center gap-1.5">
           <span className="text-base">🕷️</span>
           <span>FLAPPY SPIDEY</span>
@@ -684,14 +684,14 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
         </div>
       </div>
 
-      {/* Main Flappy Spidey Canvas Stage — exact 460x600 ratio, zero stretching */}
+      {/* Main Flappy Spidey Canvas Stage — HUGE cinematic skyline on laptop! */}
       <div
         onPointerDown={() => handleFlapRef.current()}
-        className="rounded-3xl overflow-hidden shadow-2xl border-4 border-rose-500/40 cursor-pointer touch-none select-none relative bg-slate-950 mx-auto"
+        className="rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.9)] border-2 border-rose-500/45 cursor-pointer touch-none select-none relative bg-slate-950 mx-auto"
         style={{
-          width: 'min(100%, calc(58dvh * 460 / 600), 420px)',
+          width: 'min(100%, calc(70dvh * 460 / 600), 520px)',
           aspectRatio: '460 / 600',
-          boxShadow: '0 0 50px rgba(225, 29, 72, 0.25), 0 25px 70px rgba(0, 0, 0, 0.8)'
+          boxShadow: '0 0 55px rgba(225, 29, 72, 0.25), 0 25px 70px rgba(0, 0, 0, 0.85)'
         }}
       >
         <canvas ref={canvasRef} className="w-full h-full block" />
@@ -762,8 +762,8 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
         )}
       </div>
 
-      {/* Massive Tactile Mobile Action Pad */}
-      <div className="w-full max-w-md pt-1">
+      {/* Massive Tactile Mobile Action Pad (hidden on desktop md+ where click / Space swings!) */}
+      <div className="w-full max-w-md pt-1 md:hidden">
         <button
           onPointerDown={() => handleFlapRef.current()}
           className="w-full h-16 rounded-2xl bg-gradient-to-r from-rose-600 via-red-500 to-amber-500 border-2 border-rose-300 text-white font-black font-['Outfit'] text-xl active:scale-95 shadow-2xl shadow-rose-600/30 flex items-center justify-center gap-2 touch-manipulation select-none"

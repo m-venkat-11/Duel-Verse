@@ -80,7 +80,7 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
   };
 
   return (
-    <div className="w-full max-w-5xl mx-auto min-h-[calc(100dvh-1.5rem)] flex flex-col items-center justify-between gap-3">
+    <div className="w-full max-w-[1380px] mx-auto min-h-[calc(100dvh-1.25rem)] flex flex-col items-center justify-between gap-2.5 px-1 sm:px-2">
       {/* PAPERGAMES-INSPIRED SYMMETRICAL TOP HUD BAR (Zero overlap down to 320px) */}
       <div className="w-full console-bezel rounded-2xl px-3 sm:px-4 py-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 shrink-0">
         {/* Left: Back Button + Optional Room Code */}
@@ -259,13 +259,13 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
         </div>
       )}
 
-      {/* CENTERED, FULL-FOCUS GAME STAGE */}
-      <div className="w-full flex-1 flex flex-col items-center justify-center min-h-0 py-1">
+      {/* CENTERED, FULL-FOCUS GAME STAGE (Commands full laptop viewport!) */}
+      <div className="w-full flex-1 flex flex-col items-center justify-center min-h-0">
         {children}
       </div>
 
       {/* COMPACT BOTTOM BAR (Tip + Reactions) */}
-      <div className="w-full max-w-3xl console-bezel rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs shrink-0">
+      <div className="w-full max-w-5xl console-bezel rounded-2xl px-4 py-2 flex flex-wrap items-center justify-between gap-2.5 text-xs shrink-0">
         <p className="text-xs text-slate-300 font-medium flex-1 min-w-[200px] leading-snug">
           <span className="font-bold text-amber-300">How to play: </span>
           {game.howToPlay}

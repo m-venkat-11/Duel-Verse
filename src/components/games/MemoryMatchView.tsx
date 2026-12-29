@@ -36,7 +36,7 @@ export const MemoryMatchView: React.FC<MemoryMatchViewProps> = ({
   const matchedByOp = opScore;
 
   return (
-    <div className="w-full max-w-[400px] mx-auto flex flex-col items-center select-none gap-2.5 px-1">
+    <div className="w-full max-w-[540px] mx-auto flex flex-col items-center select-none gap-2.5 px-1">
       {/* Compact Pairs HUD */}
       <div className="w-full flex items-center gap-3 px-4 py-2 rounded-2xl bg-slate-900/90 border border-slate-700/60 shadow-lg">
         <div className="flex-1 text-center">
@@ -62,13 +62,14 @@ export const MemoryMatchView: React.FC<MemoryMatchViewProps> = ({
         </div>
       </div>
 
-      {/* 4×4 Card Grid (Fits cleanly inside 1 viewport) */}
+      {/* 4×4 Card Grid (Big tactile cards on laptop!) */}
       <div
-        className="w-full max-w-[380px] rounded-3xl p-3 sm:p-3.5 grid grid-cols-4 gap-2 sm:gap-2.5 shadow-2xl"
+        className="mx-auto rounded-3xl p-3 sm:p-4 grid grid-cols-4 gap-2.5 sm:gap-3 shadow-2xl"
         style={{
+          width: 'min(100%, 58dvh, 490px)',
           background: 'linear-gradient(160deg, #0f0a1e 0%, #1a1033 50%, #0d0818 100%)',
           border: '2px solid rgba(139,92,246,0.35)',
-          boxShadow: '0 0 40px rgba(139,92,246,0.15), 0 20px 60px rgba(0,0,0,0.6)',
+          boxShadow: '0 0 45px rgba(139,92,246,0.18), 0 24px 65px rgba(0,0,0,0.75)',
           aspectRatio: '1 / 1',
         }}
       >

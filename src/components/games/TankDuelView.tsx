@@ -1090,28 +1090,59 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
       const scaleY = canvasMgr.height / H;
       ctx.scale(scaleX, scaleY);
 
-      // 1. Cyber-Steel Floor Plate Backdrop
-      const floorGrad = ctx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, W * 0.72);
-      floorGrad.addColorStop(0, '#121c33');
-      floorGrad.addColorStop(0.6, '#090f1d');
-      floorGrad.addColorStop(1, '#04060d');
+      // 1. Tactical Armored Arena Floor (Riveted steel plates, subtle ambient lighting, corner hazards)
+      const floorGrad = ctx.createRadialGradient(W / 2, H / 2, 30, W / 2, H / 2, W * 0.72);
+      floorGrad.addColorStop(0, '#1a2740');
+      floorGrad.addColorStop(0.55, '#0f172a');
+      floorGrad.addColorStop(1, '#060a14');
       ctx.fillStyle = floorGrad;
       ctx.fillRect(0, 0, W, H);
 
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.06)';
-      ctx.lineWidth = 1;
-      for (let x = 32; x < W; x += 32) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, H);
-        ctx.stroke();
+      // Alternating armor deck plate tiles
+      for (let tx = 0; tx < W; tx += 64) {
+        for (let ty = 0; ty < H; ty += 64) {
+          if (((tx / 64) + (ty / 64)) % 2 === 0) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.018)';
+            ctx.fillRect(tx, ty, 64, 64);
+          }
+          // Subtle panel seam & corner bolt rivets
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.07)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(tx, ty, 64, 64);
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.14)';
+          ctx.fillRect(tx + 4, ty + 4, 2, 2);
+          ctx.fillRect(tx + 58, ty + 4, 2, 2);
+          ctx.fillRect(tx + 4, ty + 58, 2, 2);
+          ctx.fillRect(tx + 58, ty + 58, 2, 2);
+        }
       }
-      for (let y = 32; y < H; y += 32) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(W, y);
-        ctx.stroke();
-      }
+
+      // Painted center tactical arena emblem
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.1)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(W / 2, H / 2, 68, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(W / 2, 16);
+      ctx.lineTo(W / 2, H - 16);
+      ctx.stroke();
+      ctx.restore();
+
+      // Subtle corner spawn pads (Amber P1 / Cyan P2)
+      const p1Pad = ctx.createRadialGradient(72, 240, 8, 72, 240, 56);
+      p1Pad.addColorStop(0, 'rgba(245, 158, 11, 0.14)');
+      p1Pad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      ctx.fillStyle = p1Pad;
+      ctx.fillRect(0, 170, 140, 140);
+
+      const p2Pad = ctx.createRadialGradient(568, 240, 8, 568, 240, 56);
+      p2Pad.addColorStop(0, 'rgba(6, 182, 212, 0.14)');
+      p2Pad.addColorStop(1, 'rgba(6, 182, 212, 0)');
+      ctx.fillStyle = p2Pad;
+      ctx.fillRect(500, 170, 140, 140);
 
       // Blast Scorch Craters & Treads
       for (const sm of scorchMarks) {
@@ -1143,37 +1174,83 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
       ctx.strokeRect(6, 6, W - 12, H - 12);
       ctx.shadowBlur = 0;
 
-      // 2. Obstacles & Destructible Crates
+      // 2. Beveled 3D Obstacles & Detailed Timber Ammo Crates
       for (const obs of obstacles) {
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
-        ctx.fillRect(obs.x + 5, obs.y + 6, obs.w, obs.h);
+        // Directional ambient cast shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.58)';
+        ctx.beginPath();
+        ctx.roundRect(obs.x + 6, obs.y + 8, obs.w, obs.h, 4);
+        ctx.fill();
 
         if (obs.destructible) {
-          ctx.fillStyle = obs.hp === 1 ? '#7c2d12' : '#9a3412';
+          const woodGrad = ctx.createLinearGradient(obs.x, obs.y, obs.x, obs.y + obs.h);
+          woodGrad.addColorStop(0, obs.hp === 1 ? '#b45309' : '#d97706');
+          woodGrad.addColorStop(0.5, obs.hp === 1 ? '#7c2d12' : '#9a3412');
+          woodGrad.addColorStop(1, '#451a03');
+          ctx.fillStyle = woodGrad;
           ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
-          ctx.strokeStyle = obs.flash > 0.1 ? '#ffffff' : '#fb923c';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
-          // Crate cross brace
+
+          // Horizontal wooden plank lines
+          ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+          ctx.lineWidth = 1.2;
           ctx.beginPath();
-          ctx.moveTo(obs.x + 3, obs.y + 3);
-          ctx.lineTo(obs.x + obs.w - 3, obs.y + obs.h - 3);
-          ctx.moveTo(obs.x + obs.w - 3, obs.y + 3);
-          ctx.lineTo(obs.x + 3, obs.y + obs.h - 3);
+          ctx.moveTo(obs.x, obs.y + obs.h * 0.35);
+          ctx.lineTo(obs.x + obs.w, obs.y + obs.h * 0.35);
+          ctx.moveTo(obs.x, obs.y + obs.h * 0.68);
+          ctx.lineTo(obs.x + obs.w, obs.y + obs.h * 0.68);
           ctx.stroke();
+
+          // Cross brace & corner iron frame
+          ctx.strokeStyle = obs.flash > 0.1 ? '#ffffff' : '#fdba74';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(obs.x + 1, obs.y + 1, obs.w - 2, obs.h - 2);
+          ctx.strokeStyle = 'rgba(253, 186, 116, 0.65)';
+          ctx.beginPath();
+          ctx.moveTo(obs.x + 4, obs.y + 4);
+          ctx.lineTo(obs.x + obs.w - 4, obs.y + obs.h - 4);
+          ctx.moveTo(obs.x + obs.w - 4, obs.y + 4);
+          ctx.lineTo(obs.x + 4, obs.y + obs.h - 4);
+          ctx.stroke();
+
+          // Damage crack when 1 HP left
+          if (obs.hp === 1) {
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(obs.x + obs.w * 0.2, obs.y + obs.h * 0.15);
+            ctx.lineTo(obs.x + obs.w * 0.48, obs.y + obs.h * 0.52);
+            ctx.lineTo(obs.x + obs.w * 0.78, obs.y + obs.h * 0.85);
+            ctx.stroke();
+          }
         } else {
+          // 3D Beveled Titanium Bunker Block
           const obsGrad = ctx.createLinearGradient(obs.x, obs.y, obs.x + obs.w, obs.y + obs.h);
-          obsGrad.addColorStop(0, '#334155');
+          obsGrad.addColorStop(0, '#64748b');
+          obsGrad.addColorStop(0.3, '#334155');
           obsGrad.addColorStop(1, '#0f172a');
           ctx.fillStyle = obsGrad;
-          ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+          ctx.beginPath();
+          ctx.roundRect(obs.x, obs.y, obs.w, obs.h, 3);
+          ctx.fill();
 
-          ctx.fillStyle = '#1e293b';
-          ctx.fillRect(obs.x + 4, obs.y + 4, obs.w - 8, obs.h - 8);
+          // Recessed brushed armor cap
+          const capGrad = ctx.createLinearGradient(obs.x + 4, obs.y + 4, obs.x + obs.w - 4, obs.y + obs.h - 4);
+          capGrad.addColorStop(0, '#1e293b');
+          capGrad.addColorStop(1, '#0b1220');
+          ctx.fillStyle = capGrad;
+          ctx.fillRect(obs.x + 5, obs.y + 5, obs.w - 10, obs.h - 10);
 
-          ctx.strokeStyle = obs.flash > 0.1 ? `rgba(251, 191, 36, ${0.5 + obs.flash * 0.5})` : '#38bdf8';
+          // Corner bolts
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillRect(obs.x + 7, obs.y + 7, 2.5, 2.5);
+          ctx.fillRect(obs.x + obs.w - 9.5, obs.y + 7, 2.5, 2.5);
+          ctx.fillRect(obs.x + 7, obs.y + obs.h - 9.5, 2.5, 2.5);
+          ctx.fillRect(obs.x + obs.w - 9.5, obs.y + obs.h - 9.5, 2.5, 2.5);
+
+          // Glowing top specular bevel / ricochet flash
+          ctx.strokeStyle = obs.flash > 0.1 ? `rgba(251, 191, 36, ${0.6 + obs.flash * 0.4})` : 'rgba(56, 189, 248, 0.85)';
           ctx.lineWidth = obs.flash > 0.1 ? 3 : 2;
-          ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
+          ctx.strokeRect(obs.x + 1, obs.y + 1, obs.w - 2, obs.h - 2);
         }
       }
 
@@ -1424,9 +1501,9 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
   }, [p1Uid, p2Uid, isHost, isBotPlaying, p1Nickname, p2Nickname, playerUid]);
 
   return (
-    <div className="w-full max-w-2xl mx-auto flex flex-col items-center select-none gap-2.5 px-2">
-      {/* Compact Tank Hearts & Active Powerup Strip (Score lives in ArenaStage top bar) */}
-      <div className="flex items-center justify-between w-full max-w-[540px] px-3.5 py-2 rounded-2xl bg-slate-900/90 border border-white/10 text-xs shadow-md">
+    <div className="w-full max-w-5xl mx-auto flex flex-col items-center select-none gap-2.5 px-1">
+      {/* Compact Tank Hearts & Active Powerup Strip */}
+      <div className="flex items-center justify-between w-full max-w-[820px] px-4 py-2 rounded-2xl console-bezel text-xs">
         <div className="flex items-center gap-2">
           <span className="text-amber-400 font-bold">{p1Uid === playerUid ? 'You' : p1Nickname}</span>
           <span className="text-xs leading-none tracking-tight">
@@ -1449,16 +1526,16 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
         </div>
       </div>
 
-      {/* Tank Duel Arena Canvas — exact 4:3 aspect ratio, never stretched */}
+      {/* Tank Duel Arena Canvas — HUGE 4:3 battlefield on laptop, crisp on phone! */}
       <div
-        className="rounded-3xl overflow-hidden shadow-2xl border-2 border-cyan-500/40 relative bg-slate-950 mx-auto"
-        style={{ width: 'min(100%, calc(48dvh * 4 / 3), 560px)', aspectRatio: '4 / 3' }}
+        className="rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.85)] border-2 border-cyan-500/45 relative bg-slate-950 mx-auto"
+        style={{ width: 'min(100%, calc(70dvh * 4 / 3), 860px)', aspectRatio: '4 / 3' }}
       >
         <canvas ref={canvasRef} className="w-full h-full block touch-none cursor-crosshair" />
       </div>
 
-      {/* Intuitive Controls Bar */}
-      <div className="w-full flex items-center justify-between gap-3 max-w-md pt-1">
+      {/* Mobile Touch Controls Bar (hidden on desktop md+ so canvas stays massive!) */}
+      <div className="w-full flex md:hidden items-center justify-between gap-3 max-w-md pt-1">
         {/* 8-Way D-Pad for Mobile / Touch */}
         <div className="grid grid-cols-3 gap-1 w-36">
           <div />

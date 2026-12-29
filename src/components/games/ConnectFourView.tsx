@@ -92,7 +92,7 @@ export const ConnectFourView: React.FC<ConnectFourViewProps> = ({
   }
 
   return (
-    <div className="w-full max-w-[430px] mx-auto flex flex-col items-center select-none gap-2 px-1">
+    <div className="w-full max-w-[600px] mx-auto flex flex-col items-center select-none gap-2.5 px-1">
       {/* Live Turn & Match Status */}
       <div
         className={`w-full px-4 py-2 rounded-2xl border-2 text-center text-xs sm:text-sm font-black font-mono tracking-wider shadow-lg transition-all ${statusClass}`}

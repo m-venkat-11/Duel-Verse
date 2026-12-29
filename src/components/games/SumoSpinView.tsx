@@ -869,16 +869,43 @@ export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, bot
           ctx.stroke();
         }
 
-        // Active Concave Dohyo Dish Surface
-        const dishGrad = ctx.createRadialGradient(ARENA_CX - 26, ARENA_CY - 26, 16, ARENA_CX, ARENA_CY, curR);
-        dishGrad.addColorStop(0, '#1e293b');
-        dishGrad.addColorStop(0.55, '#0f172a');
-        dishGrad.addColorStop(0.88, '#1e1b4b');
-        dishGrad.addColorStop(1, '#312e81');
+        // Active Concave Dohyo Stadium Surface (Multi-layered metallic lighting + scuff sheen)
+        const dishGrad = ctx.createRadialGradient(ARENA_CX - 34, ARENA_CY - 34, 14, ARENA_CX, ARENA_CY, curR);
+        dishGrad.addColorStop(0, '#334155');
+        dishGrad.addColorStop(0.35, '#1e293b');
+        dishGrad.addColorStop(0.7, '#0f172a');
+        dishGrad.addColorStop(0.92, '#1e1b4b');
+        dishGrad.addColorStop(1, '#4338ca');
         ctx.fillStyle = dishGrad;
         ctx.beginPath();
         ctx.arc(ARENA_CX, ARENA_CY, curR, 0, Math.PI * 2);
         ctx.fill();
+
+        // Stadium LED chase lights orbiting outer platform rim
+        const tSec = performance.now() * 0.004;
+        for (let i = 0; i < 16; i++) {
+          const la = (i * Math.PI * 2) / 16 + tSec * 0.2;
+          const lx = ARENA_CX + Math.cos(la) * (BASE_ARENA_R + 10);
+          const ly = ARENA_CY + Math.sin(la) * (BASE_ARENA_R + 10);
+          const isLit = Math.floor(tSec * 2 + i) % 3 === 0;
+          ctx.fillStyle = isLit
+            ? elapsedRoundRef.current > 13
+              ? '#f43f5e'
+              : '#38bdf8'
+            : 'rgba(148, 163, 184, 0.25)';
+          ctx.beginPath();
+          ctx.arc(lx, ly, isLit ? 3.2 : 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Overhead Stadium Gloss Reflection Arc
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.arc(ARENA_CX, ARENA_CY, curR * 0.62, -Math.PI * 0.85, -Math.PI * 0.25);
+        ctx.stroke();
+        ctx.restore();
 
         // Animated Crimson Hazard Chevron Perimeter at Active Radius
         ctx.save();
@@ -1085,30 +1112,11 @@ export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, bot
   };
 
   return (
-    <div className="w-full max-w-[440px] mx-auto flex flex-col items-center justify-center gap-2.5 select-none relative">
-      {/* Slim Spin Power & Shrink Alert Strip */}
-      <div className="w-full flex items-center justify-between bg-slate-900/90 border border-white/10 rounded-2xl px-4 py-2 shadow-lg text-xs">
-        <span className="font-bold text-amber-300">
-          {p1Uid === playerUid ? 'You' : p1Nickname}: {p1RpmUi} RPM
-        </span>
-
-        <span
-          className={`font-black px-2.5 py-0.5 rounded-full ${
-            shrinkWarning ? 'bg-rose-500/20 text-rose-300 animate-pulse' : 'bg-slate-800 text-slate-200'
-          }`}
-        >
-          {gameState?.roundWinner ? 'Ring Out!' : shrinkWarning ? 'Ring Shrinking!' : 'Knock Out Rival'}
-        </span>
-
-        <span className="font-bold text-sky-300">
-          {p2Uid === playerUid ? 'You' : isBotPlaying ? 'Computer' : p2Nickname}: {p2RpmUi} RPM
-        </span>
-      </div>
-
-      {/* Main Concave Stadium Canvas — exact 1:1 square */}
+    <div className="w-full max-w-5xl mx-auto flex flex-col lg:flex-row items-center justify-center gap-4 lg:gap-7 select-none relative px-1">
+      {/* Main Concave Stadium Canvas — HUGE 1:1 bowl on laptop! */}
       <div
-        className="relative mx-auto bg-slate-950 rounded-3xl overflow-hidden border-2 border-white/10 shadow-[0_0_55px_rgba(15,23,42,0.95)] touch-none"
-        style={{ width: 'min(100%, 48dvh, 420px)', aspectRatio: '1 / 1' }}
+        className="relative mx-auto bg-slate-950 rounded-3xl overflow-hidden border-2 border-indigo-400/35 shadow-[0_24px_65px_rgba(0,0,0,0.9)] touch-none shrink-0"
+        style={{ width: 'min(100%, 66dvh, 620px)', aspectRatio: '1 / 1' }}
       >
         <canvas
           ref={canvasRef}
@@ -1131,18 +1139,33 @@ export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, bot
         )}
       </div>
 
-      {/* Bottom Controls Row: Tip + Slam Dash Trigger */}
-      <div className="w-full max-w-[480px] mt-3 flex items-center gap-3">
-        <div className="hidden sm:flex flex-col px-3.5 py-2 rounded-2xl bg-slate-900/80 border border-white/10 text-[11px] text-slate-300 font-semibold">
-          <span>Move: Drag or WASD</span>
-          <span className="text-cyan-300">Collect orbs for power boosts</span>
+      {/* Side Control Dock on Laptop / Bottom Row on Mobile */}
+      <div className="w-full max-w-[440px] lg:w-[290px] flex flex-col gap-3 shrink-0">
+        <div className="w-full flex lg:flex-col items-center lg:items-stretch justify-between gap-2 console-bezel rounded-2xl p-3.5 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-bold text-amber-300">{p1Uid === playerUid ? 'You' : p1Nickname}</span>
+            <span className="font-mono font-bold text-amber-200">{p1RpmUi} RPM</span>
+          </div>
+
+          <span
+            className={`font-black px-3 py-1 rounded-full text-center ${
+              shrinkWarning ? 'bg-rose-500/20 text-rose-300 animate-pulse' : 'bg-slate-800 text-slate-200'
+            }`}
+          >
+            {gameState?.roundWinner ? 'Ring Out!' : shrinkWarning ? 'Ring Shrinking!' : 'Knock Out Rival'}
+          </span>
+
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-bold text-sky-300">{p2Uid === playerUid ? 'You' : isBotPlaying ? 'Computer' : p2Nickname}</span>
+            <span className="font-mono font-bold text-sky-200">{p2RpmUi} RPM</span>
+          </div>
         </div>
 
         <button
           type="button"
           onClick={() => triggerDash(playerUid)}
           disabled={boostCdPct > 0 || Boolean(gameState?.roundWinner)}
-          className={`relative flex-1 overflow-hidden py-3.5 px-5 rounded-2xl font-black uppercase tracking-widest text-sm transition-all border ${
+          className={`relative w-full overflow-hidden py-4 px-5 rounded-2xl font-black uppercase tracking-wider text-sm transition-all border ${
             boostCdPct > 0 || gameState?.roundWinner
               ? 'bg-slate-800/80 text-slate-400 border-white/5 cursor-not-allowed'
               : 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:brightness-110 active:scale-[0.97] text-slate-950 border-amber-300/60 shadow-[0_8px_28px_rgba(245,158,11,0.35)] cursor-pointer'
@@ -1155,12 +1178,16 @@ export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, bot
             />
           )}
           <span className="relative z-10 flex items-center justify-between">
-            <span>⚡ Slam Dash (Space)</span>
+            <span>⚡ Slam Dash</span>
             <span className="text-xs px-2 py-0.5 rounded bg-slate-950/30 text-white">
-              {boostCdPct > 0 ? 'RECHARGING' : 'READY'}
+              {boostCdPct > 0 ? 'COOLING' : 'SPACE'}
             </span>
           </span>
         </button>
+
+        <p className="text-xs text-slate-400 text-center">
+          Drag or WASD / Arrows • Space to Dash
+        </p>
       </div>
     </div>
   );

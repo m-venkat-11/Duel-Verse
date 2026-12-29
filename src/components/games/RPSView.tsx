@@ -103,7 +103,7 @@ export const RPSView: React.FC<RPSViewProps> = ({ room, playerUid, onDispatchAct
     myCommit ? '🔒 Choice locked! Waiting for rival...' : 'Pick your weapon below ↓';
 
   return (
-    <div className="w-full max-w-2xl mx-auto flex flex-col items-center select-none gap-3 px-1">
+    <div className="w-full max-w-3xl mx-auto flex flex-col items-center select-none gap-3.5 px-1">
       {/* Main Clash Arena (Score lives in ArenaStage top bar) */}
       <div
         className={`w-full rounded-3xl border-2 overflow-hidden shadow-2xl relative transition-all duration-300 ${resultBg}`}

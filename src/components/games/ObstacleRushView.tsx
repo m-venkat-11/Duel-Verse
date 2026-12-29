@@ -1106,11 +1106,11 @@ export const ObstacleRushView: React.FC<ObstacleRushViewProps> = ({ room, player
   }, [p1Uid, p2Uid, isBotPlaying, isHost, p1Nickname, p2Nickname, playerUid]);
 
   return (
-    <div className="w-full max-w-md mx-auto flex flex-col items-center select-none gap-2.5">
-      {/* Canvas Gauntlet Stage — exact 460x640 ratio, zero stretching */}
+    <div className="w-full max-w-4xl mx-auto flex flex-col items-center select-none gap-2.5">
+      {/* Canvas Gauntlet Stage — HUGE vertical race view on laptop! */}
       <div
-        className="rounded-3xl overflow-hidden shadow-2xl border-4 border-slate-800 relative bg-[#030712] cursor-pointer mx-auto"
-        style={{ width: 'min(100%, calc(56dvh * 460 / 640), 390px)', aspectRatio: '460 / 640' }}
+        className="rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.9)] border-2 border-amber-500/35 relative bg-[#030712] cursor-pointer mx-auto"
+        style={{ width: 'min(100%, calc(72dvh * 460 / 640), 520px)', aspectRatio: '460 / 640' }}
       >
         <canvas
           ref={canvasRef}
@@ -1130,8 +1130,8 @@ export const ObstacleRushView: React.FC<ObstacleRushViewProps> = ({ room, player
         )}
       </div>
 
-      {/* Modern Tactical Mobile Controls */}
-      <div className="w-full grid grid-cols-4 gap-2 max-w-sm pt-0.5">
+      {/* Modern Tactical Mobile Controls (hidden on desktop md+ so track fills viewport!) */}
+      <div className="w-full grid md:hidden grid-cols-4 gap-2 max-w-sm pt-0.5">
         <button
           onPointerDown={(e) => { e.preventDefault(); mobileInput.current.left = true; }}
           onPointerUp={() => { mobileInput.current.left = false; }}

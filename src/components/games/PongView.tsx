@@ -416,44 +416,78 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
       const scaleY = canvasMgr.height / H;
       ctx.scale(scaleX, scaleY);
 
-      // 1. High-Tech Cyber Table Tennis Surface (Modern Emerald Felt)
-      const tableGrad = ctx.createLinearGradient(0, 0, 0, H);
-      tableGrad.addColorStop(0, '#042f2e');
-      tableGrad.addColorStop(0.5, '#064e3b');
-      tableGrad.addColorStop(1, '#042f2e');
+      // 1. Sleek Glossy Neon Air-Hockey / Glass Ice Rink Surface
+      const tableGrad = ctx.createRadialGradient(W / 2, H / 2, 24, W / 2, H / 2, H * 0.65);
+      tableGrad.addColorStop(0, '#0f3f52');
+      tableGrad.addColorStop(0.55, '#072230');
+      tableGrad.addColorStop(1, '#04121b');
       ctx.fillStyle = tableGrad;
       ctx.fillRect(0, 0, W, H);
 
-      // Dark Bevel Outer Frame
-      ctx.strokeStyle = '#022c22';
-      ctx.lineWidth = 14;
-      ctx.strokeRect(7, 7, W - 14, H - 14);
+      // Subtle air-hockey table vent micro-dots
+      ctx.fillStyle = 'rgba(125, 211, 252, 0.08)';
+      for (let gx = 32; gx < W - 20; gx += 28) {
+        for (let gy = 48; gy < H - 40; gy += 28) {
+          ctx.fillRect(gx, gy, 1.5, 1.5);
+        }
+      }
 
-      // White Boundary Lines
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(16, 16, W - 32, H - 32);
+      // Metallic Dark Brushed Outer Frame
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 16;
+      ctx.strokeRect(8, 8, W - 16, H - 16);
+
+      // Neon Glowing Perimeter Walls (Crimson top half / Cyan bottom half)
+      ctx.strokeStyle = '#f43f5e';
+      ctx.shadowColor = '#f43f5e';
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(16, H / 2);
+      ctx.lineTo(16, 16);
+      ctx.lineTo(W - 16, 16);
+      ctx.lineTo(W - 16, H / 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#38bdf8';
+      ctx.shadowColor = '#38bdf8';
+      ctx.beginPath();
+      ctx.moveTo(16, H / 2);
+      ctx.lineTo(16, H - 16);
+      ctx.lineTo(W - 16, H - 16);
+      ctx.lineTo(W - 16, H / 2);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Center Faceoff Circle
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(W / 2, H / 2, 54, 0, Math.PI * 2);
+      ctx.stroke();
 
       // Longitudinal Center Service Line
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(W / 2, 16);
       ctx.lineTo(W / 2, H - 16);
       ctx.stroke();
 
-      // Goal Pocket Markings
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-      ctx.fillRect(W / 2 - 80, 16, 160, 20);
-      ctx.fillRect(W / 2 - 80, H - 36, 160, 20);
+      // Glowing Goal Arches
+      ctx.fillStyle = 'rgba(244, 63, 94, 0.22)';
+      ctx.fillRect(W / 2 - 80, 14, 160, 14);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+      ctx.fillRect(W / 2 - 80, H - 28, 160, 14);
 
-      // Center 3D Net with Realistic Drop Shadow
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
-      ctx.fillRect(8, H / 2 + 3, W - 16, 6);
+      // Center Divider Glow Line with Shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.fillRect(10, H / 2 + 2, W - 20, 5);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.fillRect(10, H / 2 - 1.5, W - 20, 3);
 
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(10, H / 2 - 2, W - 20, 4);
-
-      // Net edge posts
-      ctx.fillStyle = '#cbd5e1';
+      // Chrome Edge Posts
+      ctx.fillStyle = '#e2e8f0';
       ctx.fillRect(6, H / 2 - 8, 8, 16);
       ctx.fillRect(W - 14, H / 2 - 8, 8, 16);
 
@@ -599,11 +633,11 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
   }, [bottomUid, topUid, oppUid, isBotPlaying, isHost, myNickname, oppNickname, playerUid]);
 
   return (
-    <div className="w-full max-w-md mx-auto flex flex-col items-center select-none gap-2.5">
-      {/* 2D Free Movement Air Mallet Court — exact 460x640 ratio, zero stretching */}
+    <div className="w-full max-w-4xl mx-auto flex flex-col items-center select-none gap-2.5">
+      {/* 2D Free Movement Air Mallet Court — HUGE neon ice rink on laptop! */}
       <div
-        className="rounded-3xl overflow-hidden shadow-2xl border-4 border-slate-800 relative bg-[#042f2e] cursor-pointer mx-auto"
-        style={{ width: 'min(100%, calc(56dvh * 460 / 640), 390px)', aspectRatio: '460 / 640' }}
+        className="rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.9)] border-2 border-cyan-500/35 relative bg-[#04121b] cursor-pointer mx-auto"
+        style={{ width: 'min(100%, calc(72dvh * 460 / 640), 520px)', aspectRatio: '460 / 640' }}
       >
         <canvas
           ref={canvasRef}
@@ -612,8 +646,8 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
         />
       </div>
 
-      {/* Quick Mobile Controls (Left / Right / Smash Forward) */}
-      <div className="w-full grid grid-cols-3 gap-2 max-w-sm pt-0.5">
+      {/* Quick Mobile Controls (hidden on desktop md+ so rink stays giant!) */}
+      <div className="w-full grid md:hidden grid-cols-3 gap-2 max-w-sm pt-0.5">
         <button
           onPointerDown={(e) => { e.preventDefault(); mobileButtons.current.left = true; }}
           onPointerUp={() => { mobileButtons.current.left = false; }}

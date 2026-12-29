@@ -72,7 +72,7 @@ export const TicTacToeView: React.FC<TicTacToeViewProps> = ({
   }
 
   return (
-    <div className="w-full max-w-md mx-auto flex flex-col items-center select-none gap-2 px-1">
+    <div className="w-full max-w-xl mx-auto flex flex-col items-center select-none gap-2.5 px-1">
       {/* Clear Moving-3 Rule Pill */}
       <div className="flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-violet-600/20 text-violet-200 border border-violet-500/40 text-xs font-medium">
         <RefreshCw className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
@@ -126,9 +126,14 @@ export const TicTacToeView: React.FC<TicTacToeViewProps> = ({
         </div>
       </div>
 
-      {/* 3×3 Grid (Compact Easy View Fit) */}
-      <div className="w-full max-w-[350px] sm:max-w-[390px] aspect-square p-3 sm:p-4 rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 border-2 border-violet-500/40 shadow-2xl grid grid-cols-3 gap-2.5 sm:gap-3 relative"
-        style={{ boxShadow: '0 0 40px rgba(139,92,246,0.18), 0 20px 60px rgba(0,0,0,0.6)' }}
+      {/* 3×3 Grid (Commands laptop viewport cleanly!) */}
+      <div
+        className="mx-auto p-3.5 sm:p-5 rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 border-2 border-violet-500/40 shadow-2xl grid grid-cols-3 gap-3 sm:gap-4 relative"
+        style={{
+          width: 'min(100%, 56dvh, 470px)',
+          aspectRatio: '1 / 1',
+          boxShadow: '0 0 50px rgba(139,92,246,0.22), 0 24px 65px rgba(0,0,0,0.75)'
+        }}
       >
         {gameState.board.map((cellValue, idx) => {
           const owner = getCellOwner(cellValue);

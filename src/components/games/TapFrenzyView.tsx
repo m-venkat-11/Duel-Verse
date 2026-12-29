@@ -584,7 +584,7 @@ export const TapFrenzyView: React.FC<TapFrenzyViewProps> = ({ room, playerUid, b
   const isLastSeconds = timeLeft <= 5 && timeLeft > 0 && gameState.roundWinner === null;
 
   return (
-    <div className="w-full max-w-2xl mx-auto flex flex-col items-center select-none gap-2.5 px-1">
+    <div className="w-full max-w-4xl mx-auto flex flex-col items-center select-none gap-2.5 px-1">
       {/* Slim Timer Pill (Score lives in ArenaStage top bar) */}
       <div
         className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full border font-mono text-xs font-bold ${

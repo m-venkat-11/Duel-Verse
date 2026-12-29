@@ -157,7 +157,7 @@ export const CyberSudokuView: React.FC<CyberSudokuViewProps> = ({ onDispatchActi
   const numbersList = Array.from({ length: gameState.size }, (_, i) => i + 1);
 
   return (
-    <div className="w-full max-w-xl mx-auto flex flex-col items-center select-none gap-2 px-2">
+    <div className="w-full max-w-3xl mx-auto flex flex-col items-center select-none gap-2.5 px-2">
       {/* Top Difficulty Controls */}
       <div className="w-full flex items-center justify-between px-3 py-2 sm:px-4 rounded-2xl bg-slate-900/90 border border-slate-700/60 text-xs shadow-md backdrop-blur-md">
         <div className="flex items-center gap-2">
@@ -255,11 +255,13 @@ export const CyberSudokuView: React.FC<CyberSudokuViewProps> = ({ onDispatchActi
 
       {/* Dynamic Sudoku Matrix Board */}
       <div
-        className={`w-full aspect-square max-w-[440px] p-2 sm:p-2.5 rounded-3xl bg-slate-950 border-2 border-cyan-500/40 shadow-2xl grid ${
+        className={`mx-auto p-2.5 sm:p-3 rounded-3xl bg-slate-950 border-2 border-cyan-500/40 shadow-2xl grid ${
           gameState.size === 6 ? 'grid-cols-6 grid-rows-6' : 'grid-cols-9 grid-rows-9'
         } gap-[2px] relative overflow-hidden`}
         style={{
-          boxShadow: '0 0 40px rgba(6, 182, 212, 0.2), inset 0 2px 6px rgba(255, 255, 255, 0.08)'
+          width: 'min(100%, 56dvh, 520px)',
+          aspectRatio: '1 / 1',
+          boxShadow: '0 0 50px rgba(6, 182, 212, 0.25), inset 0 2px 6px rgba(255, 255, 255, 0.08)'
         }}
       >
         {gameState.grid.map((row, r) =>

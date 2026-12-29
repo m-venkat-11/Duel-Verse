@@ -99,7 +99,7 @@ export const ReactionRushView: React.FC<ReactionRushViewProps> = ({
   };
 
   return (
-    <div className="w-full max-w-2xl mx-auto flex flex-col items-center select-none gap-3 px-2">
+    <div className="w-full max-w-4xl mx-auto flex flex-col items-center select-none gap-3 px-2">
       {/* Main Tap Pad */}
       <button
         onClick={handleTap}
@@ -114,7 +114,7 @@ export const ReactionRushView: React.FC<ReactionRushViewProps> = ({
             ? 'bg-emerald-500 border-white shadow-[0_0_60px_rgba(16,185,129,0.6)] scale-[1.02]'
             : 'bg-slate-900 border-rose-500/60 shadow-rose-900/20'
         }`}
-        style={{ minHeight: '340px' }}
+        style={{ minHeight: 'min(60dvh, 460px)' }}
       >
         {gameState.phase === 'round_result' ? (
           <div className="flex flex-col items-center gap-3 animate-pop-in">

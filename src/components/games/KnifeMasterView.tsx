@@ -379,22 +379,35 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
         ctx.arc(0, 0, WHEEL_R - 2, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Inner Wood-Alloy Target Core
-        const coreGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, WHEEL_R - 14);
-        coreGrad.addColorStop(0, '#78350f');
-        coreGrad.addColorStop(0.55, '#451a03');
-        coreGrad.addColorStop(1, '#1e293b');
+        // Inner Carved Timber-Alloy Target Core (Realistic concentric growth rings + iron band rivets)
+        const coreGrad = ctx.createRadialGradient(-10, -10, 4, 0, 0, WHEEL_R - 14);
+        coreGrad.addColorStop(0, '#c27128');
+        coreGrad.addColorStop(0.32, '#8b4513');
+        coreGrad.addColorStop(0.68, '#5c260a');
+        coreGrad.addColorStop(1, '#2b1205');
         ctx.fillStyle = coreGrad;
         ctx.beginPath();
         ctx.arc(0, 0, WHEEL_R - 14, 0, Math.PI * 2);
         ctx.fill();
 
-        // Concentric Cyber Rings + Crosshair Spokes
-        ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(0, 0, WHEEL_R - 24, 0, Math.PI * 2);
-        ctx.stroke();
+        // Subtle organic wood growth rings
+        [WHEEL_R - 26, WHEEL_R - 38, WHEEL_R - 50, WHEEL_R - 62].forEach((gr, gi) => {
+          if (gr <= 14) return;
+          ctx.strokeStyle = gi % 2 === 0 ? 'rgba(253, 224, 71, 0.14)' : 'rgba(0, 0, 0, 0.25)';
+          ctx.lineWidth = gi % 2 === 0 ? 1.5 : 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, gr, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+
+        // Iron rim rivets around target perimeter
+        for (let r = 0; r < 12; r++) {
+          const ra = (r * Math.PI * 2) / 12;
+          ctx.fillStyle = '#cbd5e1';
+          ctx.beginPath();
+          ctx.arc(Math.cos(ra) * (WHEEL_R - 8), Math.sin(ra) * (WHEEL_R - 8), 2.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
 
         for (let k = 0; k < 6; k++) {
           const a = (k * Math.PI) / 3;
@@ -585,55 +598,12 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
   const oppKnives = isP1Local ? gameState?.p2KnivesLeft ?? 0 : gameState?.p1KnivesLeft ?? 0;
 
   return (
-    <div className="w-full max-w-[440px] mx-auto flex flex-col items-center justify-center gap-2.5 select-none relative">
-      {/* Slim Knives Remaining Strip (Score lives in ArenaStage top bar) */}
-      <div className="w-full flex items-center justify-between bg-slate-900/90 border border-white/10 rounded-2xl px-3.5 py-2 shadow-lg">
-        <div className="flex flex-col gap-1">
-          <span className="text-[11px] font-bold text-amber-300 truncate max-w-[110px]">
-            {p1Uid === playerUid ? 'Your Knives' : p1Nickname}
-          </span>
-          <div className="flex items-center gap-1">
-            {Array.from({ length: 7 }).map((_, i) => (
-              <span
-                key={i}
-                className={`w-2 h-3 rounded-sm transition-all ${
-                  i < (gameState?.p1KnivesLeft ?? 0) ? 'bg-amber-400 shadow-[0_0_6px_#fbbf24]' : 'bg-slate-800'
-                }`}
-              />
-            ))}
-          </div>
-        </div>
-
-        <span className="text-xs font-black text-slate-200 px-2.5 py-1 rounded-full bg-slate-800/90">
-          {gameState?.roundWinner
-            ? gameState.roundWinner === playerUid
-              ? 'Round Won!'
-              : 'Rival Cleared!'
-            : 'Avoid Blades'}
-        </span>
-
-        <div className="flex flex-col items-end gap-1">
-          <span className="text-[11px] font-bold text-sky-300 truncate max-w-[110px]">
-            {p2Uid === playerUid ? 'Your Knives' : isBotPlaying ? 'Computer' : p2Nickname}
-          </span>
-          <div className="flex items-center gap-1">
-            {Array.from({ length: 7 }).map((_, i) => (
-              <span
-                key={i}
-                className={`w-2 h-3 rounded-sm transition-all ${
-                  i < (gameState?.p2KnivesLeft ?? 0) ? 'bg-sky-400 shadow-[0_0_6px_#38bdf8]' : 'bg-slate-800'
-                }`}
-              />
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Main Arena Canvas — exact 440x470 ratio */}
+    <div className="w-full max-w-5xl mx-auto flex flex-col lg:flex-row items-center justify-center gap-4 lg:gap-7 select-none relative px-1">
+      {/* Main Arena Canvas — HUGE 440x470 on laptop! */}
       <div
         onPointerDown={handleThrow}
-        className="relative mx-auto bg-slate-950 rounded-3xl overflow-hidden border-2 border-white/10 shadow-[0_0_50px_rgba(15,23,42,0.9)] cursor-pointer active:scale-[0.99] transition-transform touch-none"
-        style={{ width: 'min(100%, calc(50dvh * 440 / 470), 400px)', aspectRatio: '440 / 470' }}
+        className="relative mx-auto bg-slate-950 rounded-3xl overflow-hidden border-2 border-amber-500/30 shadow-[0_24px_65px_rgba(0,0,0,0.9)] cursor-pointer active:scale-[0.99] transition-transform touch-none shrink-0"
+        style={{ width: 'min(100%, calc(66dvh * 440 / 470), 560px)', aspectRatio: '440 / 470' }}
       >
         <canvas ref={canvasRef} className="w-full h-full block" />
 
@@ -651,24 +621,72 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
         )}
       </div>
 
-      {/* Tactile Throw Trigger */}
-      <button
-        type="button"
-        onClick={handleThrow}
-        disabled={Boolean(gameState?.roundWinner) || myKnives <= 0 || throwCooldownActive}
-        className={`w-full max-w-[440px] mt-3 py-3.5 rounded-2xl font-black text-sm transition-all flex items-center justify-between px-5 border cursor-pointer ${
-          gameState?.roundWinner || myKnives <= 0
-            ? 'bg-slate-800/70 text-slate-500 border-white/5 cursor-not-allowed'
-            : throwCooldownActive
-            ? 'bg-amber-600/80 text-white border-amber-300/40 scale-[0.98]'
-            : 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:brightness-110 active:scale-[0.97] text-slate-950 border-amber-300/60 shadow-[0_8px_30px_rgba(245,158,11,0.35)]'
-        }`}
-      >
-        <span>🗡️ Throw Knife (Tap or Space)</span>
-        <span className="px-2.5 py-0.5 rounded-lg bg-slate-950/30 text-white text-xs">
-          {myKnives} Left • Opp {oppKnives}
-        </span>
-      </button>
+      {/* Side Control Dock on Laptop / Slim Row on Mobile */}
+      <div className="w-full max-w-[440px] lg:w-[290px] flex flex-col gap-3 shrink-0">
+        <div className="w-full flex lg:flex-col items-center lg:items-stretch justify-between gap-2.5 console-bezel rounded-2xl p-3.5 shadow-lg">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1">
+            <span className="text-xs font-bold text-amber-300 truncate">
+              {p1Uid === playerUid ? 'Your Knives' : p1Nickname}
+            </span>
+            <div className="flex items-center gap-1">
+              {Array.from({ length: 7 }).map((_, i) => (
+                <span
+                  key={i}
+                  className={`w-2.5 h-3.5 rounded-sm transition-all ${
+                    i < (gameState?.p1KnivesLeft ?? 0) ? 'bg-amber-400 shadow-[0_0_6px_#fbbf24]' : 'bg-slate-800'
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+
+          <span className="text-xs font-black text-slate-200 px-3 py-1 rounded-full bg-slate-800/90 text-center">
+            {gameState?.roundWinner
+              ? gameState.roundWinner === playerUid
+                ? 'Round Won!'
+                : 'Rival Cleared!'
+              : 'Avoid Blades'}
+          </span>
+
+          <div className="flex flex-col items-end lg:flex-row lg:items-center lg:justify-between gap-1">
+            <span className="text-xs font-bold text-sky-300 truncate">
+              {p2Uid === playerUid ? 'Your Knives' : isBotPlaying ? 'Computer' : p2Nickname}
+            </span>
+            <div className="flex items-center gap-1">
+              {Array.from({ length: 7 }).map((_, i) => (
+                <span
+                  key={i}
+                  className={`w-2.5 h-3.5 rounded-sm transition-all ${
+                    i < (gameState?.p2KnivesLeft ?? 0) ? 'bg-sky-400 shadow-[0_0_6px_#38bdf8]' : 'bg-slate-800'
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleThrow}
+          disabled={Boolean(gameState?.roundWinner) || myKnives <= 0 || throwCooldownActive}
+          className={`w-full py-4 rounded-2xl font-black text-sm transition-all flex items-center justify-between px-5 border cursor-pointer ${
+            gameState?.roundWinner || myKnives <= 0
+              ? 'bg-slate-800/70 text-slate-500 border-white/5 cursor-not-allowed'
+              : throwCooldownActive
+              ? 'bg-amber-600/80 text-white border-amber-300/40 scale-[0.98]'
+              : 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:brightness-110 active:scale-[0.97] text-slate-950 border-amber-300/60 shadow-[0_8px_30px_rgba(245,158,11,0.35)]'
+          }`}
+        >
+          <span>🗡️ Throw Knife</span>
+          <span className="px-2.5 py-0.5 rounded-lg bg-slate-950/30 text-white text-xs">
+            {myKnives} Left • Opp {oppKnives}
+          </span>
+        </button>
+
+        <p className="text-xs text-slate-400 text-center">
+          Click board or press Space to throw
+        </p>
+      </div>
     </div>
   );
 };
