@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
-import { Plus, ArrowRight, Users, Flame, Gamepad2, HelpCircle, Swords, Zap, Sparkles, X, Trophy, Minus, Bot, Play } from 'lucide-react';
+import { Plus, ArrowRight, Users, Gamepad2, HelpCircle, Swords, Sparkles, X, Trophy, Minus, Bot, Play, Search } from 'lucide-react';
 import { GAMES_CATALOG, type GameCategory, type GameMetadata } from '../config/games';
 import { GameCard } from './GameCard';
 import { GameArtwork } from './artwork/GameArtwork';
 import { soundService } from '../services/sound';
 import { getPlayerRank, type LocalPlayerProfile } from '../services/player';
+import type { BotDifficulty } from '../engine/cyberBotAi';
 
 interface HomeViewProps {
   profile: LocalPlayerProfile;
+  botDifficulty?: BotDifficulty;
+  onSelectBotDifficulty?: (diff: BotDifficulty) => void;
   onCreateRoom: (gameId: string, maxRounds: number, withBot?: boolean) => void;
   onJoinRoom: (roomId: string) => void;
   onOpenProfile: () => void;
@@ -15,11 +18,14 @@ interface HomeViewProps {
 
 export const HomeView: React.FC<HomeViewProps> = ({
   profile,
+  botDifficulty = 'master',
+  onSelectBotDifficulty,
   onCreateRoom,
   onJoinRoom,
   onOpenProfile
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<GameCategory>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [roomCodeInput, setRoomCodeInput] = useState<string>('');
   const [isJoinExpanded, setIsJoinExpanded] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -30,8 +36,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const [setupPoints, setSetupPoints] = useState<number>(3);
 
   const filteredGames = GAMES_CATALOG.filter((g) => {
-    if (selectedCategory === 'all') return true;
-    return g.category === selectedCategory;
+    const matchesCat = selectedCategory === 'all' || g.category === selectedCategory;
+    const q = searchQuery.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      g.title.toLowerCase().includes(q) ||
+      g.tagline.toLowerCase().includes(q) ||
+      g.category.toLowerCase().includes(q);
+    return matchesCat && matchesSearch;
   });
 
   const handleOpenSetup = (gameId: string = 'tankduel', withBot: boolean = false) => {
@@ -277,39 +289,109 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </p>
           </div>
 
-          {/* Category Filter Pills - Smooth touch horizontal carousel on mobile */}
-          <div className="flex items-center gap-1.5 p-1 bg-slate-900/90 rounded-2xl border border-white/10 overflow-x-auto no-scrollbar max-w-full">
-            {categories.map((cat) => (
-              <button
-                key={cat.id}
-                onClick={() => {
-                  soundService.playClick();
-                  setSelectedCategory(cat.id);
-                }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black font-['Outfit'] transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
-                  selectedCategory === cat.id
-                    ? 'bg-violet-600 text-white shadow-md shadow-violet-500/40'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                }`}
-              >
-                <span>{cat.icon}</span>
-                <span>{cat.label}</span>
-              </button>
-            ))}
+          {/* Category Filter Pills & Live Search Bar */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 max-w-full">
+            <div className="relative shrink-0">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search games..."
+                className="w-full sm:w-44 pl-8 pr-7 py-2 rounded-2xl bg-slate-900/90 border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 font-mono"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5 p-1 bg-slate-900/90 rounded-2xl border border-white/10 overflow-x-auto no-scrollbar max-w-full">
+              {categories.map((cat) => (
+                <button
+                  key={cat.id}
+                  onClick={() => {
+                    soundService.playClick();
+                    setSelectedCategory(cat.id);
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black font-['Outfit'] transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
+                    selectedCategory === cat.id
+                      ? 'bg-violet-600 text-white shadow-md shadow-violet-500/40'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                  }`}
+                >
+                  <span>{cat.icon}</span>
+                  <span>{cat.label}</span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
-        {/* 10 Game Capsules Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-          {filteredGames.map((game) => (
-            <GameCard
-              key={game.id}
-              game={game}
-              onSelect={(gameId) => handleOpenSetup(gameId, false)}
-              onPlayVsAi={(gameId) => handleOpenSetup(gameId, true)}
-            />
-          ))}
-        </div>
+        {/* Bot Skill Strip above Library */}
+        {onSelectBotDifficulty && (
+          <div className="mb-4 px-3.5 py-2 rounded-2xl bg-slate-900/75 border border-cyan-500/20 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-mono text-slate-300">
+              <Bot className="w-4 h-4 text-cyan-400" />
+              <span className="font-bold">CYBERBOT SKILL:</span>
+              <span className="text-slate-400 hidden sm:inline">Sets AI intelligence when launching VS Bot</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {(['casual', 'pro', 'master'] as BotDifficulty[]).map((diff) => (
+                <button
+                  key={diff}
+                  onClick={() => {
+                    soundService.playClick();
+                    onSelectBotDifficulty(diff);
+                  }}
+                  className={`px-3 py-1 rounded-xl text-[11px] font-mono font-black uppercase transition cursor-pointer ${
+                    botDifficulty === diff
+                      ? diff === 'master'
+                        ? 'bg-rose-500 text-white shadow-md shadow-rose-500/30'
+                        : diff === 'pro'
+                        ? 'bg-amber-400 text-slate-950 shadow-md shadow-amber-400/30'
+                        : 'bg-emerald-400 text-slate-950 shadow-md shadow-emerald-400/30'
+                      : 'bg-slate-800 text-slate-400 hover:text-white border border-white/5'
+                  }`}
+                >
+                  {diff === 'casual' ? '🟢 Casual' : diff === 'pro' ? '🟡 Pro' : '🔴 Master'}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Games Capsules Grid */}
+        {filteredGames.length === 0 ? (
+          <div className="w-full py-12 rounded-3xl bg-slate-900/60 border border-white/10 text-center">
+            <p className="text-sm font-mono text-slate-400">No games match "{searchQuery}".</p>
+            <button
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedCategory('all');
+              }}
+              className="mt-3 px-4 py-1.5 rounded-xl bg-violet-600/30 border border-violet-400/50 text-xs font-bold text-white"
+            >
+              Show All Games
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+            {filteredGames.map((game) => (
+              <GameCard
+                key={game.id}
+                game={game}
+                onSelect={(gameId) => handleOpenSetup(gameId, false)}
+                onPlayVsAi={(gameId) => handleOpenSetup(gameId, true)}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       {/* 3-Step Protocol Guide */}
@@ -453,6 +535,34 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       <span>Play vs CyberBot</span>
                     </button>
                   </div>
+
+                  {setupWithBot && onSelectBotDifficulty && (
+                    <div className="mt-3 p-3 rounded-2xl bg-slate-900/90 border border-cyan-500/30 flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-mono font-bold text-cyan-300 uppercase">AI Skill:</span>
+                      <div className="flex gap-1.5">
+                        {(['casual', 'pro', 'master'] as BotDifficulty[]).map((diff) => (
+                          <button
+                            key={diff}
+                            onClick={() => {
+                              soundService.playClick();
+                              onSelectBotDifficulty(diff);
+                            }}
+                            className={`px-2.5 py-1 rounded-xl text-[11px] font-mono font-black uppercase transition ${
+                              botDifficulty === diff
+                                ? diff === 'master'
+                                  ? 'bg-rose-500 text-white shadow'
+                                  : diff === 'pro'
+                                  ? 'bg-amber-400 text-slate-950 shadow'
+                                  : 'bg-emerald-400 text-slate-950 shadow'
+                                : 'bg-slate-800 text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            {diff}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Win Condition / Points Customization */}

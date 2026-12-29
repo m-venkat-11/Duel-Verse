@@ -17,6 +17,7 @@ import { ProfileModal } from './components/ProfileModal';
 import { GameSwitcherModal } from './components/GameSwitcherModal';
 import { ToastContainer, type ToastMessage } from './components/Toast';
 import { IntroScreen } from './components/IntroScreen';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 // Game View Components
 import { TicTacToeView } from './components/games/TicTacToeView';
@@ -42,6 +43,7 @@ import {
   getCyberBotRPSChoice,
   getCyberBotReactionDelay,
   getCyberBotMathAnswer,
+  getMemoryBotConfig,
   type BotDifficulty
 } from './engine/cyberBotAi';
 
@@ -52,13 +54,17 @@ export function App() {
   const [showCountdown, setShowCountdown] = useState<boolean>(false);
   const [showIntro, setShowIntro] = useState<boolean>(() => {
     // If user opened with direct room invite link, bypass intro directly into room
-    const hasRoomParam = typeof window !== 'undefined' && Boolean(new URLSearchParams(window.location.search).get('room'));
-    if (hasRoomParam) return false;
+    if (typeof window !== 'undefined') {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get('room') || sp.get('join')) return false;
+    }
     return true;
   });
   const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>('master');
   const rpsHistoryRef = useRef<Array<{ humanChoice: string; botChoice: string; winner: string | null }>>([]);
+  const lastRecordedRpsRoundRef = useRef<number>(0);
   const cardMemoryRef = useRef<Map<number, string>>(new Map());
+  const prevMatchKeyRef = useRef<string>('');
 
   // Modals state
   const [showQRModal, setShowQRModal] = useState<boolean>(false);
@@ -91,10 +97,10 @@ export function App() {
     setIsMuted(muted);
   };
 
-  // Check URL query param for deep-link room join
+  // Check URL query param for deep-link room join (?room= or ?join=)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const roomParam = params.get('room');
+    const roomParam = params.get('room') || params.get('join');
     if (roomParam && !room) {
       handleJoinRoom(roomParam.toUpperCase());
     }
@@ -173,13 +179,39 @@ export function App() {
     }
   }, [room?.status, room?.matchWinnerUid, profile.uid]);
 
+  // Reset per-match AI memories cleanly when entering a new room, game, or rematch
+  useEffect(() => {
+    const matchKey = room ? `${room.roomId}:${room.selectedGameId}:${room.status === 'playing' && room.currentRound === 1 ? 'fresh' : ''}` : '';
+    if (!room) {
+      rpsHistoryRef.current = [];
+      lastRecordedRpsRoundRef.current = 0;
+      cardMemoryRef.current.clear();
+      prevMatchKeyRef.current = '';
+      return;
+    }
+    if (room.roomId + ':' + room.selectedGameId !== prevMatchKeyRef.current) {
+      prevMatchKeyRef.current = room.roomId + ':' + room.selectedGameId;
+      rpsHistoryRef.current = [];
+      lastRecordedRpsRoundRef.current = 0;
+      cardMemoryRef.current.clear();
+    }
+    // Clear Memory Match cache if all cards are newly reset (e.g. rematch)
+    if (room.selectedGameId === 'memorymatch' && room.gameState?.cards) {
+      const anyFlipped = Object.values(room.gameState.playerFlips || {}).some((fl: any) => fl?.length > 0);
+      const anyMatched = room.gameState.cards.some((c: any) => c.isMatched);
+      if (!anyFlipped && !anyMatched && cardMemoryRef.current.size > 0) {
+        cardMemoryRef.current.clear();
+      }
+    }
+  }, [room?.roomId, room?.selectedGameId, room?.gameState?.cards, room?.status]);
+
   // AI Practice Rival Move Dispatcher (Master-tier competitive AI for ALL games)
   useEffect(() => {
     if (!room || room.status !== 'playing' || !room.players['bot_rival'] || !room.gameState) return;
     const botUid = 'bot_rival';
     const gs = room.gameState;
 
-    // 1. Tic-Tac-Toe (Unbeatable Minimax on Master, snappy 200ms delay)
+    // 1. Tic-Tac-Toe (FIFO-Aware Alpha-Beta Minimax, snappy 220ms delay)
     if (room.selectedGameId === 'tictactoe' && gs.currentTurn === botUid && !gs.winningLine && !gs.isDraw) {
       const choice = getCyberBotTicTacToeMove(gs.board, botUid, profile.uid, botDifficulty, gs.history);
       if (choice !== -1) {
@@ -196,7 +228,7 @@ export function App() {
       }
     }
 
-    // 2. Connect Four (Tactical Multi-step Lookahead, fast 240ms drop)
+    // 2. Connect Four (6-Ply Alpha-Beta Minimax on Master, fast 240ms drop)
     if (room.selectedGameId === 'connectfour' && gs.currentTurn === botUid && !gs.winningCoords) {
       const choice = getCyberBotConnectFourMove(gs.grid, botUid, profile.uid, botDifficulty);
       if (choice !== -1) {
@@ -213,11 +245,12 @@ export function App() {
       }
     }
 
-    // 3. Rock Paper Scissors (Adaptive Psychological Prediction, 180ms reveal)
+    // 3. Rock Paper Scissors (Markov & Behavioral Meta-Strategy — tracks every round even on repeats!)
     if (room.selectedGameId === 'rps') {
+      const roundNum = gs.roundNumber || 1;
       if (gs.phase === 'revealed' && gs.choices[profile.uid] && gs.choices[botUid]) {
-        const lastEntry = rpsHistoryRef.current[rpsHistoryRef.current.length - 1];
-        if (!lastEntry || lastEntry.humanChoice !== gs.choices[profile.uid]) {
+        if (lastRecordedRpsRoundRef.current !== roundNum) {
+          lastRecordedRpsRoundRef.current = roundNum;
           rpsHistoryRef.current.push({
             humanChoice: gs.choices[profile.uid],
             botChoice: gs.choices[botUid],
@@ -234,12 +267,12 @@ export function App() {
             payload: { choice, actingUid: botUid },
             timestamp: Date.now()
           });
-        }, 200);
+        }, 180);
         return () => clearTimeout(timer);
       }
     }
 
-    // 4. Reaction Rush (Sub-200ms reflex on Master)
+    // 4. Reaction Rush (Esports ~185ms reflex on Master)
     if (room.selectedGameId === 'reactionrush' && gs.phase === 'countdown' && !gs.reactionTimes?.[botUid]) {
       const delayUntilSignal = Math.max(0, gs.signalScheduledAt - Date.now());
       const botReactionMs = getCyberBotReactionDelay(botDifficulty);
@@ -255,13 +288,12 @@ export function App() {
       return () => clearTimeout(timer);
     }
 
-    // 5. Number Blitz (Lightning mental math with 96% accuracy on Master)
+    // 5. Number Blitz (Mental math scaled by Casual / Pro / Master)
     if (room.selectedGameId === 'numberblitz') {
       const botQIdx = gs.playerQuestionIndex?.[botUid] || 0;
       const q = gs.questions?.[botQIdx];
-      if (q) {
-        const { chosenIndex } = getCyberBotMathAnswer(q.correctIndex, botDifficulty);
-        const blitzDelay = botDifficulty === 'master' ? 450 + Math.random() * 300 : 700 + Math.random() * 500;
+      if (q && (!gs.endTime || Date.now() < gs.endTime)) {
+        const { chosenIndex, delayMs } = getCyberBotMathAnswer(q.correctIndex, botDifficulty);
         const timer = setTimeout(() => {
           activeTransport.dispatchAction({
             type: 'BLITZ_ANSWER',
@@ -270,18 +302,22 @@ export function App() {
             payload: { chosenIndex, actingUid: botUid },
             timestamp: Date.now()
           });
-        }, blitzDelay);
+        }, delayMs);
         return () => clearTimeout(timer);
       }
     }
 
-    // 6. Memory Match (Photographic Neural Memory Tracking, 240ms flips)
+    // 6. Memory Match (Skill-tiered recall + reaction speed)
     if (room.selectedGameId === 'memorymatch') {
+      const { rememberChance, flipDelayMs } = getMemoryBotConfig(botDifficulty);
+
       gs.cards?.forEach((c: any, idx: number) => {
         const isFlippedByHuman = gs.playerFlips?.[profile.uid]?.includes(idx);
         const isFlippedByBot = gs.playerFlips?.[botUid]?.includes(idx);
-        if (isFlippedByHuman || isFlippedByBot || c.isMatched) {
-          cardMemoryRef.current.set(idx, c.pairId);
+        if ((isFlippedByHuman || isFlippedByBot || c.isMatched) && !cardMemoryRef.current.has(idx)) {
+          if (c.isMatched || Math.random() < rememberChance) {
+            cardMemoryRef.current.set(idx, c.pairId);
+          }
         }
       });
 
@@ -334,7 +370,7 @@ export function App() {
               payload: { cardIndex: chosenCardIndex, actingUid: botUid },
               timestamp: Date.now()
             });
-          }, 240);
+          }, flipDelayMs);
           return () => clearTimeout(timer);
         }
       }
@@ -394,6 +430,13 @@ export function App() {
           stats: { wins: 0, losses: 0, draws: 0 }
         };
         await activeTransport.joinRoom(newRoomId, botPlayer);
+        await activeTransport.dispatchAction({
+          type: 'SET_BOT_DIFFICULTY',
+          roomId: newRoomId,
+          playerUid: profile.uid,
+          payload: { difficulty: botDifficulty },
+          timestamp: Date.now()
+        });
         await activeTransport.startGame(newRoomId);
       }
 
@@ -511,19 +554,58 @@ export function App() {
       }
       if (!room) return;
       const effectiveUid = actingUid || payload?.actingUid || payload?.playerUid || profile.uid;
+      const enrichedPayload =
+        actionType === 'RPS_CHOOSE' && room.players['bot_rival'] && effectiveUid === profile.uid
+          ? {
+              ...payload,
+              botFallbackChoice: getCyberBotRPSChoice(rpsHistoryRef.current, botDifficulty),
+              actingUid: effectiveUid
+            }
+          : {
+              ...payload,
+              actingUid: effectiveUid
+            };
+
       activeTransport.dispatchAction({
         type: actionType,
         roomId: room.roomId,
         playerUid: effectiveUid,
-        payload: {
-          ...payload,
-          actingUid: effectiveUid
-        },
+        payload: enrichedPayload,
         timestamp: Date.now(),
         expectedVersion: room.stateVersion
       });
     },
-    [room?.roomId, room?.stateVersion, profile.uid]
+    [room?.roomId, room?.stateVersion, room?.players, profile.uid, botDifficulty]
+  );
+
+  const handleSetBotDifficulty = useCallback(
+    (diff: BotDifficulty) => {
+      setBotDifficulty(diff);
+      if (roomRef.current) {
+        activeTransport.dispatchAction({
+          type: 'SET_BOT_DIFFICULTY',
+          roomId: roomRef.current.roomId,
+          playerUid: profile.uid,
+          payload: { difficulty: diff },
+          timestamp: Date.now()
+        });
+      }
+    },
+    [profile.uid]
+  );
+
+  const handleSendEmote = useCallback(
+    (emoji: string) => {
+      if (!roomRef.current) return;
+      activeTransport.dispatchAction({
+        type: 'SEND_EMOTE',
+        roomId: roomRef.current.roomId,
+        playerUid: profile.uid,
+        payload: { emoji },
+        timestamp: Date.now()
+      });
+    },
+    [profile.uid]
   );
 
   // Rematch Vote
@@ -619,6 +701,7 @@ export function App() {
           <PongView
             room={room}
             playerUid={profile.uid}
+            botDifficulty={botDifficulty}
             onDispatchAction={handleDispatchAction}
           />
         );
@@ -627,6 +710,7 @@ export function App() {
           <ObstacleRushView
             room={room}
             playerUid={profile.uid}
+            botDifficulty={botDifficulty}
             onDispatchAction={handleDispatchAction}
           />
         );
@@ -651,6 +735,7 @@ export function App() {
           <TapFrenzyView
             room={room}
             playerUid={profile.uid}
+            botDifficulty={botDifficulty}
             onDispatchAction={handleDispatchAction}
           />
         );
@@ -659,6 +744,7 @@ export function App() {
           <TankDuelView
             room={room}
             playerUid={profile.uid}
+            botDifficulty={botDifficulty}
             onDispatchAction={handleDispatchAction}
           />
         );
@@ -667,6 +753,7 @@ export function App() {
           <SlapDuelView
             room={room}
             playerUid={profile.uid}
+            botDifficulty={botDifficulty}
             onDispatchAction={handleDispatchAction}
           />
         );
@@ -675,6 +762,7 @@ export function App() {
           <KnifeMasterView
             room={room}
             playerUid={profile.uid}
+            botDifficulty={botDifficulty}
             onDispatchAction={handleDispatchAction}
           />
         );
@@ -683,6 +771,7 @@ export function App() {
           <SumoSpinView
             room={room}
             playerUid={profile.uid}
+            botDifficulty={botDifficulty}
             onDispatchAction={handleDispatchAction}
           />
         );
@@ -757,6 +846,8 @@ export function App() {
           // Landing & Home View
           <HomeView
             profile={profile}
+            botDifficulty={botDifficulty}
+            onSelectBotDifficulty={handleSetBotDifficulty}
             onCreateRoom={handleCreateRoom}
             onJoinRoom={handleJoinRoom}
             onOpenProfile={() => setShowProfileModal(true)}
@@ -776,22 +867,26 @@ export function App() {
             onLeaveRoom={handleLeaveRoom}
             onUpdateMatchConfig={handleUpdateMatchConfig}
             botDifficulty={botDifficulty}
-            onSelectBotDifficulty={(d) => setBotDifficulty(d)}
+            onSelectBotDifficulty={handleSetBotDifficulty}
             onNotifyToast={addToast}
           />
         ) : (
-          // Active Gameplay View with Full Arena Framing
-          <ArenaStage
-            room={room}
-            playerUid={profile.uid}
-            botDifficulty={botDifficulty}
-            onSetBotDifficulty={(d) => setBotDifficulty(d)}
-            onLeaveRoom={handleLeaveRoom}
-            isMuted={isMuted}
-            onToggleMute={handleToggleMute}
-          >
-            {renderGameView()}
-          </ArenaStage>
+          // Active Gameplay View with Full Arena Framing & Crash ErrorBoundary
+          <ErrorBoundary onResetToHome={handleLeaveRoom}>
+            <ArenaStage
+              room={room}
+              playerUid={profile.uid}
+              playerStats={profile.stats}
+              botDifficulty={botDifficulty}
+              onSetBotDifficulty={handleSetBotDifficulty}
+              onSendEmote={handleSendEmote}
+              onLeaveRoom={handleLeaveRoom}
+              isMuted={isMuted}
+              onToggleMute={handleToggleMute}
+            >
+              {renderGameView()}
+            </ArenaStage>
+          </ErrorBoundary>
         )}
       </main>
 

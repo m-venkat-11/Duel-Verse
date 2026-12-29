@@ -5,11 +5,13 @@ import { GameLoop } from '../../engine/core/GameLoop';
 import { CanvasManager } from '../../engine/core/CanvasManager';
 import { JuiceEngine } from '../../engine/core/JuiceEngine';
 import { soundService } from '../../services/sound';
+import { normalizeBotDifficulty, type BotDifficulty } from '../../engine/cyberBotAi';
 import { Zap, Flame, Sparkles, Clock } from 'lucide-react';
 
 interface TapFrenzyViewProps {
   room: AuthoritativeRoomState<TapFrenzyState>;
   playerUid: string;
+  botDifficulty?: BotDifficulty;
   onDispatchAction: (type: string, payload: any) => void;
 }
 
@@ -28,7 +30,10 @@ interface ShockRing {
   alpha: number;
 }
 
-export const TapFrenzyView: React.FC<TapFrenzyViewProps> = ({ room, playerUid, onDispatchAction }) => {
+export const TapFrenzyView: React.FC<TapFrenzyViewProps> = ({ room, playerUid, botDifficulty, onDispatchAction }) => {
+  const effectiveBotDiff = normalizeBotDifficulty(botDifficulty || room.gameConfig?.difficulty);
+  const botDifficultyRef = useRef<BotDifficulty>(effectiveBotDiff);
+  botDifficultyRef.current = effectiveBotDiff;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const gameState = room.gameState;
   const players = Object.keys(room.players);
@@ -460,6 +465,7 @@ export const TapFrenzyView: React.FC<TapFrenzyViewProps> = ({ room, playerUid, o
 
     return () => {
       loop.stop();
+      canvasMgr.destroy();
     };
   }, [p1Uid, p1Nickname, p2Nickname, isP1]);
 
@@ -538,20 +544,37 @@ export const TapFrenzyView: React.FC<TapFrenzyViewProps> = ({ room, playerUid, o
     return () => window.removeEventListener('keydown', onKey);
   }, [isP1]);
 
-  // CyberBot AI balanced mashing (~4.5 CPS, never restarts interval on tap!)
+  // Competitive CyberBot AI tuned smoothly across Casual (~3.8 CPS), Pro (~5.8 CPS) & Master (~8.0 CPS)
   useEffect(() => {
     if (!isHost || !isBotPlaying || gameState.roundWinner !== null) return;
     const id = setInterval(() => {
       if (gameStateRef.current.roundWinner !== null) return;
-      if (Math.random() < 0.7) {
+      const diff = botDifficultyRef.current;
+      const posNow = gameStateRef.current.tugPosition ?? 0;
+
+      // Hit chance + surge overdrive multiplier on Master when behind
+      const chance = diff === 'master' ? 0.94 : diff === 'pro' ? 0.72 : 0.48;
+      if (Math.random() < chance) {
+        const desperate = posNow < -20; // Human winning
+        const mult =
+          diff === 'master'
+            ? desperate && Math.random() < 0.35
+              ? 1.5
+              : 1.28
+            : diff === 'pro'
+            ? Math.random() < 0.15
+              ? 1.35
+              : 1.02
+            : 0.85;
+
         onDispatchActionRef.current('TAP_WAR_MASH', {
           playerUid: p2Uid,
           actingUid: p2Uid,
           p1Uid,
-          multiplier: 1.0
+          multiplier: mult
         });
       }
-    }, 155);
+    }, 125);
     return () => clearInterval(id);
   }, [isHost, isBotPlaying, p1Uid, p2Uid, gameState.roundWinner]);
 

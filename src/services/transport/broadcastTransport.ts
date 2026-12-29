@@ -7,7 +7,7 @@ import { dropDisc, createConnectFourInitialState } from '../../engine/connectFou
 import { registerReactionTap, resetReactionNextRound } from '../../engine/reactionRushEngine';
 import { updatePongPaddle, stepPongPhysics, resetPongServe } from '../../engine/pongEngine';
 import { flipMemoryCard, clearPlayerFlips } from '../../engine/memoryMatchEngine';
-import { submitBlitzAnswer } from '../../engine/numberBlitzEngine';
+import { submitBlitzAnswer, finishNumberBlitz } from '../../engine/numberBlitzEngine';
 import { registerTugTap, resetTapWarRound, resolveTapWarTimeout } from '../../engine/tapFrenzyEngine';
 import { switchRunnerLane, registerRunnerFinish, createObstacleRushInitialState } from '../../engine/obstacleRushEngine';
 import { registerTankKill, resetTankDuelRound } from '../../engine/tankDuelEngine';
@@ -119,7 +119,7 @@ export class BroadcastTransport implements IRoomTransport {
       },
       rematchVotes: {},
       gameConfig: {
-        difficulty: 'medium',
+        difficulty: 'master',
         roundDurationSec: 60
       },
       gameState: initialGameState
@@ -360,12 +360,15 @@ export class BroadcastTransport implements IRoomTransport {
     const room = this.getStoredRoom(formattedId);
     if (!room) return;
 
+    const roundsChanged = maxRounds !== room.maxRounds;
     room.maxRounds = maxRounds;
     if (difficulty) {
       room.gameConfig.difficulty = difficulty as any;
     }
     const playerUids = Object.keys(room.players);
-    room.gameState = initializeGameState(room.selectedGameId, playerUids, maxRounds);
+    if (roundsChanged && room.status !== 'playing') {
+      room.gameState = initializeGameState(room.selectedGameId, playerUids, maxRounds);
+    }
     room.updatedAt = Date.now();
     this.saveAndBroadcast(room);
   }
@@ -383,12 +386,32 @@ export class BroadcastTransport implements IRoomTransport {
       // --- Match Configuration Update ---
       case 'SET_MATCH_CONFIG': {
         const { maxRounds, difficulty } = payload;
-        if (maxRounds) {
+        if (maxRounds && maxRounds !== room.maxRounds) {
           room.maxRounds = maxRounds;
-          room.gameState = initializeGameState(room.selectedGameId, playerUids, maxRounds);
+          if (room.status !== 'playing') {
+            room.gameState = initializeGameState(room.selectedGameId, playerUids, maxRounds);
+          }
         }
         if (difficulty) {
           room.gameConfig.difficulty = difficulty;
+        }
+        break;
+      }
+
+      case 'SET_BOT_DIFFICULTY': {
+        if (payload?.difficulty) {
+          room.gameConfig.difficulty = payload.difficulty;
+        }
+        break;
+      }
+
+      case 'SEND_EMOTE': {
+        if (payload?.emoji) {
+          room.lastEmote = {
+            uid: playerUid,
+            emoji: String(payload.emoji).slice(0, 8),
+            timestamp: Date.now()
+          };
         }
         break;
       }
@@ -402,7 +425,7 @@ export class BroadcastTransport implements IRoomTransport {
           if (res.winnerUid) {
             room.scores[res.winnerUid] = (room.scores[res.winnerUid] || 0) + 1;
             room.roundWinnerUid = res.winnerUid;
-            if (room.scores[res.winnerUid] >= Math.ceil(room.maxRounds / 2)) {
+            if (room.scores[res.winnerUid] >= room.maxRounds) {
               room.status = 'match_end';
               room.matchWinnerUid = res.winnerUid;
             } else {
@@ -435,8 +458,8 @@ export class BroadcastTransport implements IRoomTransport {
 
       // --- Rock Paper Scissors Choice ---
       case 'RPS_CHOOSE': {
-        const { choice } = payload;
-        const res = commitRPSChoice(room.gameState, playerUid, choice, playerUids);
+        const { choice, botFallbackChoice } = payload;
+        const res = commitRPSChoice(room.gameState, playerUid, choice, playerUids, botFallbackChoice);
         room.gameState = res.newState;
 
         if (res.roundOver && res.roundWinnerUid && res.roundWinnerUid !== 'draw') {
@@ -473,7 +496,7 @@ export class BroadcastTransport implements IRoomTransport {
           if (res.winnerUid) {
             room.scores[res.winnerUid] = (room.scores[res.winnerUid] || 0) + 1;
             room.roundWinnerUid = res.winnerUid;
-            if (room.scores[res.winnerUid] >= Math.ceil(room.maxRounds / 2)) {
+            if (room.scores[res.winnerUid] >= room.maxRounds) {
               room.status = 'match_end';
               room.matchWinnerUid = res.winnerUid;
             } else {
@@ -510,8 +533,11 @@ export class BroadcastTransport implements IRoomTransport {
         const res = registerReactionTap(room.gameState, playerUid, tapTimestamp, playerUids);
         room.gameState = res.newState;
 
+        if (res.roundOver && res.roundWinnerUid) {
+          room.scores[res.roundWinnerUid] = (room.scores[res.roundWinnerUid] || 0) + 1;
+        }
+
         if (res.matchOver && res.matchWinnerUid) {
-          room.scores[res.matchWinnerUid] = (room.scores[res.matchWinnerUid] || 0) + 1;
           room.matchWinnerUid = res.matchWinnerUid;
           room.status = 'match_end';
         } else if (res.roundOver) {
@@ -520,6 +546,8 @@ export class BroadcastTransport implements IRoomTransport {
           setTimeout(() => {
             const currentRoom = this.getStoredRoom(action.roomId);
             if (currentRoom && currentRoom.status === 'playing') {
+              currentRoom.currentRound += 1;
+              currentRoom.roundWinnerUid = null;
               currentRoom.gameState = resetReactionNextRound(currentRoom.gameState);
               this.saveAndBroadcast(currentRoom);
             }
@@ -600,7 +628,7 @@ export class BroadcastTransport implements IRoomTransport {
         const targetGoal = room.maxRounds || room.gameState?.targetScore || 3;
         const res = registerTankKill(room.gameState, killerUid, victimUid, targetGoal);
         room.gameState = res.newState;
-        if (killerUid && room.players[killerUid]) {
+        if (!res.alreadyResolved && killerUid && room.players[killerUid]) {
           room.scores[killerUid] = (room.scores[killerUid] || 0) + 1;
           if (res.matchOver || room.scores[killerUid] >= targetGoal) {
             room.status = 'match_end';
@@ -685,12 +713,37 @@ export class BroadcastTransport implements IRoomTransport {
         break;
       }
 
-      // --- Number Blitz Answer ---
+      // --- Number Blitz Answer & Completion ---
       case 'BLITZ_ANSWER':
       case 'NUMBERBLITZ_ANSWER': {
         const { chosenIndex } = payload;
         const res = submitBlitzAnswer(room.gameState, playerUid, chosenIndex);
         room.gameState = res.newState;
+        const totalQs = room.gameState?.questions?.length || 30;
+        const allPlayersFinished = playerUids.length > 0 && playerUids.every(
+          (uid) => (room.gameState?.playerQuestionIndex?.[uid] || 0) >= totalQs
+        );
+        const timerExpired = room.gameState?.endTime && Date.now() >= room.gameState.endTime;
+        if (room.status === 'playing' && (allPlayersFinished || timerExpired)) {
+          const { winnerUid } = finishNumberBlitz(room.gameState, playerUids);
+          if (winnerUid && winnerUid !== 'draw') {
+            room.scores[winnerUid] = (room.scores[winnerUid] || 0) + 1;
+          }
+          room.matchWinnerUid = winnerUid;
+          room.status = 'match_end';
+        }
+        break;
+      }
+
+      case 'BLITZ_FINISH': {
+        if (room.status === 'playing' && room.gameState) {
+          const { winnerUid } = finishNumberBlitz(room.gameState, playerUids);
+          if (winnerUid && winnerUid !== 'draw') {
+            room.scores[winnerUid] = (room.scores[winnerUid] || 0) + 1;
+          }
+          room.matchWinnerUid = winnerUid;
+          room.status = 'match_end';
+        }
         break;
       }
 
@@ -775,7 +828,7 @@ export class BroadcastTransport implements IRoomTransport {
         const { winnerUid } = payload;
         const res = registerRunnerFinish(room.gameState, winnerUid);
         room.gameState = res.newState;
-        if (winnerUid) {
+        if (!res.alreadyFinished && winnerUid) {
           room.scores[winnerUid] = (room.scores[winnerUid] || 0) + 1;
           const targetWins = room.maxRounds || room.gameState?.targetWins || 3;
           if (res.matchOver || room.scores[winnerUid] >= targetWins) {
@@ -922,7 +975,7 @@ export class BroadcastTransport implements IRoomTransport {
         const res = registerSumoRingOut(room.gameState, fallenUid, targetScore);
         room.gameState = res.newState;
 
-        if (res.winnerUid && room.players[res.winnerUid]) {
+        if (!res.alreadyResolved && res.winnerUid && room.players[res.winnerUid]) {
           room.scores[res.winnerUid] = (room.scores[res.winnerUid] || 0) + 1;
           if (res.matchOver || room.scores[res.winnerUid] >= targetScore) {
             room.status = 'match_end';

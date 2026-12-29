@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, AlertCircle, Info, Sparkles, X } from 'lucide-react';
+import { CheckCircle2, AlertCircle, Sparkles, X } from 'lucide-react';
 
 export interface ToastMessage {
   id: string;

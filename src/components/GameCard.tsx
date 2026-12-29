@@ -1,5 +1,5 @@
 import React from 'react';
-import { Play, Clock, Users } from 'lucide-react';
+import { Play } from 'lucide-react';
 import type { GameMetadata } from '../config/games';
 import { GameArtwork } from './artwork/GameArtwork';
 import { soundService } from '../services/sound';

@@ -165,6 +165,89 @@ class SoundEngine {
     this.playTone(987.77, 'sine', 0.25, 0.25, 0.1);
   }
 
+  // Low-latency synthesized SFX shared across canvas games (single AudioContext + mute-safe)
+  public playSynth(type: 'shoot' | 'thud' | 'spark' | 'clack' | 'goal' | 'click' | 'ricochet') {
+    if (this.isMuted) return;
+    try {
+      this.initCtx();
+      if (!this.ctx) return;
+
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      const vol = this.volume;
+
+      switch (type) {
+        case 'shoot':
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(420, now);
+          osc.frequency.exponentialRampToValueAtTime(110, now + 0.12);
+          gain.gain.setValueAtTime(0.35 * vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+          osc.start(now);
+          osc.stop(now + 0.12);
+          break;
+        case 'thud':
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(160, now);
+          osc.frequency.exponentialRampToValueAtTime(35, now + 0.18);
+          gain.gain.setValueAtTime(0.5 * vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+          osc.start(now);
+          osc.stop(now + 0.18);
+          break;
+        case 'spark':
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(900 + Math.random() * 300, now);
+          osc.frequency.linearRampToValueAtTime(1400, now + 0.05);
+          gain.gain.setValueAtTime(0.2 * vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
+          osc.start(now);
+          osc.stop(now + 0.05);
+          break;
+        case 'clack':
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(580, now);
+          osc.frequency.exponentialRampToValueAtTime(180, now + 0.04);
+          gain.gain.setValueAtTime(0.25 * vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.04);
+          osc.start(now);
+          osc.stop(now + 0.04);
+          break;
+        case 'ricochet':
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(1200 + Math.random() * 400, now);
+          osc.frequency.exponentialRampToValueAtTime(400, now + 0.08);
+          gain.gain.setValueAtTime(0.22 * vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+          osc.start(now);
+          osc.stop(now + 0.08);
+          break;
+        case 'goal':
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.linearRampToValueAtTime(880, now + 0.35);
+          gain.gain.setValueAtTime(0.4 * vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+          osc.start(now);
+          osc.stop(now + 0.35);
+          break;
+        case 'click':
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(800, now);
+          gain.gain.setValueAtTime(0.15 * vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.03);
+          osc.start(now);
+          osc.stop(now + 0.03);
+          break;
+      }
+    } catch {
+      // Ignore transient WebAudio errors
+    }
+  }
+
   // Safe Haptic feedback trigger
   public triggerHaptic(pattern: number | number[]) {
     try {

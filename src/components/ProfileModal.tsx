@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { X, Check, Trophy, Sparkles, Shuffle, Flame, Award, Shield, Palette } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, Check, Trophy, Shuffle, Flame, Award, Palette } from 'lucide-react';
 import {
   AVATARS,
   THEME_COLORS,
@@ -29,13 +29,21 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const [motto, setMotto] = useState(profile.motto || 'Ready to dominate the arena');
   const [activeTab, setActiveTab] = useState<'avatar' | 'theme'>('avatar');
 
+  useEffect(() => {
+    if (isOpen) {
+      setNickname(profile.nickname);
+      setSelectedAvatar(profile.avatarId);
+      setSelectedColor(profile.accentColor || '#8B5CF6');
+      setMotto(profile.motto || 'Ready to dominate the arena');
+    }
+  }, [isOpen, profile]);
+
   if (!isOpen) return null;
 
   const totalMatches = profile.stats.wins + profile.stats.losses + profile.stats.draws;
   const winRate = totalMatches > 0 ? Math.round((profile.stats.wins / totalMatches) * 100) : 0;
   const rank = getPlayerRank(profile.stats.wins);
   const currentStreak = profile.stats.currentStreak || 0;
-  const bestStreak = profile.stats.bestStreak || currentStreak;
 
   const handleSave = () => {
     soundService.playClick();

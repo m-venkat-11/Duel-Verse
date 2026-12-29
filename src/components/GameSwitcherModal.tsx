@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Play, Clock, Sparkles } from 'lucide-react';
+import { X, Play, Clock } from 'lucide-react';
 import { GAMES_CATALOG } from '../config/games';
 import { GameArtwork } from './artwork/GameArtwork';
 import { soundService } from '../services/sound';

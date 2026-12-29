@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import confetti from 'canvas-confetti';
-import { Trophy, RefreshCw, Grid, Home, Sparkles, Frown } from 'lucide-react';
+import { RefreshCw, Grid, Home } from 'lucide-react';
 import { soundService } from '../services/sound';
 import type { AuthoritativeRoomState } from '../types/room';
 
@@ -22,17 +22,21 @@ export const RematchModal: React.FC<RematchModalProps> = ({
   const isMatchEnd = room.status === 'match_end';
   const isRoundEnd = room.status === 'round_end';
 
-  if (!isMatchEnd && !isRoundEnd) return null;
-
   const winnerUid = isMatchEnd ? room.matchWinnerUid : room.roundWinnerUid;
   const isDraw = winnerUid === 'draw';
   const isWinner = winnerUid === playerUid;
   const winnerPlayer = winnerUid && winnerUid !== 'draw' ? room.players[winnerUid] : null;
 
+  const playersList = Object.values(room.players);
+  const scoreSummary = playersList
+    .map((p) => `${p.uid === playerUid ? 'You' : p.nickname.split(' ')[0]}: ${room.scores[p.uid] ?? 0}`)
+    .join('  •  ');
+
   const hasVotedRematch = Boolean(room.rematchVotes[playerUid]);
   const totalRematchVotes = Object.values(room.rematchVotes).filter(Boolean).length;
 
   useEffect(() => {
+    if (!isMatchEnd && !isRoundEnd) return;
     if (isMatchEnd) {
       if (isWinner) {
         soundService.playVictory();
@@ -54,6 +58,8 @@ export const RematchModal: React.FC<RematchModalProps> = ({
       }
     }
   }, [isMatchEnd, isRoundEnd, isWinner, isDraw]);
+
+  if (!isMatchEnd && !isRoundEnd) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fade-in">
@@ -103,10 +109,8 @@ export const RematchModal: React.FC<RematchModalProps> = ({
           )}
         </h2>
 
-        <p className="text-xs text-slate-400 mt-1 mb-5">
-          {isMatchEnd
-            ? `Final Match Score: ${Object.values(room.scores).join(' - ')}`
-            : `Scores: ${Object.values(room.scores).join(' - ')}`}
+        <p className="text-xs text-slate-400 font-mono mt-1 mb-5">
+          {scoreSummary || Object.values(room.scores).join(' - ')}
         </p>
 
         {/* Rematch Actions */}

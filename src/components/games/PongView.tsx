@@ -4,16 +4,21 @@ import { GameLoop } from '../../engine/core/GameLoop';
 import { CanvasManager } from '../../engine/core/CanvasManager';
 import { JuiceEngine } from '../../engine/core/JuiceEngine';
 import { soundService } from '../../services/sound';
+import { normalizeBotDifficulty, type BotDifficulty } from '../../engine/cyberBotAi';
 import { Trophy, ChevronLeft, ChevronRight, Zap } from 'lucide-react';
 
 interface PongViewProps {
   room: AuthoritativeRoomState<any>;
   playerUid: string;
+  botDifficulty?: BotDifficulty;
   onDispatchAction: (type: string, payload: any) => void;
 }
 
-export const PongView: React.FC<PongViewProps> = ({ room, playerUid, onDispatchAction }) => {
+export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficulty, onDispatchAction }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const effectiveBotDiff = normalizeBotDifficulty(botDifficulty || room.gameConfig?.difficulty);
+  const botDiffRef = useRef<BotDifficulty>(effectiveBotDiff);
+  botDiffRef.current = effectiveBotDiff;
 
   const players = Object.keys(room.players);
   const bottomUid = players[0] || playerUid;
@@ -233,28 +238,50 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, onDispatchA
         return;
       }
 
-      // CyberBot AI: Competitive 2D movement (Defends & Smashes forward!)
+      // CyberBot AI: Wall-bounce trajectory predictor & angled counter-smash
       if (isBotPlaying) {
         const b = ball.current;
+        const diff = botDiffRef.current;
         const prevOppX = oppPaddle.current.x;
         const prevOppY = oppPaddle.current.y;
 
         if (b.vy < 0) {
-          // Ball moving towards bot: bot advances forward in 2D to strike!
-          const botSpeedX = 360 * dt;
-          const targetX = b.x;
-          if (oppPaddle.current.x < targetX - 5) oppPaddle.current.x = Math.min(W - PADDLE_R - 10, oppPaddle.current.x + botSpeedX);
-          else if (oppPaddle.current.x > targetX + 5) oppPaddle.current.x = Math.max(PADDLE_R + 10, oppPaddle.current.x - botSpeedX);
+          // Predict puck X at interception line (Y ~ 96) including wall reflections
+          const interceptY = Math.min(H / 2 - 42, Math.max(PADDLE_R + 18, b.y < 140 ? b.y : 102));
+          let simX = b.x;
+          let simVx = b.vx;
+          const timeToIntercept = Math.max(0, (b.y - interceptY) / Math.max(1, -b.vy * 60));
+          const steps = Math.min(35, Math.ceil(timeToIntercept * 60));
+          for (let s = 0; s < steps; s++) {
+            simX += simVx;
+            if (simX <= BALL_R + 8) {
+              simX = BALL_R + 8;
+              simVx = Math.abs(simVx);
+            } else if (simX >= W - BALL_R - 8) {
+              simX = W - BALL_R - 8;
+              simVx = -Math.abs(simVx);
+            }
+          }
 
-          // Advance forward toward ball to smash!
-          const targetY = Math.min(H / 2 - 40, Math.max(PADDLE_R + 15, b.y - 10));
-          oppPaddle.current.y += (targetY - oppPaddle.current.y) * 0.15;
+          // Offset slightly so bot angles shot AWAY from human's current X position!
+          const aimOpenCornerOffset =
+            diff === 'casual' ? 0 : (myPaddle.current.x > W / 2 ? 12 : -12) * (diff === 'master' ? 1 : 0.6);
+          const targetX = Math.max(PADDLE_R + 10, Math.min(W - PADDLE_R - 10, simX + aimOpenCornerOffset));
+
+          const maxBotSpeed = (diff === 'master' ? 470 : diff === 'pro' ? 375 : 275) * dt;
+          const dx = targetX - oppPaddle.current.x;
+          if (Math.abs(dx) <= maxBotSpeed) oppPaddle.current.x = targetX;
+          else oppPaddle.current.x += Math.sign(dx) * maxBotSpeed;
+
+          // Step forward aggressively when ball enters defensive half to deliver high-speed counter-smash
+          const lungeY = b.y < H * 0.45 ? Math.min(H / 2 - 38, Math.max(PADDLE_R + 14, b.y - 14)) : 82;
+          oppPaddle.current.y += (lungeY - oppPaddle.current.y) * Math.min(1, (diff === 'master' ? 14 : 9) * dt);
         } else {
-          // Ball moving away: bot retreats to baseline defense
-          const targetX = W / 2;
-          const targetY = 85;
-          oppPaddle.current.x += (targetX - oppPaddle.current.x) * 0.08;
-          oppPaddle.current.y += (targetY - oppPaddle.current.y) * 0.08;
+          // Ball moving away: hold center defense ready stance
+          const targetX = W / 2 + (myPaddle.current.x - W / 2) * 0.25;
+          const targetY = 78;
+          oppPaddle.current.x += (targetX - oppPaddle.current.x) * Math.min(1, 5 * dt);
+          oppPaddle.current.y += (targetY - oppPaddle.current.y) * Math.min(1, 5 * dt);
         }
 
         oppPaddle.current.vx = oppPaddle.current.x - prevOppX;
@@ -565,6 +592,7 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, onDispatchA
 
     return () => {
       loop.stop();
+      canvasMgr.destroy();
       canvas.removeEventListener('pointerdown', handlePointerDown);
       canvas.removeEventListener('pointermove', handlePointerMove);
     };

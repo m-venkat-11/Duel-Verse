@@ -21,8 +21,9 @@ export const RPSView: React.FC<RPSViewProps> = ({ room, playerUid, onDispatchAct
   const myCommit   = gameState.commits?.[playerUid];
   const myChoice   = gameState.choices?.[playerUid] as RPSChoice | null;
   const opponentUid    = Object.keys(room.players).find((uid) => uid !== playerUid) || 'bot_rival';
+  const isRevealed = gameState.phase === 'revealed';
   const opponentCommit = opponentUid ? gameState.commits?.[opponentUid] : null;
-  const opponentChoice = opponentUid ? (gameState.choices?.[opponentUid] as RPSChoice | null) : null;
+  const opponentChoice = isRevealed && opponentUid ? (gameState.choices?.[opponentUid] as RPSChoice | null) : null;
   const opponent        = (opponentUid && room.players[opponentUid]) || { uid: 'bot_rival', nickname: 'CyberBot ⚡', avatarId: '🤖' };
 
   const juiceRef = useRef<JuiceEngine | null>(null);
@@ -52,8 +53,8 @@ export const RPSView: React.FC<RPSViewProps> = ({ room, playerUid, onDispatchAct
       else if (!isDraw)  soundService.playDefeat();
       else               soundService.playDraw();
 
-      // Start next-round countdown
-      let n = 3;
+      // Reveal phase: 2.0s interval matches transport auto-advance (resetRPSNextRound at 2000ms)
+      let n = 2;
       setCountdown(n);
       if (countdownRef.current) clearInterval(countdownRef.current);
       countdownRef.current = setInterval(() => {
@@ -67,7 +68,10 @@ export const RPSView: React.FC<RPSViewProps> = ({ room, playerUid, onDispatchAct
       }, 1000);
 
       const timer = setTimeout(() => { setClashAnim(false); setFlashResult(null); }, 700);
-      return () => { clearTimeout(timer); };
+      return () => {
+        clearTimeout(timer);
+        if (countdownRef.current) clearInterval(countdownRef.current);
+      };
     }
   }, [gameState.phase, gameState.roundWinner, playerUid]);
 

@@ -10,6 +10,8 @@ export class CanvasManager {
   public dpr: number = 1;
   public width: number = 0;
   public height: number = 0;
+  private resizeObserver: ResizeObserver | null = null;
+  private windowResizeHandler: (() => void) | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -19,6 +21,27 @@ export class CanvasManager {
     }
     this.ctx = ctx;
     this.resize();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => {
+        this.resize();
+      });
+      this.resizeObserver.observe(canvas);
+    } else if (typeof window !== 'undefined') {
+      this.windowResizeHandler = () => this.resize();
+      window.addEventListener('resize', this.windowResizeHandler, { passive: true });
+    }
+  }
+
+  public destroy(): void {
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    }
+    if (this.windowResizeHandler && typeof window !== 'undefined') {
+      window.removeEventListener('resize', this.windowResizeHandler);
+      this.windowResizeHandler = null;
+    }
   }
 
   /**

@@ -5,7 +5,7 @@ import { GameLoop } from '../../engine/core/GameLoop';
 import { CanvasManager } from '../../engine/core/CanvasManager';
 import { JuiceEngine } from '../../engine/core/JuiceEngine';
 import { soundService } from '../../services/sound';
-import { Zap, Trophy, Play, RotateCcw, Shield, Sparkles, ArrowLeft } from 'lucide-react';
+import { Trophy, RotateCcw, Sparkles, ArrowLeft } from 'lucide-react';
 
 interface FlappySpideyViewProps {
   room: AuthoritativeRoomState<FlappySpideyState>;
@@ -228,6 +228,8 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
       ? parseInt(localStorage.getItem('duelverse_spidey_high') || '0', 10)
       : 0;
   });
+  const highScoreRef = useRef(highScore);
+  highScoreRef.current = highScore;
 
   // Action callback ref for keyboard & touch
   const handleFlapRef = useRef<() => void>(() => {});
@@ -292,9 +294,9 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
     const resetGame = () => {
       phase = 'playing';
       spideyY = 280;
-      spideyVy = 0;
-      spideyAngle = 0;
-      webAnchor = null;
+      spideyVy = FLAP_FORCE * 0.78;
+      spideyAngle = -0.35;
+      webAnchor = { x: SPIDEY_X + 65, y: 100, life: 0.16 };
       currentScore = 0;
       setScore(0);
       obstacles = [];
@@ -380,7 +382,8 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
             juice.playSound('clack');
             juice.addTrauma(0.12);
 
-            if (currentScore > highScore) {
+            if (currentScore > highScoreRef.current) {
+              highScoreRef.current = currentScore;
               setHighScore(currentScore);
               localStorage.setItem('duelverse_spidey_high', currentScore.toString());
             }
@@ -642,7 +645,10 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
     const loop = new GameLoop({ update, render });
     loop.start();
 
-    return () => loop.stop();
+    return () => {
+      loop.stop();
+      canvasMgr.destroy();
+    };
   }, []);
 
   // Keyboard controls
@@ -659,22 +665,12 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
 
   return (
     <div ref={containerRef} className="w-full max-w-xl mx-auto flex flex-col items-center select-none gap-2.5 px-2">
-      {/* Top Arcade HUD */}
-      <div className="w-full flex items-center justify-between px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-slate-900/90 border border-slate-700/60 text-xs font-black font-mono shadow-md backdrop-blur-md">
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => onDispatchAction('leave', {})}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-violet-600/30 hover:bg-violet-600/50 border border-violet-400/50 text-white font-mono text-[11px] font-bold active:scale-95 transition shrink-0 shadow"
-            title="Return to Arcade Library"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 text-violet-300 stroke-[3]" />
-            <span>Arcade</span>
-          </button>
-          <span className="text-rose-400 font-bold flex items-center gap-1.5">
-            <span className="text-base">🕷️</span>
-            <span className="hidden xs:inline">AVENGER SPIDEY</span>
-          </span>
-        </div>
+      {/* Top Score Strip */}
+      <div className="w-full flex items-center justify-between px-3 py-2 sm:px-4 rounded-2xl bg-slate-900/90 border border-slate-700/60 text-xs font-black font-mono shadow-md backdrop-blur-md">
+        <span className="text-rose-400 font-bold flex items-center gap-1.5">
+          <span className="text-base">🕷️</span>
+          <span>FLAPPY SPIDEY</span>
+        </span>
 
         <div className="flex items-center gap-3 sm:gap-4">
           <div className="flex items-center gap-1.5 text-amber-400">
@@ -690,12 +686,8 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
 
       {/* Main Flappy Spidey Canvas Stage */}
       <div
-        onClick={() => handleFlapRef.current()}
-        onTouchStart={(e) => {
-          e.preventDefault();
-          handleFlapRef.current();
-        }}
-        className="w-full aspect-[3/4] h-[60vh] min-h-[440px] max-h-[620px] rounded-3xl overflow-hidden shadow-2xl border-4 border-rose-500/40 cursor-pointer touch-none select-none relative bg-slate-950"
+        onPointerDown={() => handleFlapRef.current()}
+        className="w-full aspect-[3/4] h-[58vh] min-h-[420px] max-h-[600px] rounded-3xl overflow-hidden shadow-2xl border-4 border-rose-500/40 cursor-pointer touch-none select-none relative bg-slate-950"
         style={{
           boxShadow: '0 0 50px rgba(225, 29, 72, 0.25), 0 25px 70px rgba(0, 0, 0, 0.8)'
         }}
@@ -743,27 +735,22 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
 
             <div className="flex flex-col sm:flex-row items-center gap-3">
               <button
-                onClick={(e) => {
+                onPointerDown={(e) => {
                   e.stopPropagation();
                   handleFlapRef.current();
                 }}
-                onTouchStart={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  handleFlapRef.current();
-                }}
-                className="px-7 py-3 rounded-2xl bg-gradient-to-r from-rose-500 to-amber-500 text-slate-950 font-black font-['Outfit'] text-base flex items-center gap-2 shadow-2xl active:scale-95 transition touch-none select-none"
+                className="px-7 py-3 rounded-2xl bg-gradient-to-r from-rose-500 to-amber-500 text-slate-950 font-black font-['Outfit'] text-base flex items-center gap-2 shadow-2xl active:scale-95 transition touch-manipulation select-none"
               >
                 <RotateCcw className="w-5 h-5 stroke-[2.5]" />
                 <span>SWING AGAIN</span>
               </button>
 
               <button
-                onClick={(e) => {
+                onPointerDown={(e) => {
                   e.stopPropagation();
                   onDispatchAction('leave', {});
                 }}
-                className="px-5 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-white/20 text-white font-mono text-xs font-bold flex items-center gap-2 active:scale-95 transition"
+                className="px-5 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-white/20 text-white font-mono text-xs font-bold flex items-center gap-2 active:scale-95 transition touch-manipulation"
               >
                 <ArrowLeft className="w-4 h-4 text-violet-300" />
                 <span>EXIT TO ARCADE</span>
@@ -776,12 +763,8 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
       {/* Massive Tactile Mobile Action Pad */}
       <div className="w-full max-w-md pt-1">
         <button
-          onClick={() => handleFlapRef.current()}
-          onTouchStart={(e) => {
-            e.preventDefault();
-            handleFlapRef.current();
-          }}
-          className="w-full h-16 rounded-2xl bg-gradient-to-r from-rose-600 via-red-500 to-amber-500 border-2 border-rose-300 text-white font-black font-['Outfit'] text-xl active:scale-95 shadow-2xl shadow-rose-600/30 flex items-center justify-center gap-2 touch-none select-none"
+          onPointerDown={() => handleFlapRef.current()}
+          className="w-full h-16 rounded-2xl bg-gradient-to-r from-rose-600 via-red-500 to-amber-500 border-2 border-rose-300 text-white font-black font-['Outfit'] text-xl active:scale-95 shadow-2xl shadow-rose-600/30 flex items-center justify-center gap-2 touch-manipulation select-none"
         >
           <Sparkles className="w-6 h-6 fill-current text-amber-300" />
           <span>THWIP! SWING WEB</span>

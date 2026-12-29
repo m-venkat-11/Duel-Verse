@@ -34,7 +34,8 @@ export function commitRPSChoice(
   state: RPSState,
   playerUid: string,
   choice: RPSChoice,
-  playerUids: string[]
+  playerUids: string[],
+  botFallbackChoice?: RPSChoice
 ): {
   newState: RPSState;
   roundOver: boolean;
@@ -53,10 +54,10 @@ export function commitRPSChoice(
   const p1 = playerUids[0] || playerUid;
   const p2 = playerUids[1] || (playerUid === 'bot_rival' ? 'p1' : 'bot_rival');
 
-  // If opponent is a bot and hasn't committed yet, auto-commit for the bot so it never stalls!
+  // If opponent is a bot and hasn't committed yet, commit using smart suggested choice (or balanced random)
   if ((p2 === 'bot_rival' || p2.startsWith('bot_') || playerUids.length < 2) && !newChoices[p2]) {
     const rpsOptions: RPSChoice[] = ['rock', 'paper', 'scissors'];
-    const botPick = rpsOptions[Math.floor(Math.random() * 3)];
+    const botPick = botFallbackChoice || rpsOptions[Math.floor(Math.random() * 3)];
     newCommits[p2] = 'COMMITTED';
     newChoices[p2] = botPick;
   }

@@ -349,7 +349,7 @@ export class WebRTCTransport implements IRoomTransport {
     const cleanId = cleanRoomCode(formattedId);
     const hostPeerId = getHostPeerId(cleanId);
 
-    return new Promise(async (resolve) => {
+    const openPeer = async () => {
       try {
         const peer = await this.initPeer();
         if (peer.destroyed) {
@@ -357,36 +357,44 @@ export class WebRTCTransport implements IRoomTransport {
           await this.initPeer();
         }
       } catch {
-        resolve({ success: false, error: 'Unable to initialize P2P connection.' });
-        return;
+        return { ok: false, error: 'Unable to initialize P2P connection.' };
       }
-
       if (!this.peer || this.peer.destroyed) {
-        resolve({ success: false, error: 'PeerJS signaling unavailable.' });
-        return;
+        return { ok: false, error: 'PeerJS signaling unavailable.' };
       }
+      return { ok: true };
+    };
 
-      let settled = false;
-      const done = (res: { success: boolean; error?: string }) => {
-        if (!settled) {
-          settled = true;
-          clearTimeout(timeout);
-          resolve(res);
-        }
-      };
+    return openPeer().then((initRes) => {
+      if (!initRes.ok || !this.peer) {
+        return { success: false, error: initRes.error || 'PeerJS signaling unavailable.' };
+      }
+      const activePeer = this.peer;
 
-      const timeout = setTimeout(() => {
-        try {
-          conn?.close();
-        } catch {}
-        done({
-          success: false,
-          error: `Could not reach Host "${formattedId}". Make sure your friend keeps the DuelVerse room open!`,
-        });
-      }, timeoutMs);
+      return new Promise((resolve) => {
+        let settled = false;
+        let conn: DataConnection | null = null;
+        let timeout: ReturnType<typeof setTimeout>;
+        const done = (res: { success: boolean; error?: string }) => {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timeout);
+            resolve(res);
+          }
+        };
 
-      const conn = this.peer.connect(hostPeerId, { reliable: true });
-      this.hostConnection = conn;
+        timeout = setTimeout(() => {
+          try {
+            conn?.close();
+          } catch {}
+          done({
+            success: false,
+            error: `Could not reach Host "${formattedId}". Make sure your friend keeps the DuelVerse room open!`,
+          });
+        }, timeoutMs);
+
+        conn = activePeer.connect(hostPeerId, { reliable: true });
+        this.hostConnection = conn;
 
       conn.on('open', () => {
         this.setStatus('connected_p2p');
@@ -424,6 +432,7 @@ export class WebRTCTransport implements IRoomTransport {
       conn.on('error', (err: any) => {
         done({ success: false, error: 'Connection failed: ' + (err?.message || 'Host unreachable') });
       });
+    });
     });
   }
 

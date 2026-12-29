@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { AuthoritativeRoomState } from '../../types/room';
 import { type KnifeMasterState, type StuckBlade, normalizeAngle, angleDiff } from '../../engine/knifeMasterEngine';
 import { soundService } from '../../services/sound';
+import { normalizeBotDifficulty, type BotDifficulty } from '../../engine/cyberBotAi';
 import { GameLoop } from '../../engine/core/GameLoop';
 import { CanvasManager } from '../../engine/core/CanvasManager';
 import { JuiceEngine } from '../../engine/core/JuiceEngine';
@@ -9,6 +10,7 @@ import { JuiceEngine } from '../../engine/core/JuiceEngine';
 interface KnifeMasterViewProps {
   room: AuthoritativeRoomState;
   playerUid: string;
+  botDifficulty?: BotDifficulty;
   onDispatchAction: (type: string, payload?: any) => void;
 }
 
@@ -35,7 +37,7 @@ const WHEEL_R = 68;
 const KNIFE_COLLISION_TOLERANCE = 0.24;
 const THROW_COOLDOWN_MS = 220;
 
-export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUid, onDispatchAction }) => {
+export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUid, botDifficulty, onDispatchAction }) => {
   const gameState = room.gameState as KnifeMasterState;
   const players = Object.keys(room.players);
   const p1Uid = players[0] || playerUid;
@@ -66,8 +68,8 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
   gameStateRef.current = gameState;
   const roomStatusRef = useRef(room.status);
   roomStatusRef.current = room.status;
-  const botDifficultyRef = useRef(room.gameConfig?.difficulty || 'medium');
-  botDifficultyRef.current = room.gameConfig?.difficulty || 'medium';
+  const botDifficultyRef = useRef<BotDifficulty>(normalizeBotDifficulty(botDifficulty || room.gameConfig?.difficulty));
+  botDifficultyRef.current = normalizeBotDifficulty(botDifficulty || room.gameConfig?.difficulty);
 
   const [throwCooldownActive, setThrowCooldownActive] = useState(false);
 
@@ -197,10 +199,11 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
         }
 
         if (roomStatusRef.current === 'playing' && gs && !gs.roundWinner) {
-          const baseSpeed = gs.rotationSpeed || 2.3;
-          // Dynamic arcade cadence: subtly oscillates speed every round >= 2 for extra skill depth
+          // Handle normalized rotation speed (handles >= 0.5 rad/s directly or scales legacy 0.035)
+          const rawSpeed = gs.rotationSpeed || 2.15;
+          const baseSpeed = rawSpeed < 0.3 ? rawSpeed * 60 : rawSpeed;
           const roundBoost = 1 + Math.min(0.45, ((gs.roundNumber || 1) - 1) * 0.14);
-          const wave = (gs.roundNumber || 1) >= 2 ? Math.sin(performance.now() * 0.0018) * 0.35 : 0;
+          const wave = (gs.roundNumber || 1) >= 2 ? Math.sin(performance.now() * 0.0018) * 0.38 : 0;
           wheelAngleRef.current += (baseSpeed * roundBoost + wave) * dt;
         }
 
@@ -483,10 +486,13 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
     });
 
     loop.start();
-    return () => loop.stop();
+    return () => {
+      loop.stop();
+      cm.destroy();
+    };
   }, [p1Uid, p2Uid, isHost, isP1Local, playerUid, p1Nickname, p2Nickname]);
 
-  // Gap-Finding CyberBot AI
+  // Gap-Finding CyberBot AI scaled across Casual / Pro / Master
   useEffect(() => {
     if (!isBotPlaying || !isHost) return;
 
@@ -499,8 +505,11 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
       if (flyingKnivesRef.current.some((f) => !f.isP1)) return;
 
       const diff = botDifficultyRef.current;
-      const estimatedFlightTime = 0.085;
-      const predictedWheel = wheelAngleRef.current + (gs.rotationSpeed || 2.3) * estimatedFlightTime;
+      const estimatedFlightTime = 0.088;
+      const rawSpeed = gs.rotationSpeed || 2.15;
+      const baseSpeed = rawSpeed < 0.3 ? rawSpeed * 60 : rawSpeed;
+      const roundBoost = 1 + Math.min(0.45, ((gs.roundNumber || 1) - 1) * 0.14);
+      const predictedWheel = wheelAngleRef.current + baseSpeed * roundBoost * estimatedFlightTime;
       const predictedContact = normalizeAngle(Math.PI - predictedWheel);
 
       const minGap = (gs.stuckBlades || []).reduce(
@@ -508,13 +517,12 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
         Math.PI
       );
 
-      const safeThreshold = diff === 'hard' ? 0.36 : diff === 'medium' ? 0.42 : 0.30;
+      const safeThreshold = diff === 'master' ? 0.34 : diff === 'pro' ? 0.38 : 0.29;
       if (minGap < safeThreshold) {
-        // Hard/medium waits for a clean sector; easy sometimes slips
-        if (diff !== 'easy' || Math.random() > 0.35) return;
+        if (diff !== 'casual' || Math.random() > 0.32) return;
       }
 
-      const fireChance = diff === 'hard' ? 0.88 : diff === 'medium' ? 0.65 : 0.48;
+      const fireChance = diff === 'master' ? 0.92 : diff === 'pro' ? 0.68 : 0.45;
       if (Math.random() < fireChance) {
         flyingKnivesRef.current.push({
           x: 220,
@@ -525,7 +533,7 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
         });
         soundService.playClick();
       }
-    }, 180);
+    }, 150);
 
     return () => window.clearInterval(timer);
   }, [isBotPlaying, isHost, p2Uid]);
@@ -585,7 +593,7 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
               {p1Nickname}
             </span>
             <div className="flex items-center gap-0.5 mt-0.5">
-              {Array.from({ length: 6 }).map((_, i) => (
+              {Array.from({ length: 7 }).map((_, i) => (
                 <span
                   key={i}
                   className={`w-1.5 h-3 rounded-sm transition-all ${
@@ -616,7 +624,7 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
               {p2Nickname}
             </span>
             <div className="flex items-center gap-0.5 mt-0.5">
-              {Array.from({ length: 6 }).map((_, i) => (
+              {Array.from({ length: 7 }).map((_, i) => (
                 <span
                   key={i}
                   className={`w-1.5 h-3 rounded-sm transition-all ${

@@ -93,14 +93,32 @@ export function registerRunnerFinish(
   winnerUid: string
 ): {
   newState: ObstacleRushState;
+  alreadyFinished?: boolean;
   matchOver: boolean;
   matchWinnerUid: string | null;
 } {
+  // Prevent duplicate score increments if both phones cross within 1 tick
+  if (state.winnerUid !== null) {
+    return {
+      newState: state,
+      alreadyFinished: true,
+      matchOver: false,
+      matchWinnerUid: null
+    };
+  }
+
   const nextScores = {
     ...state.scores,
     [winnerUid]: (state.scores[winnerUid] || 0) + 1
   };
   const matchOver = nextScores[winnerUid] >= state.targetWins;
+  const existingRunner = state.players?.[winnerUid] || {
+    uid: winnerUid,
+    lane: 1,
+    distance: state.courseLength || 500,
+    speed: 18,
+    stumbledUntil: 0
+  };
 
   return {
     newState: {
@@ -110,12 +128,13 @@ export function registerRunnerFinish(
       players: {
         ...state.players,
         [winnerUid]: {
-          ...state.players[winnerUid],
+          ...existingRunner,
           finished: true,
           finishTime: Date.now()
         }
       }
     },
+    alreadyFinished: false,
     matchOver,
     matchWinnerUid: matchOver ? winnerUid : null
   };

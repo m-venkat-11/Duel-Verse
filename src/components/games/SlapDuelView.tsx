@@ -5,11 +5,13 @@ import { GameLoop } from '../../engine/core/GameLoop';
 import { CanvasManager } from '../../engine/core/CanvasManager';
 import { JuiceEngine } from '../../engine/core/JuiceEngine';
 import { soundService } from '../../services/sound';
+import { normalizeBotDifficulty, type BotDifficulty } from '../../engine/cyberBotAi';
 import { Swords, Shield, Lock } from 'lucide-react';
 
 interface SlapDuelViewProps {
   room: AuthoritativeRoomState<SlapDuelState>;
   playerUid: string;
+  botDifficulty?: BotDifficulty;
   onDispatchAction: (type: string, payload: any) => void;
 }
 
@@ -23,7 +25,10 @@ interface HandAnimState {
   rot: number;
 }
 
-export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, onDispatchAction }) => {
+export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, botDifficulty, onDispatchAction }) => {
+  const effectiveDiff = normalizeBotDifficulty(botDifficulty || room.gameConfig?.difficulty);
+  const botDiffRef = useRef<BotDifficulty>(effectiveDiff);
+  botDiffRef.current = effectiveDiff;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const gameState = room.gameState;
   const players = Object.keys(room.players);
@@ -108,6 +113,7 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, onD
     if (ev.actorUid !== playerUid) {
       if (ev.type === 'telegraph') {
         opHandRef.current = { pose: 'windup', timer: 0.34, offsetY: 0, scale: 1, rot: 0 };
+        setStatusMsg('⚡ INCOMING SLAP — DODGE!', 380);
         soundService.playClick();
       } else if (ev.type === 'feint') {
         opHandRef.current = { pose: 'feint', timer: 0.25, offsetY: 0, scale: 1, rot: 0 };
@@ -141,7 +147,8 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, onD
       myHandRef.current = { pose: 'slap', timer: 0.38, offsetY: 0, scale: 1, rot: 0 };
       soundService.playImpact(1.2);
       const botFrozenNow = (gameStateRef.current.frozenUntil?.[p2Uid] || 0) > Date.now();
-      if (!botFrozenNow && Math.random() < 0.58) {
+      const dodgeChance = botDiffRef.current === 'master' ? 0.72 : botDiffRef.current === 'pro' ? 0.54 : 0.32;
+      if (!botFrozenNow && Math.random() < dodgeChance) {
         opDodgingWindowUntilRef.current = Date.now() + 420;
         opHandRef.current = { pose: 'dodge', timer: 0.42, offsetY: 0, scale: 1, rot: 0 };
       }
@@ -184,7 +191,7 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, onD
           isDodging: false
         });
       }
-    }, 170);
+    }, resolveDelay);
   };
 
   // Trigger feint (Human Attacker)
@@ -199,9 +206,10 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, onD
       return;
     }
 
-    // Bot might flinch on a feint!
+    // Bot might flinch on a feint (much more disciplined on Master!)
     const botFrozenNow = (gameStateRef.current.frozenUntil?.[p2Uid] || 0) > Date.now();
-    if (isBotPlaying && !botFrozenNow && Math.random() < 0.42) {
+    const flinchChance = botDiffRef.current === 'master' ? 0.18 : botDiffRef.current === 'pro' ? 0.38 : 0.55;
+    if (isBotPlaying && !botFrozenNow && Math.random() < flinchChance) {
       opHandRef.current = { pose: 'dodge', timer: 0.38, offsetY: 0, scale: 1, rot: 0 };
       setTimeout(() => {
         soundService.playFalseStart();
@@ -275,21 +283,39 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, onD
       const gs = gameStateRef.current;
       if (gs.attackerUid !== p2Uid || room.status !== 'playing') return;
 
-      const waitMs = 950 + Math.random() * 1350;
+      const d = botDiffRef.current;
+      const waitMs =
+        d === 'master'
+          ? 650 + Math.random() * 850
+          : d === 'pro'
+          ? 900 + Math.random() * 1100
+          : 1200 + Math.random() * 1300;
+      const feintProb = d === 'master' ? 0.48 : d === 'pro' ? 0.35 : 0.2;
+
       actionTimeout = setTimeout(() => {
         if (cancelled || gameStateRef.current.attackerUid !== p2Uid) return;
 
-        // 35% chance to feint first, then strike
-        if (Math.random() < 0.35) {
+        if (Math.random() < feintProb) {
           opHandRef.current = { pose: 'feint', timer: 0.24, offsetY: 0, scale: 1, rot: 0 };
           soundService.playClick();
           ringEffectRef.current = { x: 240, y: 185, r: 12, alpha: 0.75, color: '#22d3ee' };
 
           actionTimeout = setTimeout(() => {
             if (!cancelled && gameStateRef.current.attackerUid === p2Uid) {
-              executeBotSlap();
+              // Master occasionally chains a double-feint to bait jumpy defenders!
+              if (d === 'master' && Math.random() < 0.3) {
+                opHandRef.current = { pose: 'feint', timer: 0.22, offsetY: 0, scale: 1, rot: 0 };
+                soundService.playClick();
+                actionTimeout = setTimeout(() => {
+                  if (!cancelled && gameStateRef.current.attackerUid === p2Uid) {
+                    executeBotSlap();
+                  }
+                }, 360 + Math.random() * 340);
+              } else {
+                executeBotSlap();
+              }
             }
-          }, 420 + Math.random() * 480);
+          }, 380 + Math.random() * 440);
         } else {
           executeBotSlap();
         }
@@ -650,7 +676,10 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, onD
     const loop = new GameLoop({ update, render });
     loop.start();
 
-    return () => loop.stop();
+    return () => {
+      loop.stop();
+      canvasMgr.destroy();
+    };
   }, [playerUid, oppUid, p1Nickname, p2Nickname, isP1]);
 
   const p1Score = room.scores[p1Uid] ?? gameState.scores?.[p1Uid] ?? 0;

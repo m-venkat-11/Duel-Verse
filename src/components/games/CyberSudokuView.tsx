@@ -16,14 +16,10 @@ import {
   RotateCcw,
   Undo2,
   Lightbulb,
-  Trophy,
   Timer,
   AlertCircle,
-  Sparkles,
   Check,
-  ArrowLeft,
-  Zap,
-  Grid
+  Zap
 } from 'lucide-react';
 
 interface CyberSudokuViewProps {
@@ -41,18 +37,17 @@ export const CyberSudokuView: React.FC<CyberSudokuViewProps> = ({ onDispatchActi
   const [selectedCell, setSelectedCell] = useState<{ r: number; c: number }>({ r: 4, c: 4 });
   const [isNoteMode, setIsNoteMode] = useState(false);
   const [seconds, setSeconds] = useState(0);
-  const [isActive, setIsActive] = useState(true);
 
   // Timer
   useEffect(() => {
     let interval: any = null;
-    if (isActive && !gameState.completed && gameState.mistakes < gameState.maxMistakes) {
+    if (!gameState.completed && gameState.mistakes < gameState.maxMistakes) {
       interval = setInterval(() => {
         setSeconds((s) => s + 1);
       }, 1000);
     }
     return () => clearInterval(interval);
-  }, [isActive, gameState.completed, gameState.mistakes, gameState.maxMistakes]);
+  }, [gameState.completed, gameState.mistakes, gameState.maxMistakes]);
 
   const formatTime = (secs: number) => {
     const mins = Math.floor(secs / 60);
@@ -163,21 +158,12 @@ export const CyberSudokuView: React.FC<CyberSudokuViewProps> = ({ onDispatchActi
 
   return (
     <div className="w-full max-w-xl mx-auto flex flex-col items-center select-none gap-2 px-2">
-      {/* Top Arcade HUD & Return Button */}
-      <div className="w-full flex items-center justify-between px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-slate-900/90 border border-slate-700/60 text-xs font-mono shadow-md backdrop-blur-md">
+      {/* Top Difficulty Controls */}
+      <div className="w-full flex items-center justify-between px-3 py-2 sm:px-4 rounded-2xl bg-slate-900/90 border border-slate-700/60 text-xs font-mono shadow-md backdrop-blur-md">
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => onDispatchAction('leave', {})}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-violet-600/30 hover:bg-violet-600/50 border border-violet-400/50 text-white font-mono text-[11px] font-bold active:scale-95 transition shrink-0 shadow"
-            title="Return to Arcade Library"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 text-violet-300 stroke-[3]" />
-            <span>Arcade</span>
-          </button>
-          <div>
-            <div className="text-sm font-['Outfit'] font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-indigo-300">
-              CYBER SUDOKU
-            </div>
+          <span className="text-base">🧩</span>
+          <div className="text-sm font-['Outfit'] font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-indigo-300">
+            CYBER SUDOKU
           </div>
         </div>
 
@@ -300,11 +286,7 @@ export const CyberSudokuView: React.FC<CyberSudokuViewProps> = ({ onDispatchActi
               <button
                 key={`${r}-${c}`}
                 onClick={() => setSelectedCell({ r, c })}
-                onTouchStart={(e) => {
-                  e.preventDefault();
-                  setSelectedCell({ r, c });
-                }}
-                className={`relative flex items-center justify-center font-['Outfit'] font-black transition-all duration-75 select-none rounded-[5px] touch-none ${borderR} ${borderB} ${
+                className={`relative flex items-center justify-center font-['Outfit'] font-black transition-all duration-75 select-none rounded-[5px] touch-manipulation ${borderR} ${borderB} ${
                   isSelected
                     ? 'bg-cyan-500 text-slate-950 font-black shadow-[0_0_18px_#06b6d4] scale-105 z-10'
                     : cell.error
@@ -402,17 +384,11 @@ export const CyberSudokuView: React.FC<CyberSudokuViewProps> = ({ onDispatchActi
       </div>
 
       {/* Action Toolbar: Undo, Erase, Notes Mode, Hint */}
-      <div className="w-full max-w-[440px] grid grid-cols-4 gap-2 pt-1 font-mono text-xs touch-none select-none">
+      <div className="w-full max-w-[440px] grid grid-cols-4 gap-2 pt-1 select-none font-mono text-xs">
         <button
           onClick={handleUndo}
-          onTouchStart={(e) => {
-            if (gameState.canUndo) {
-              e.preventDefault();
-              handleUndo();
-            }
-          }}
           disabled={!gameState.canUndo}
-          className={`py-2 px-3 rounded-xl border flex flex-col items-center justify-center gap-1 transition ${
+          className={`py-2 px-3 rounded-xl border flex flex-col items-center justify-center gap-1 transition touch-manipulation ${
             gameState.canUndo
               ? 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
               : 'bg-slate-900/40 border-slate-800 text-slate-600 cursor-not-allowed'
@@ -424,11 +400,7 @@ export const CyberSudokuView: React.FC<CyberSudokuViewProps> = ({ onDispatchActi
 
         <button
           onClick={() => handleInputNumber(0)}
-          onTouchStart={(e) => {
-            e.preventDefault();
-            handleInputNumber(0);
-          }}
-          className="py-2 px-3 rounded-xl bg-slate-900 border border-slate-700 hover:border-slate-500 text-slate-300 hover:text-white flex flex-col items-center justify-center gap-1 transition active:scale-95 shadow-sm"
+          className="py-2 px-3 rounded-xl bg-slate-900 border border-slate-700 hover:border-slate-500 text-slate-300 hover:text-white flex flex-col items-center justify-center gap-1 transition active:scale-95 shadow-sm touch-manipulation"
         >
           <Eraser className="w-4 h-4" />
           <span className="text-[10px]">Erase</span>
@@ -436,11 +408,7 @@ export const CyberSudokuView: React.FC<CyberSudokuViewProps> = ({ onDispatchActi
 
         <button
           onClick={() => setIsNoteMode((prev) => !prev)}
-          onTouchStart={(e) => {
-            e.preventDefault();
-            setIsNoteMode((prev) => !prev);
-          }}
-          className={`py-2 px-3 rounded-xl border flex flex-col items-center justify-center gap-1 transition active:scale-95 shadow-sm ${
+          className={`py-2 px-3 rounded-xl border flex flex-col items-center justify-center gap-1 transition active:scale-95 shadow-sm touch-manipulation ${
             isNoteMode
               ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300 font-bold shadow-[0_0_10px_rgba(6,182,212,0.3)]'
               : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-white'
@@ -452,11 +420,7 @@ export const CyberSudokuView: React.FC<CyberSudokuViewProps> = ({ onDispatchActi
 
         <button
           onClick={handleHint}
-          onTouchStart={(e) => {
-            e.preventDefault();
-            handleHint();
-          }}
-          className="py-2 px-3 rounded-xl bg-slate-900 border border-amber-500/40 hover:border-amber-400 text-amber-300 flex flex-col items-center justify-center gap-1 transition active:scale-95 shadow-sm"
+          className="py-2 px-3 rounded-xl bg-slate-900 border border-amber-500/40 hover:border-amber-400 text-amber-300 flex flex-col items-center justify-center gap-1 transition active:scale-95 shadow-sm touch-manipulation"
         >
           <Lightbulb className="w-4 h-4" />
           <span className="text-[10px]">Hint</span>
@@ -467,7 +431,7 @@ export const CyberSudokuView: React.FC<CyberSudokuViewProps> = ({ onDispatchActi
       <div
         className={`w-full max-w-[440px] grid ${
           gameState.size === 6 ? 'grid-cols-6 gap-2' : 'grid-cols-9 gap-1 sm:gap-1.5'
-        } pt-1 touch-none select-none`}
+        } pt-1 select-none`}
       >
         {numbersList.map((num) => {
           const isCompleted = (numberCounts[num] || 0) >= gameState.size;
@@ -475,16 +439,10 @@ export const CyberSudokuView: React.FC<CyberSudokuViewProps> = ({ onDispatchActi
             <button
               key={num}
               onClick={() => handleInputNumber(num)}
-              onTouchStart={(e) => {
-                if (!isCompleted) {
-                  e.preventDefault();
-                  handleInputNumber(num);
-                }
-              }}
               disabled={isCompleted}
               className={`${
                 gameState.size === 6 ? 'h-13 sm:h-14 text-xl' : 'h-11 sm:h-12 text-base sm:text-lg'
-              } rounded-xl flex flex-col items-center justify-center font-['Outfit'] font-black transition active:scale-90 border ${
+              } rounded-xl flex flex-col items-center justify-center font-['Outfit'] font-black transition active:scale-90 border touch-manipulation ${
                 isCompleted
                   ? 'bg-slate-950 border-slate-900 text-slate-700 cursor-not-allowed opacity-40'
                   : 'bg-slate-900 hover:bg-slate-800 border-slate-700 hover:border-cyan-400 text-white shadow-md'

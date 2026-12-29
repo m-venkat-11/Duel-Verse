@@ -134,12 +134,17 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
   const players = Object.keys(room.players);
   const p1Uid = players[0] || playerUid;
   const p2Uid = players[1] || (p1Uid === 'bot_rival' ? 'player' : 'bot_rival');
-  const isBotPlaying = Boolean(room.players['bot_rival'] || p2Uid === 'bot_rival' || players.length < 2);
+  const oppUid = p1Uid === playerUid ? p2Uid : p1Uid;
+  const isBotPlaying = Boolean(room.players['bot_rival'] || p2Uid === 'bot_rival' || p2Uid.startsWith('bot_') || players.length < 2);
 
   const p1Nickname = room.players[p1Uid]?.nickname || 'Player 1';
   const p2Nickname = room.players[p2Uid]?.nickname || 'CyberBot';
 
   const diceCount = gameState?.diceCount || 3;
+  const diceCountRef = useRef(diceCount);
+  diceCountRef.current = diceCount;
+  const oppUidRef = useRef(oppUid);
+  oppUidRef.current = oppUid;
   const onDispatchActionRef = useRef(onDispatchAction);
   useEffect(() => {
     onDispatchActionRef.current = onDispatchAction;
@@ -261,11 +266,12 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
 
   // Launch explosive, cinematic 3D Craps Toss: Launches from player toward back wall, rebounds with sparks, and settles squarely into home pedestals!
   const trigger3DCrapsToss = (targetRoll: number[]) => {
+    const activeCount = diceCountRef.current;
     isRollingRef.current = true;
     setIsRolling(true);
     soundService.playCountdown(1);
 
-    const homes = getHomePositions(diceCount);
+    const homes = getHomePositions(activeCount);
 
     diceRef.current.forEach((die, idx) => {
       die.targetValue = targetRoll[idx] || Math.floor(Math.random() * 6) + 1;
@@ -278,14 +284,14 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
       die.tossTime = 0.0;
 
       // Start toss spread across the bottom of table (shooter's hands)
-      die.startX = W / 2 + (idx - (diceCount - 1) / 2) * 50;
+      die.startX = W / 2 + (idx - (activeCount - 1) / 2) * 50;
       die.startY = TABLE_BOTTOM - 15;
       die.x = die.startX;
       die.y = die.startY;
       die.z = 0;
 
       // Wall hit coordinates along back rubber pyramid bumper
-      const wallSpread = (TABLE_RIGHT - TABLE_LEFT - 80) / (diceCount + 1);
+      const wallSpread = (TABLE_RIGHT - TABLE_LEFT - 80) / (activeCount + 1);
       die.wallX = TABLE_LEFT + 40 + wallSpread * (idx + 1) + (Math.random() - 0.5) * 16;
       die.wallY = TABLE_TOP + 12;
 
@@ -324,19 +330,29 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
     }
   });
 
-  // Listen to roll updates from authoritative room state
+  // Listen to roll updates from authoritative room state (handles round resets properly!)
   const prevRollCount = useRef<number>(gameState?.rollCount || 0);
+  const prevRoundRef = useRef<number>(room.currentRound || 1);
   useEffect(() => {
-    if (gameState?.rollCount && gameState.rollCount > prevRollCount.current) {
-      prevRollCount.current = gameState.rollCount;
-      if (gameState.currentRoll) {
-        // Dramatic rolling announcement (numbers are NOT revealed yet!)
+    const curRound = room.currentRound || 1;
+    const curRoll = gameState?.rollCount || 0;
+    if (curRound !== prevRoundRef.current || curRoll < prevRollCount.current) {
+      prevRoundRef.current = curRound;
+      prevRollCount.current = 0;
+      setRollAnnouncement(null);
+      if (gameState?.currentRoll) {
+        initDice(diceCountRef.current, gameState.currentRoll);
+      }
+    }
+    if (curRoll > prevRollCount.current) {
+      prevRollCount.current = curRoll;
+      if (gameState?.currentRoll) {
         const roller = gameState.lastRolledBy === playerUid ? 'YOU ARE' : `${p2Nickname.toUpperCase()} IS`;
         setRollAnnouncement(`🎲 ${roller} SHOOTING THE CRAPS DICE...`);
         trigger3DCrapsToss(gameState.currentRoll);
       }
     }
-  }, [gameState?.rollCount, gameState?.currentRoll, gameState?.lastRolledBy, playerUid, p2Nickname]);
+  }, [room.currentRound, gameState?.rollCount, gameState?.currentRoll, gameState?.lastRolledBy, playerUid, p2Nickname]);
 
   // Automated CyberBot roll trigger (Guarantees bot ALWAYS takes turn without stalling!)
   useEffect(() => {
@@ -520,9 +536,10 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
       ctx.fillText('★ DUELVERSE HIGH ROLLER CRAPS ★', W / 2, TABLE_TOP + 36);
 
       // Dedicated Symmetrical Felt Landing Pedestals (Golden Rings on Table)
-      const homes = getHomePositions(diceCount);
+      const activeCount = diceCountRef.current;
+      const homes = getHomePositions(activeCount);
       const myTargets = latestGameStateRef.current?.guesses?.[playerUid] || [];
-      const oppTargets = latestGameStateRef.current?.guesses?.[p2Uid] || [];
+      const oppTargets = latestGameStateRef.current?.guesses?.[oppUidRef.current] || [];
 
       homes.forEach((home, idx) => {
         ctx.save();
@@ -779,6 +796,7 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
 
     return () => {
       loop.stop();
+      canvasMgr.destroy();
     };
   }, []);
 
@@ -790,7 +808,7 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
   };
 
   const handleCycleBet = (dieIndex: number) => {
-    if (isRolling) return;
+    if (isRolling || myCleared[dieIndex]) return;
     soundService.playImpact(0.8);
     const existing = myGuesses ? myGuesses[dieIndex] : (dieIndex * 2 + 1) % 6 + 1;
     const nextBet = (existing % 6) + 1; // Cycles 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 1
@@ -812,6 +830,7 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
     if (isRolling) return;
     soundService.playCountdown(1);
     for (let i = 0; i < diceCount; i++) {
+      if (myCleared[i]) continue;
       const rand = Math.floor(Math.random() * 6) + 1;
       onDispatchActionRef.current('LUCKY_DICE_CHANGE_BET', { dieIndex: i, newBet: rand });
 
@@ -833,7 +852,6 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
 
   const myGuesses = gameState?.guesses?.[playerUid] || Array.from({ length: diceCount }, (_, i) => ((i * 2 + 1) % 6) + 1);
   const myCleared = displayedCleared[playerUid] || new Array(diceCount).fill(false);
-  const oppUid = p1Uid === playerUid ? p2Uid : p1Uid;
   const oppGuesses = gameState?.guesses?.[oppUid] || Array.from({ length: diceCount }, (_, i) => ((i * 2 + 2) % 6) + 1);
   const oppCleared = displayedCleared[oppUid] || new Array(diceCount).fill(false);
 

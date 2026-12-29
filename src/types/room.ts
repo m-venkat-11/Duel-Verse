@@ -45,11 +45,16 @@ export interface AuthoritativeRoomState<TGameSpecificState = any> {
   scores: Record<string, number>;        // Match score keyed by UID
   rematchVotes: Record<string, boolean>; // Keyed by UID
   gameConfig: {
-    difficulty?: 'easy' | 'medium' | 'hard';
+    difficulty?: 'casual' | 'pro' | 'master' | 'easy' | 'medium' | 'hard';
     roundDurationSec?: number;
     customSeed?: number;
   };
   gameState: TGameSpecificState;         // Authoritative payload for active game
+  lastEmote?: {
+    uid: string;
+    emoji: string;
+    timestamp: number;
+  } | null;
   lastAction?: {
     playerId: string;
     actionType: string;

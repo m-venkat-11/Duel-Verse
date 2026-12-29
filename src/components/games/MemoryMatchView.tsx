@@ -19,6 +19,7 @@ export const MemoryMatchView: React.FC<MemoryMatchViewProps> = ({
   const myScore = gameState.scores?.[playerUid] || 0;
 
   const opponent = Object.values(room.players).find(p => p.uid !== playerUid);
+  const opFlips = gameState.playerFlips?.[opponent?.uid || 'bot_rival'] || [];
   const opScore = gameState.scores?.[opponent?.uid || ''] || 0;
   const totalPairs = Math.floor((gameState.cards?.length || 0) / 2);
   const totalMatched = gameState.cards?.filter(c => c.isMatched).length || 0;
@@ -73,6 +74,7 @@ export const MemoryMatchView: React.FC<MemoryMatchViewProps> = ({
       >
         {gameState.cards?.map((card, idx) => {
           const isFlipped = myFlips.includes(idx);
+          const isOpPeeking = !isFlipped && opFlips.includes(idx);
           const isMatched = card.isMatched;
           const matchedByPlayer = card.matchedBy === playerUid;
 
@@ -89,12 +91,16 @@ export const MemoryMatchView: React.FC<MemoryMatchViewProps> = ({
                     : 'bg-rose-500/20 border-2 border-rose-400 opacity-50 scale-95'
                   : isFlipped
                   ? 'bg-gradient-to-br from-violet-600 to-indigo-800 border-2 border-cyan-400 shadow-xl shadow-violet-500/40 scale-105 z-10'
+                  : isOpPeeking
+                  ? 'bg-cyan-950/70 border-2 border-dashed border-cyan-400 shadow-lg shadow-cyan-500/30 animate-pulse'
                   : 'bg-slate-800/90 hover:bg-slate-700/90 border-2 border-slate-700 active:scale-95 cursor-pointer shadow-inner'
                 }
               `}
             >
               {isMatched || isFlipped ? (
                 <span className={isMatched || isFlipped ? 'animate-pop-in' : ''}>{card.icon}</span>
+              ) : isOpPeeking ? (
+                <span className="text-cyan-300 text-2xl animate-bounce">👁️</span>
               ) : (
                 <span className="text-slate-600 text-2xl">🛡️</span>
               )}

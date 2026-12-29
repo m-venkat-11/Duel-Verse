@@ -5,7 +5,8 @@ export interface StuckBlade {
 
 export interface KnifeMasterState {
   wheelAngle: number;
-  rotationSpeed: number;
+  rotationSpeed: number; // Radians per second (~2.15 rad/s)
+  roundStartedAt?: number;
   stuckBlades: StuckBlade[];
   p1KnivesLeft: number;
   p2KnivesLeft: number;
@@ -30,7 +31,8 @@ export function createKnifeMasterInitialState(
 
   return {
     wheelAngle: 0,
-    rotationSpeed: 0.035,
+    rotationSpeed: 2.15,
+    roundStartedAt: Date.now(),
     stuckBlades: [
       { angle: Math.PI / 2, ownerUid: 'obstacle' },
       { angle: (3 * Math.PI) / 2, ownerUid: 'obstacle' }
@@ -62,7 +64,8 @@ export function resetKnifeMasterRound(
   return {
     ...state,
     wheelAngle: 0,
-    rotationSpeed: 0.035,
+    rotationSpeed: 2.15,
+    roundStartedAt: Date.now(),
     stuckBlades: [
       { angle: Math.PI / 2 + baseOffset, ownerUid: 'obstacle' },
       { angle: (3 * Math.PI) / 2 + baseOffset, ownerUid: 'obstacle' }

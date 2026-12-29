@@ -31,13 +31,23 @@ export function createTankDuelInitialState(playerUids: string[], targetScore: nu
 export function registerTankKill(
   state: TankDuelState,
   killerUid: string,
-  victimUid: string,
+  _victimUid: string,
   overrideTargetScore?: number
 ): {
   newState: TankDuelState;
+  alreadyResolved?: boolean;
   matchOver: boolean;
   matchWinnerUid: string | null;
 } {
+  if (state.roundWinner !== null) {
+    return {
+      newState: state,
+      alreadyResolved: true,
+      matchOver: false,
+      matchWinnerUid: null
+    };
+  }
+
   const nextScores = {
     ...state.scores,
     [killerUid]: (state.scores[killerUid] || 0) + 1
@@ -53,6 +63,7 @@ export function registerTankKill(
       roundWinner: killerUid,
       lastKillTimestamp: Date.now()
     },
+    alreadyResolved: false,
     matchOver,
     matchWinnerUid: matchOver ? killerUid : null
   };

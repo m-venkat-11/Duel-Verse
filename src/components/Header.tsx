@@ -1,5 +1,5 @@
 import React from 'react';
-import { Volume2, VolumeX, QrCode, Copy, Check, ExternalLink, LogOut, Sparkles, ArrowLeft } from 'lucide-react';
+import { Volume2, VolumeX, QrCode, Copy, Check, ExternalLink, Sparkles, ArrowLeft } from 'lucide-react';
 import { soundService } from '../services/sound';
 import type { AuthoritativeRoomState } from '../types/room';
 import { getGameMetadata } from '../config/games';

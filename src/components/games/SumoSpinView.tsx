@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { AuthoritativeRoomState } from '../../types/room';
 import type { SumoSpinState, SumoSpinner } from '../../engine/sumoSpinEngine';
 import { soundService } from '../../services/sound';
+import { normalizeBotDifficulty, type BotDifficulty } from '../../engine/cyberBotAi';
 import { GameLoop } from '../../engine/core/GameLoop';
 import { CanvasManager } from '../../engine/core/CanvasManager';
 import { JuiceEngine } from '../../engine/core/JuiceEngine';
@@ -9,6 +10,7 @@ import { JuiceEngine } from '../../engine/core/JuiceEngine';
 interface SumoSpinViewProps {
   room: AuthoritativeRoomState<SumoSpinState>;
   playerUid: string;
+  botDifficulty?: BotDifficulty;
   onDispatchAction: (type: string, payload: any) => void;
 }
 
@@ -80,7 +82,7 @@ const createFreshSpinners = (p1Uid: string, p2Uid: string): Record<string, SumoS
   },
 });
 
-export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, onDispatchAction }) => {
+export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, botDifficulty, onDispatchAction }) => {
   const gameState = room.gameState;
   const players = Object.keys(room.players);
   const p1Uid = players[0] || playerUid;
@@ -137,8 +139,8 @@ export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, onD
   gameStateRef.current = gameState;
   const roomStatusRef = useRef(room.status);
   roomStatusRef.current = room.status;
-  const botDifficultyRef = useRef(room.gameConfig?.difficulty || 'medium');
-  botDifficultyRef.current = room.gameConfig?.difficulty || 'medium';
+  const botDifficultyRef = useRef<BotDifficulty>(normalizeBotDifficulty(botDifficulty || room.gameConfig?.difficulty));
+  botDifficultyRef.current = normalizeBotDifficulty(botDifficulty || room.gameConfig?.difficulty);
 
   const [boostCdPct, setBoostCdPct] = useState(0);
   const [p1RpmUi, setP1RpmUi] = useState(1800);
@@ -549,49 +551,74 @@ export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, onD
           }
         }
 
-        // 3. Tactical CyberBot AI
+        // 3. Tactical CyberBot AI (Ring-out angle geometry, Kinetic Post avoidance & Edge-recovery dash)
         if (isBotPlaying && isHost && s2.alive) {
           const diff = botDifficultyRef.current;
-          const accel = diff === 'hard' ? 0.86 : diff === 'medium' ? 0.72 : 0.56;
+          const accel = diff === 'master' ? 0.92 : diff === 'pro' ? 0.78 : 0.56;
           const distFromCenter = Math.hypot(s2.x - ARENA_CX, s2.y - ARENA_CY);
-          const safeEdge = currentRadiusRef.current - 54;
+          const safeEdge = currentRadiusRef.current - 52;
 
           let tx = s1.x;
           let ty = s1.y;
 
           if (distFromCenter > safeEdge) {
-            // Emergency edge recovery sprint back inside
-            tx = ARENA_CX;
-            ty = ARENA_CY;
-          } else if (orbsRef.current.length > 0 && (s2.spinRpm < 1550 || orbsRef.current[0].type === 'titan')) {
-            // Grab Spin/Titan Orb
+            // Emergency rim survival: curve laterally back into arena + emergency dash inward on Master/Pro
+            const toCenterAngle = Math.atan2(ARENA_CY - s2.y, ARENA_CX - s2.x);
+            tx = s2.x + Math.cos(toCenterAngle) * 80;
+            ty = s2.y + Math.sin(toCenterAngle) * 80;
+            if (diff !== 'casual' && s2.boostCooldown <= 0 && distFromCenter > currentRadiusRef.current - 34) {
+              s2.vx += Math.cos(toCenterAngle) * 10.5;
+              s2.vy += Math.sin(toCenterAngle) * 10.5;
+              s2.boostCooldown = 2.1;
+              dashTimerRef.current[p2Uid] = 0.25;
+            }
+          } else if (orbsRef.current.length > 0 && (diff !== 'casual' || s2.spinRpm < 1550)) {
+            // Grab nearest Spin/Titan Orb if closer than rival
             tx = orbsRef.current[0].x;
             ty = orbsRef.current[0].y;
           } else {
-            // Angle slightly toward the inside of player so shoves push player outward!
-            const pFromC_X = s1.x - ARENA_CX;
-            const pFromC_Y = s1.y - ARENA_CY;
-            const pMag = Math.hypot(pFromC_X, pFromC_Y) || 1;
-            tx = s1.x - (pFromC_X / pMag) * 24;
-            ty = s1.y - (pFromC_Y / pMag) * 24;
+            // Position slightly INSIDE human relative to arena center so rams blast human outward over rim!
+            const pFromCX = s1.x - ARENA_CX;
+            const pFromCY = s1.y - ARENA_CY;
+            const pMag = Math.hypot(pFromCX, pFromCY) || 1;
+            const behindDist = diff === 'master' ? 28 : 20;
+            tx = s1.x - (pFromCX / pMag) * behindDist;
+            ty = s1.y - (pFromCY / pMag) * behindDist;
           }
 
-          const dx = tx - s2.x;
-          const dy = ty - s2.y;
+          let dx = tx - s2.x;
+          let dy = ty - s2.y;
           const dist = Math.hypot(dx, dy) || 1;
-          s2.vx += (dx / dist) * accel * step;
-          s2.vy += (dy / dist) * accel * step;
+          dx /= dist;
+          dy /= dist;
 
-          // Smart Slam Dash: trigger when player is aligned toward perimeter & within strike range
+          // Kinetic Post avoidance vector
+          if (diff !== 'casual') {
+            for (const post of KINETIC_POSTS) {
+              const pdx = s2.x - post.x;
+              const pdy = s2.y - post.y;
+              const pdist = Math.hypot(pdx, pdy);
+              if (pdist < SPINNER_R + post.r + 22 && pdist > 0.1) {
+                dx += (pdx / pdist) * 1.4;
+                dy += (pdy / pdist) * 1.4;
+              }
+            }
+          }
+
+          const finalMag = Math.hypot(dx, dy) || 1;
+          s2.vx += (dx / finalMag) * accel * step;
+          s2.vy += (dy / finalMag) * accel * step;
+
+          // High-precision Slam Dash when human is near edge and aligned for knockout
           const pDist = Math.hypot(s1.x - s2.x, s1.y - s2.y);
-          if (s2.boostCooldown <= 0 && distFromCenter < safeEdge && pDist < 135) {
+          if (s2.boostCooldown <= 0 && distFromCenter < safeEdge && pDist < 140) {
             const pOutX = s1.x - ARENA_CX;
             const pOutY = s1.y - ARENA_CY;
             const attackX = s1.x - s2.x;
             const attackY = s1.y - s2.y;
             const align = (pOutX * attackX + pOutY * attackY) / ((Math.hypot(pOutX, pOutY) || 1) * (pDist || 1));
-            if (align > 0.35 || pDist < 75) {
-              const prob = diff === 'hard' ? 0.08 : diff === 'medium' ? 0.04 : 0.015;
+            if (align > 0.25 || pDist < 72) {
+              const prob = diff === 'master' ? 0.18 : diff === 'pro' ? 0.08 : 0.025;
               if (Math.random() < prob) {
                 triggerDash(p2Uid);
               }
@@ -1005,7 +1032,10 @@ export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, onD
     });
 
     loop.start();
-    return () => loop.stop();
+    return () => {
+      loop.stop();
+      cm.destroy();
+    };
   }, [p1Uid, p2Uid, isHost, isBotPlaying, playerUid, isP1Local]);
 
   // Canvas Analog Joystick Pointer Handlers

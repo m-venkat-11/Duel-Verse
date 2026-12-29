@@ -77,12 +77,13 @@ export function submitBlitzAnswer(
   newState: NumberBlitzState;
   isCorrect: boolean;
   scoreDelta: number;
+  playerFinishedAll: boolean;
 } {
   const currentIdx = state.playerQuestionIndex[playerUid] || 0;
   const question = state.questions[currentIdx];
 
   if (!question) {
-    return { newState: state, isCorrect: false, scoreDelta: 0 };
+    return { newState: state, isCorrect: false, scoreDelta: 0, playerFinishedAll: true };
   }
 
   const isCorrect = chosenIndex === question.correctIndex;
@@ -103,9 +104,10 @@ export function submitBlitzAnswer(
     [playerUid]: Math.max(0, (state.playerScores[playerUid] || 0) + scoreDelta)
   };
 
+  const nextIdx = currentIdx + 1;
   const nextIndices = {
     ...state.playerQuestionIndex,
-    [playerUid]: currentIdx + 1
+    [playerUid]: nextIdx
   };
 
   const nextStreaks = {
@@ -121,6 +123,24 @@ export function submitBlitzAnswer(
       streaks: nextStreaks
     },
     isCorrect,
-    scoreDelta
+    scoreDelta,
+    playerFinishedAll: nextIdx >= state.questions.length
   };
+}
+
+export function finishNumberBlitz(
+  state: NumberBlitzState,
+  playerUids: string[]
+): { winnerUid: string | 'draw' } {
+  const uids = playerUids.length > 0 ? playerUids : Object.keys(state.playerScores || {});
+  if (uids.length === 0) return { winnerUid: 'draw' };
+  if (uids.length === 1) return { winnerUid: uids[0] };
+
+  const [p1, p2] = uids;
+  const s1 = state.playerScores?.[p1] ?? 0;
+  const s2 = state.playerScores?.[p2] ?? 0;
+
+  if (s1 > s2) return { winnerUid: p1 };
+  if (s2 > s1) return { winnerUid: p2 };
+  return { winnerUid: 'draw' };
 }

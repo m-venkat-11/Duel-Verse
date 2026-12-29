@@ -16,9 +16,29 @@ import {
   createReactionRushInitialState,
   registerReactionTap
 } from '../reactionRushEngine';
+import {
+  createNumberBlitzInitialState,
+  submitBlitzAnswer,
+  finishNumberBlitz
+} from '../numberBlitzEngine';
+import {
+  createKnifeMasterInitialState,
+  registerKnifeThrow
+} from '../knifeMasterEngine';
+import {
+  createLuckyDiceInitialState,
+  setLuckyDiceCount,
+  rollLuckyDice
+} from '../luckyDiceEngine';
+import {
+  getCyberBotTicTacToeMove,
+  getCyberBotConnectFourMove,
+  getCyberBotRPSChoice,
+  normalizeBotDifficulty
+} from '../cyberBotAi';
 
-describe('Authoritative Game Engines', () => {
-  // 1. Tic-Tac-Toe Tests
+describe('Authoritative Game Engines & CyberBot AI', () => {
+  // 1. Tic-Tac-Toe Tests (Infinite 3-Piece FIFO Mode)
   describe('Tic-Tac-Toe Duel', () => {
     const p1 = 'player_1';
     const p2 = 'player_2';
@@ -40,8 +60,7 @@ describe('Authoritative Game Engines', () => {
     });
 
     it('detects horizontal win for Player 1', () => {
-      let state = createTicTacToeInitialState([p1, p2]);
-      // P1: 0, P2: 3, P1: 1, P2: 4, P1: 2 (P1 wins top row 0, 1, 2)
+      const state = createTicTacToeInitialState([p1, p2]);
       let res = processTicTacToeMove(state, 0, p1, [p1, p2]);
       res = processTicTacToeMove(res.newState, 3, p2, [p1, p2]);
       res = processTicTacToeMove(res.newState, 1, p1, [p1, p2]);
@@ -53,33 +72,22 @@ describe('Authoritative Game Engines', () => {
       expect(res.newState.winningLine).toEqual([0, 1, 2]);
     });
 
-    it('detects a draw when board is full and no winner', () => {
-      let state = createTicTacToeInitialState([p1, p2]);
-      // Pattern:
-      // X O X
-      // X O O
-      // O X X
-      const moves = [
-        [0, p1], [1, p2],
-        [2, p1], [4, p2],
-        [3, p1], [5, p2],
-        [7, p1], [6, p2],
-        [8, p1]
-      ] as const;
+    it('recycles oldest piece on 4th placement (infinite 3-piece FIFO mode)', () => {
+      const state = createTicTacToeInitialState([p1, p2]);
+      // P1 places 0, 2, 7; P2 places 1, 4, 5; P1 places 8 -> oldest cell 0 should be cleared!
+      let res = processTicTacToeMove(state, 0, p1, [p1, p2]);
+      res = processTicTacToeMove(res.newState, 1, p2, [p1, p2]);
+      res = processTicTacToeMove(res.newState, 2, p1, [p1, p2]);
+      res = processTicTacToeMove(res.newState, 4, p2, [p1, p2]);
+      res = processTicTacToeMove(res.newState, 7, p1, [p1, p2]);
+      res = processTicTacToeMove(res.newState, 5, p2, [p1, p2]);
+      res = processTicTacToeMove(res.newState, 8, p1, [p1, p2]);
 
-      let lastRes: { newState: typeof state; roundOver: boolean; winnerUid: string | null; isDraw: boolean } = {
-        newState: state,
-        roundOver: false,
-        winnerUid: null,
-        isDraw: false
-      };
-      for (const [cell, player] of moves) {
-        lastRes = processTicTacToeMove(lastRes.newState, cell, player, [p1, p2]);
-      }
-
-      expect(lastRes.roundOver).toBe(true);
-      expect(lastRes.isDraw).toBe(true);
-      expect(lastRes.winnerUid).toBe(null);
+      expect(res.roundOver).toBe(false);
+      expect(res.isDraw).toBe(false);
+      expect(res.newState.board[0]).toBe(null); // Oldest FIFO piece evicted!
+      expect(res.newState.board[8]).toBe(p1);
+      expect(res.newState.history?.[p1]).toEqual([2, 7, 8]);
     });
   });
 
@@ -98,12 +106,10 @@ describe('Authoritative Game Engines', () => {
 
     it('masks choices until both players commit', () => {
       const state = createRPSInitialState([p1, p2], 3);
-      // P1 commits
       const res1 = commitRPSChoice(state, p1, 'rock', [p1, p2]);
       expect(res1.newState.commits[p1]).toBe('COMMITTED');
       expect(res1.roundOver).toBe(false);
 
-      // P2 commits -> reveals and evaluates!
       const res2 = commitRPSChoice(res1.newState, p2, 'scissors', [p1, p2]);
       expect(res2.roundOver).toBe(true);
       expect(res2.roundWinnerUid).toBe(p1);
@@ -118,26 +124,23 @@ describe('Authoritative Game Engines', () => {
 
     it('drops disc to the lowest row in column (gravity physics)', () => {
       const state = createConnectFourInitialState([p1, p2]);
-      // Drop column 3 -> should land on row 5 (bottom)
       const res1 = dropDisc(state, 3, p1, [p1, p2]);
       expect(res1.newState.grid[5][3]).toBe(p1);
       expect(res1.newState.currentTurn).toBe(p2);
 
-      // Drop column 3 again -> should land on row 4
       const res2 = dropDisc(res1.newState, 3, p2, [p1, p2]);
       expect(res2.newState.grid[4][3]).toBe(p2);
     });
 
     it('detects vertical 4-in-a-row victory', () => {
-      let state = createConnectFourInitialState([p1, p2]);
-      // P1 drops col 0, P2 drops col 1, four times
+      const state = createConnectFourInitialState([p1, p2]);
       let res = dropDisc(state, 0, p1, [p1, p2]);
       res = dropDisc(res.newState, 1, p2, [p1, p2]);
       res = dropDisc(res.newState, 0, p1, [p1, p2]);
       res = dropDisc(res.newState, 1, p2, [p1, p2]);
       res = dropDisc(res.newState, 0, p1, [p1, p2]);
       res = dropDisc(res.newState, 1, p2, [p1, p2]);
-      res = dropDisc(res.newState, 0, p1, [p1, p2]); // 4th in column 0!
+      res = dropDisc(res.newState, 0, p1, [p1, p2]);
 
       expect(res.roundOver).toBe(true);
       expect(res.winnerUid).toBe(p1);
@@ -152,22 +155,108 @@ describe('Authoritative Game Engines', () => {
 
     it('penalizes false starts prior to signal', () => {
       const state = createReactionRushInitialState([p1, p2], 3);
-      const tapEarly = state.signalScheduledAt - 500; // 500ms before signal
+      const tapEarly = state.signalScheduledAt - 500;
       const res = registerReactionTap(state, p1, tapEarly, [p1, p2]);
 
       expect(res.roundOver).toBe(true);
-      expect(res.roundWinnerUid).toBe(p2); // opponent automatically awarded win
+      expect(res.roundWinnerUid).toBe(p2);
       expect(res.newState.falseStarts[p1]).toBe(true);
     });
 
     it('records valid millisecond reaction delta', () => {
       const state = createReactionRushInitialState([p1, p2], 3);
-      const tapLegal = state.signalScheduledAt + 240; // 240ms reaction time
+      const tapLegal = state.signalScheduledAt + 240;
       const res = registerReactionTap(state, p1, tapLegal, [p1, p2]);
 
       expect(res.roundOver).toBe(true);
       expect(res.roundWinnerUid).toBe(p1);
       expect(res.newState.reactionTimes[p1]).toBe(240);
+    });
+  });
+
+  // 5. Number Blitz & Lucky Dice & Knife Master Tests
+  describe('Number Blitz, Knife Master & Lucky Dice', () => {
+    it('awards points for correct Number Blitz solves and determines winner on finish', () => {
+      const state = createNumberBlitzInitialState(['p1', 'p2'], 45);
+      const q0 = state.questions[0];
+      const res1 = submitBlitzAnswer(state, 'p1', q0.correctIndex);
+      expect(res1.isCorrect).toBe(true);
+      expect(res1.newState.playerScores['p1']).toBe(100);
+
+      const finish = finishNumberBlitz(res1.newState, ['p1', 'p2']);
+      expect(finish.winnerUid).toBe('p1');
+    });
+
+    it('initializes Knife Master wheel at active rad/s speed and resolves throws', () => {
+      const state = createKnifeMasterInitialState(['p1', 'p2'], 3);
+      expect(state.rotationSpeed).toBeGreaterThan(1.0);
+      expect(state.p1KnivesLeft).toBe(7);
+
+      // Clean open spot at angle 0 when wheelAngle is 0 (obstacles are at PI/2 and 3*PI/2)
+      const res = registerKnifeThrow(state, 'p1', 0);
+      expect(res.success).toBe(true);
+      expect(res.newState.p1KnivesLeft).toBe(6);
+    });
+
+    it('allows changing dice count and tracks rolls in Lucky Dice', () => {
+      const state = createLuckyDiceInitialState(['p1', 'p2'], 3, 3);
+      const resized = setLuckyDiceCount(state, 5, ['p1', 'p2']);
+      expect(resized.diceCount).toBe(5);
+      expect(resized.guesses['p1']).toHaveLength(5);
+
+      const rolled = rollLuckyDice(resized, 'p1', ['p1', 'p2']);
+      expect(rolled.newState.rollCount).toBe(1);
+      expect(rolled.newState.currentRoll).toHaveLength(5);
+    });
+  });
+
+  // 6. CyberBot AI Intelligence Tests
+  describe('CyberBot Master AI', () => {
+    it('normalizes legacy and modern difficulty tiers accurately', () => {
+      expect(normalizeBotDifficulty('hard')).toBe('master');
+      expect(normalizeBotDifficulty('master')).toBe('master');
+      expect(normalizeBotDifficulty('medium')).toBe('pro');
+      expect(normalizeBotDifficulty('casual')).toBe('casual');
+      expect(normalizeBotDifficulty('easy')).toBe('casual');
+    });
+
+    it('takes winning move and blocks immediate threats in Tic-Tac-Toe FIFO', () => {
+      const bot = 'bot_rival';
+      const human = 'human';
+      // Bot has 0 and 1, open cell 2 wins immediately
+      const boardWin: (string | null)[] = [bot, bot, null, human, human, null, null, null, null];
+      const moveWin = getCyberBotTicTacToeMove(boardWin, bot, human, 'master', { [bot]: [0, 1], [human]: [3, 4] });
+      expect(moveWin).toBe(2);
+
+      // Human threatens 2 on board [human, human, null, bot, null, ...] -> Master blocks cell 2
+      const boardBlock: (string | null)[] = [human, human, null, null, bot, null, null, null, null];
+      const moveBlock = getCyberBotTicTacToeMove(boardBlock, bot, human, 'master', { [bot]: [4], [human]: [0, 1] });
+      expect(moveBlock).toBe(2);
+    });
+
+    it('blocks immediate Connect Four horizontal win & wins cleanly on Master', () => {
+      const bot = 'bot_rival';
+      const human = 'human';
+      const grid: (string | null)[][] = Array.from({ length: 6 }, () => Array(7).fill(null));
+      grid[5][0] = human;
+      grid[5][1] = human;
+      grid[5][2] = human;
+      grid[5][4] = bot;
+      const move = getCyberBotConnectFourMove(grid, bot, human, 'master');
+      expect(move).toBe(3); // Must block col 3!
+    });
+
+    it('predicts repetitive RPS throws in Master mode', () => {
+      const history = [
+        { humanChoice: 'rock', botChoice: 'scissors', winner: 'human' },
+        { humanChoice: 'rock', botChoice: 'paper', winner: 'bot' },
+        { humanChoice: 'rock', botChoice: 'paper', winner: 'bot' },
+        { humanChoice: 'rock', botChoice: 'paper', winner: 'bot' }
+      ];
+      // Deterministic pattern: human plays rock -> rock every time, counter is paper (or small noise)
+      const samples = Array.from({ length: 30 }, () => getCyberBotRPSChoice(history, 'master'));
+      const paperCount = samples.filter((c) => c === 'paper').length;
+      expect(paperCount).toBeGreaterThan(15);
     });
   });
 });

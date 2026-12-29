@@ -11,12 +11,10 @@ import {
   Trophy,
   RotateCcw,
   Undo2,
-  Sparkles,
   ArrowUp,
   ArrowDown,
   ArrowLeft,
-  ArrowRight,
-  Zap
+  ArrowRight
 } from 'lucide-react';
 
 interface Cyber2048ViewProps {
@@ -147,17 +145,9 @@ export const Cyber2048View: React.FC<Cyber2048ViewProps> = ({ onDispatchAction }
 
   return (
     <div className="w-full max-w-xl mx-auto flex flex-col items-center select-none gap-3 px-2">
-      {/* Top Header & Score Billboard */}
+      {/* Top Score Billboard */}
       <div className="w-full flex items-center justify-between px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-slate-900/90 border border-slate-700/60 text-xs font-black font-mono shadow-md backdrop-blur-md">
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => onDispatchAction('leave', {})}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-violet-600/30 hover:bg-violet-600/50 border border-violet-400/50 text-white font-mono text-[11px] font-bold active:scale-95 transition shrink-0 shadow"
-            title="Return to Arcade Library"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 text-violet-300 stroke-[3]" />
-            <span>Arcade</span>
-          </button>
           <span className="text-xl">🔢</span>
           <div>
             <div className="text-sm font-['Outfit'] font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-violet-400">
@@ -220,7 +210,6 @@ export const Cyber2048View: React.FC<Cyber2048ViewProps> = ({ onDispatchAction }
       {/* 4×4 Matrix Grid Board */}
       <div
         onTouchStart={handleTouchStart}
-        onTouchMove={(e) => e.preventDefault()}
         onTouchEnd={handleTouchEnd}
         className="w-full aspect-square max-w-[420px] p-2.5 sm:p-4 rounded-3xl bg-slate-950 border-2 border-violet-500/40 shadow-2xl grid grid-cols-4 grid-rows-4 gap-2 sm:gap-3 relative overflow-hidden touch-none select-none"
         style={{
@@ -319,42 +308,26 @@ export const Cyber2048View: React.FC<Cyber2048ViewProps> = ({ onDispatchAction }
       <div className="flex sm:hidden flex-col items-center gap-1.5 pt-1 touch-none select-none">
         <button
           onClick={() => executeMove('up')}
-          onTouchStart={(e) => {
-            e.preventDefault();
-            executeMove('up');
-          }}
-          className="w-16 h-12 rounded-2xl bg-slate-900 border border-violet-500/30 active:scale-90 flex items-center justify-center text-cyan-300 shadow-md active:bg-violet-600/30"
+          className="w-16 h-12 rounded-2xl bg-slate-900 border border-violet-500/30 active:scale-90 flex items-center justify-center text-cyan-300 shadow-md active:bg-violet-600/30 touch-manipulation"
         >
           <ArrowUp className="w-6 h-6 stroke-[3]" />
         </button>
         <div className="flex items-center gap-3">
           <button
             onClick={() => executeMove('left')}
-            onTouchStart={(e) => {
-              e.preventDefault();
-              executeMove('left');
-            }}
-            className="w-16 h-12 rounded-2xl bg-slate-900 border border-violet-500/30 active:scale-90 flex items-center justify-center text-cyan-300 shadow-md active:bg-violet-600/30"
+            className="w-16 h-12 rounded-2xl bg-slate-900 border border-violet-500/30 active:scale-90 flex items-center justify-center text-cyan-300 shadow-md active:bg-violet-600/30 touch-manipulation"
           >
             <ArrowLeft className="w-6 h-6 stroke-[3]" />
           </button>
           <button
             onClick={() => executeMove('down')}
-            onTouchStart={(e) => {
-              e.preventDefault();
-              executeMove('down');
-            }}
-            className="w-16 h-12 rounded-2xl bg-slate-900 border border-violet-500/30 active:scale-90 flex items-center justify-center text-cyan-300 shadow-md active:bg-violet-600/30"
+            className="w-16 h-12 rounded-2xl bg-slate-900 border border-violet-500/30 active:scale-90 flex items-center justify-center text-cyan-300 shadow-md active:bg-violet-600/30 touch-manipulation"
           >
             <ArrowDown className="w-6 h-6 stroke-[3]" />
           </button>
           <button
             onClick={() => executeMove('right')}
-            onTouchStart={(e) => {
-              e.preventDefault();
-              executeMove('right');
-            }}
-            className="w-16 h-12 rounded-2xl bg-slate-900 border border-violet-500/30 active:scale-90 flex items-center justify-center text-cyan-300 shadow-md active:bg-violet-600/30"
+            className="w-16 h-12 rounded-2xl bg-slate-900 border border-violet-500/30 active:scale-90 flex items-center justify-center text-cyan-300 shadow-md active:bg-violet-600/30 touch-manipulation"
           >
             <ArrowRight className="w-6 h-6 stroke-[3]" />
           </button>

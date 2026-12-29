@@ -5,11 +5,13 @@ import { GameLoop } from '../../engine/core/GameLoop';
 import { CanvasManager } from '../../engine/core/CanvasManager';
 import { JuiceEngine } from '../../engine/core/JuiceEngine';
 import { soundService } from '../../services/sound';
+import { normalizeBotDifficulty, type BotDifficulty } from '../../engine/cyberBotAi';
 import { Flame, Sparkles, Crosshair, Shield, Zap } from 'lucide-react';
 
 interface TankDuelViewProps {
   room: AuthoritativeRoomState<TankDuelState>;
   playerUid: string;
+  botDifficulty?: BotDifficulty;
   onDispatchAction: (type: string, payload: any) => void;
 }
 
@@ -146,7 +148,7 @@ const wrapAngle = (a: number): number => {
   return diff;
 };
 
-export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, onDispatchAction }) => {
+export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, botDifficulty, onDispatchAction }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const gameState = room.gameState;
@@ -176,8 +178,8 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, onD
   gameStateRef.current = gameState;
   const roomRef = useRef(room);
   roomRef.current = room;
-  const botDifficultyRef = useRef(room.gameConfig?.difficulty || 'medium');
-  botDifficultyRef.current = room.gameConfig?.difficulty || 'medium';
+  const botDifficultyRef = useRef<BotDifficulty>(normalizeBotDifficulty(botDifficulty || room.gameConfig?.difficulty));
+  botDifficultyRef.current = normalizeBotDifficulty(botDifficulty || room.gameConfig?.difficulty);
 
   const keysDown = useRef<Record<string, boolean>>({});
   const mobileControls = useRef({
@@ -711,11 +713,11 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, onD
 
         if (botTank && botTank.alive && humanTank && humanTank.alive) {
           const diff = botDifficultyRef.current;
-          const botSpeed = MOVE_SPEED * (diff === 'hard' ? 0.98 : diff === 'medium' ? 0.84 : 0.68) * (botTank.turboTimer > 0 ? 1.4 : 1.0);
+          const botSpeed = MOVE_SPEED * (diff === 'master' ? 1.0 : diff === 'pro' ? 0.86 : 0.68) * (botTank.turboTimer > 0 ? 1.42 : 1.0);
 
           botDecisionTimer -= cdt;
           if (botDecisionTimer <= 0) {
-            botDecisionTimer = 0.8 + Math.random() * 0.7;
+            botDecisionTimer = 0.75 + Math.random() * 0.65;
             botStrafeSign = Math.random() < 0.5 ? 1 : -1;
           }
 
@@ -727,14 +729,13 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, onD
           // Bullet Threat Evasion
           let dodgeX = 0;
           let dodgeY = 0;
-          if (diff !== 'easy') {
+          if (diff !== 'casual') {
             for (const b of bullets) {
-              if (!b.alive || b.ownerUid === p2Uid) continue;
+              if (!b.alive || (b.ownerUid === p2Uid && b.age < 0.35)) continue;
               const bd = Math.hypot(b.x - botTank.x, b.y - botTank.y);
-              if (bd < 140) {
+              if (bd < 165) {
                 const dot = (botTank.x - b.x) * b.vx + (botTank.y - b.y) * b.vy;
                 if (dot > 0) {
-                  // Move perpendicular to incoming shell!
                   dodgeX += -b.vy;
                   dodgeY += b.vx;
                 }
@@ -743,9 +744,9 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, onD
           }
 
           let desiredAngle = angleToHuman;
-          // Seek nearby powerup if available
+          // Seek nearby powerup if tactical upgrade
           let nearestPu: PowerUp | null = null;
-          let minPuDist = 200;
+          let minPuDist = diff === 'master' ? 250 : 180;
           for (const pu of powerUps) {
             const d = Math.hypot(pu.x - botTank.x, pu.y - botTank.y);
             if (d < minPuDist) {
@@ -758,23 +759,30 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, onD
             desiredAngle = Math.atan2(dodgeY, dodgeX);
           } else if (nearestPu) {
             desiredAngle = Math.atan2(nearestPu.y - botTank.y, nearestPu.x - botTank.x);
-          } else if (distToHuman < 145) {
-            // Strafe around target instead of jamming straight in
-            desiredAngle = angleToHuman + (Math.PI * 0.55) * botStrafeSign;
+          } else if (distToHuman < 165) {
+            desiredAngle = angleToHuman + (Math.PI * 0.52) * botStrafeSign;
+          } else if (raycastDistance(botTank.x, botTank.y, angleToHuman, distToHuman) < distToHuman - 14) {
+            // Obstacle blocking direct line -> flank cleanly around cover!
+            desiredAngle = angleToHuman + (Math.PI * 0.38) * botStrafeSign;
           }
 
-          // Whisker obstacle avoidance
-          const frontClear = raycastDistance(botTank.x, botTank.y, desiredAngle, 65);
-          if (frontClear < 44) {
-            const leftClear = raycastDistance(botTank.x, botTank.y, desiredAngle - 0.85, 70);
-            const rightClear = raycastDistance(botTank.x, botTank.y, desiredAngle + 0.85, 70);
-            desiredAngle = leftClear > rightClear ? desiredAngle - 1.15 : desiredAngle + 1.15;
+          // Multi-whisker obstacle avoidance & unstick recovery
+          const frontClear = raycastDistance(botTank.x, botTank.y, desiredAngle, 68);
+          if (frontClear < 46) {
+            const leftClear = raycastDistance(botTank.x, botTank.y, desiredAngle - 0.9, 80);
+            const rightClear = raycastDistance(botTank.x, botTank.y, desiredAngle + 0.9, 80);
+            desiredAngle = leftClear > rightClear ? desiredAngle - 1.25 : desiredAngle + 1.25;
+            if (Math.max(leftClear, rightClear) < 32) {
+              botStrafeSign *= -1;
+            }
           }
 
           const hullDiff = wrapAngle(desiredAngle - botTank.angle);
-          const maxTurn = ROT_SPEED * 0.85 * cdt;
+          const maxTurn = ROT_SPEED * (diff === 'master' ? 1.0 : 0.85) * cdt;
           botTank.angle += Math.abs(hullDiff) <= maxTurn ? hullDiff : Math.sign(hullDiff) * maxTurn;
 
+          const prevBotX = botTank.x;
+          const prevBotY = botTank.y;
           const resolved = resolveTankWallSlide(
             botTank.x + Math.cos(botTank.angle) * botSpeed * cdt,
             botTank.y + Math.sin(botTank.angle) * botSpeed * cdt,
@@ -782,14 +790,22 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, onD
           );
           botTank.x = resolved.x;
           botTank.y = resolved.y;
+          if (Math.hypot(botTank.x - prevBotX, botTank.y - prevBotY) < 0.35 * cdt * 60) {
+            botStrafeSign *= -1;
+          }
           botTank.trackAnim += cdt * 15;
           if (Math.random() < 0.28) treadMarks.push({ x: botTank.x, y: botTank.y, angle: botTank.angle, alpha: 0.4 });
 
-          // Smart Turret Bank-Shot / Direct Aiming
-          let targetAim = angleToHuman;
-          let hasShot = traceShotHitsTarget(botTank.x, botTank.y, angleToHuman, humanTank.x, humanTank.y);
-          if (!hasShot && diff !== 'easy') {
-            for (const offset of [-0.45, 0.45, -0.85, 0.85, -1.25, 1.25]) {
+          // Velocity-Lead Aiming + Bank-Shot Ricochet Search
+          const flightLead = diff === 'master' ? (distToHuman / BULLET_SPEED) * 0.65 : diff === 'pro' ? (distToHuman / BULLET_SPEED) * 0.35 : 0;
+          const leadX = Math.max(24, Math.min(W - 24, humanTank.x + (mobileControls.current.left ? -1 : mobileControls.current.right ? 1 : 0) * 140 * flightLead));
+          const leadY = Math.max(24, Math.min(H - 24, humanTank.y + (mobileControls.current.up ? -1 : mobileControls.current.down ? 1 : 0) * 140 * flightLead));
+          const leadAngle = Math.atan2(leadY - botTank.y, leadX - botTank.x);
+
+          let targetAim = leadAngle;
+          let hasShot = traceShotHitsTarget(botTank.x, botTank.y, leadAngle, humanTank.x, humanTank.y);
+          if (!hasShot && diff !== 'casual') {
+            for (const offset of [-0.35, 0.35, -0.7, 0.7, -1.05, 1.05, -1.4, 1.4]) {
               const cand = angleToHuman + offset;
               if (traceShotHitsTarget(botTank.x, botTank.y, cand, humanTank.x, humanTank.y)) {
                 targetAim = cand;
@@ -799,12 +815,12 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, onD
             }
           }
 
-          const aimErr = diff === 'easy' ? 0.25 : diff === 'medium' ? 0.08 : 0.02;
+          const aimErr = diff === 'casual' ? 0.24 : diff === 'pro' ? 0.08 : 0.02;
           const turretDiff = wrapAngle(targetAim - botTank.turretAngle);
-          const maxTurret = TURRET_ROT_SPEED * (diff === 'hard' ? 1.0 : diff === 'medium' ? 0.78 : 0.55) * cdt;
+          const maxTurret = TURRET_ROT_SPEED * (diff === 'master' ? 1.05 : diff === 'pro' ? 0.8 : 0.55) * cdt;
           botTank.turretAngle += Math.abs(turretDiff) <= maxTurret ? turretDiff : Math.sign(turretDiff) * maxTurret;
 
-          if (hasShot && Math.abs(turretDiff) <= 0.18 + aimErr && botTank.reload === 0) {
+          if (hasShot && Math.abs(turretDiff) <= 0.16 + aimErr && botTank.reload === 0) {
             fireBullet(p2Uid);
           }
         }
@@ -1441,6 +1457,7 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, onD
 
     return () => {
       loop.stop();
+      canvasMgr.destroy();
       window.removeEventListener('resize', refreshRect);
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);

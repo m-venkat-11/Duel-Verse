@@ -38,12 +38,23 @@ export function registerSumoRingOut(
   overrideTargetScore?: number
 ): {
   newState: SumoSpinState;
+  alreadyResolved?: boolean;
   winnerUid: string;
   matchOver: boolean;
   matchWinnerUid: string | null;
 } {
   const uids = Object.keys(state.scores);
   const victorUid = uids.find((uid) => uid !== fallenUid) || uids[0];
+
+  if (state.roundWinner !== null) {
+    return {
+      newState: state,
+      alreadyResolved: true,
+      winnerUid: state.roundWinner,
+      matchOver: false,
+      matchWinnerUid: null
+    };
+  }
 
   const nextScores = {
     ...state.scores,
@@ -60,6 +71,7 @@ export function registerSumoRingOut(
       roundWinner: victorUid,
       roundNumber: state.roundNumber + 1
     },
+    alreadyResolved: false,
     winnerUid: victorUid,
     matchOver,
     matchWinnerUid: matchOver ? victorUid : null

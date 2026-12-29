@@ -1,16 +1,19 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Volume2, VolumeX, Flag, Bot, Sparkles, Zap, Shield, Trophy, Flame, ArrowLeft } from 'lucide-react';
 import type { AuthoritativeRoomState } from '../types/room';
 import type { BotDifficulty } from '../engine/cyberBotAi';
 import { getCyberBotSpeech } from '../engine/cyberBotAi';
 import { getGameMetadata } from '../config/games';
+import type { LocalPlayerProfile } from '../services/player';
 import { soundService } from '../services/sound';
 
 interface ArenaStageProps {
   room: AuthoritativeRoomState;
   playerUid: string;
+  playerStats?: LocalPlayerProfile['stats'];
   botDifficulty: BotDifficulty;
   onSetBotDifficulty: (diff: BotDifficulty) => void;
+  onSendEmote?: (emoji: string) => void;
   onLeaveRoom: () => void;
   isMuted: boolean;
   onToggleMute: () => void;
@@ -20,8 +23,10 @@ interface ArenaStageProps {
 export const ArenaStage: React.FC<ArenaStageProps> = ({
   room,
   playerUid,
+  playerStats,
   botDifficulty,
   onSetBotDifficulty,
+  onSendEmote,
   onLeaveRoom,
   isMuted,
   onToggleMute,
@@ -37,70 +42,40 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
   const p1Score = p1 ? room.scores[p1.uid] || 0 : 0;
   const p2Score = p2 ? room.scores[p2.uid] || 0 : 0;
 
-  // Bot speech commentary
-  const botSpeech = getCyberBotSpeech(
-    room.selectedGameId,
-    p2Score > p1Score ? 'win_round' : p1Score > p2Score ? 'lose_round' : 'turn',
-    p2Score > p1Score
+  // Real career stats for local player card (never fake hardcoded metrics)
+  const realWins = playerStats?.wins ?? p1?.stats?.wins ?? 0;
+  const realLosses = playerStats?.losses ?? p1?.stats?.losses ?? 0;
+  const realDraws = playerStats?.draws ?? p1?.stats?.draws ?? 0;
+  const totalGames = realWins + realLosses + realDraws;
+  const realWinRate = totalGames > 0 ? Math.round((realWins / totalGames) * 100) : 0;
+  const realStreak = playerStats?.currentStreak ?? 0;
+
+  // Stabilized Bot commentary so text does not flicker randomly on every frame/re-render
+  const speechEvent = p2Score > p1Score ? 'win_round' : p1Score > p2Score ? 'lose_round' : 'turn';
+  const botSpeech = useMemo(
+    () => getCyberBotSpeech(room.selectedGameId, speechEvent, p2Score > p1Score),
+    [room.selectedGameId, speechEvent, room.currentRound, p1Score, p2Score, botDifficulty]
   );
 
   const [activeTaunt, setActiveTaunt] = useState<string | null>(null);
+  const incomingOppEmote =
+    room.lastEmote &&
+    room.lastEmote.uid !== playerUid &&
+    Date.now() - room.lastEmote.timestamp < 3200
+      ? room.lastEmote.emoji
+      : null;
 
   const handleSendEmote = (emoji: string) => {
     soundService.playClick();
     setActiveTaunt(emoji);
+    onSendEmote?.(emoji);
     setTimeout(() => setActiveTaunt(null), 2000);
   };
 
   if (game.category === 'solo' || game.id === 'flappyspidey' || game.id === 'cyber2048' || game.id === 'cybersudoku') {
     return (
-      <div className="w-full max-w-4xl mx-auto flex flex-col items-center px-2 sm:px-4">
-        {/* Solo Top Header with Unmistakable Back Button */}
-        <div className="w-full mb-3 rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border border-white/10 p-2 sm:p-2.5 shadow-2xl backdrop-blur-xl flex items-center justify-between gap-2">
-          {/* Unmistakable Back Button */}
-          <button
-            onClick={() => {
-              soundService.playClick();
-              onLeaveRoom();
-            }}
-            className="flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-violet-600/30 hover:bg-violet-600/50 border border-violet-400/50 text-white font-['Outfit'] font-black text-xs sm:text-sm active:scale-95 transition shadow-lg shadow-violet-500/20 shrink-0"
-            title="Return to Arcade Library"
-          >
-            <ArrowLeft className="w-4 h-4 text-violet-300 stroke-[3]" />
-            <span>Arcade</span>
-          </button>
-
-          {/* Game Info */}
-          <div className="flex flex-col items-center px-1 min-w-0">
-            <span className="text-[10px] text-amber-400 font-mono font-bold tracking-wider uppercase">
-              🕹️ SOLO RUN
-            </span>
-            <span className="text-xs sm:text-sm font-black text-white font-['Outfit'] tracking-wider truncate max-w-[140px] sm:max-w-none">
-              {game.title}
-            </span>
-          </div>
-
-          {/* Controls: Sound + Avatar */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button
-              onClick={onToggleMute}
-              className={`p-1.5 sm:p-2 rounded-xl border flex items-center gap-1 text-xs font-bold transition shrink-0 ${
-                isMuted
-                  ? 'bg-rose-500/20 border-rose-500/50 text-rose-300'
-                  : 'bg-slate-900 border-white/10 text-slate-300 hover:text-white'
-              }`}
-              title={isMuted ? 'Unmute Sound' : 'Mute Sound'}
-            >
-              {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-            </button>
-
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-violet-500/20 border border-violet-400/50 flex items-center justify-center text-base shadow-sm shrink-0">
-              {p1?.avatarId || '👤'}
-            </div>
-          </div>
-        </div>
-
-        {/* Solo Center Stage */}
+      <div className="w-full max-w-4xl mx-auto flex flex-col items-center px-2 sm:px-4 pt-1">
+        {/* Compact Solo Container (Main Header already renders Arcade return, title & audio toggle) */}
         <div className="w-full flex flex-col items-center justify-center">
           {children}
         </div>
@@ -259,7 +234,7 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
                 </div>
                 <div className="text-xs text-amber-400 font-mono font-bold flex items-center gap-1">
                   <Flame className="w-3.5 h-3.5 fill-current" />
-                  <span>STREAK: 3 WINS</span>
+                  <span>STREAK: {realStreak}</span>
                 </div>
               </div>
             </div>
@@ -274,7 +249,7 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
               </div>
               <div className="p-2 rounded-xl bg-slate-900 border border-white/5">
                 <div className="text-slate-400 text-[10px]">WIN RATE</div>
-                <div className="text-emerald-400 font-black text-sm">74%</div>
+                <div className="text-emerald-400 font-black text-sm">{realWinRate}%</div>
               </div>
             </div>
 
@@ -327,7 +302,12 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
         </div>
 
         {/* CENTER COLUMN: The Active Game Stage (Expanded & Tactile) */}
-        <div className="lg:col-span-8 w-full flex flex-col items-center justify-center min-h-[480px]">
+        <div className="lg:col-span-8 w-full flex flex-col items-center justify-center min-h-[420px]">
+          {incomingOppEmote && (
+            <div className="mb-2 px-4 py-1.5 rounded-full bg-cyan-950/90 border border-cyan-400/60 text-cyan-200 text-xs font-mono font-bold shadow-lg animate-bounce">
+              {p2?.uid === playerUid ? p1?.nickname : p2?.nickname} reacted: <span className="text-lg ml-1">{incomingOppEmote}</span>
+            </div>
+          )}
           <div className="w-full flex flex-col items-center">
             {children}
           </div>

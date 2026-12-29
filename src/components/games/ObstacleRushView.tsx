@@ -4,22 +4,28 @@ import { GameLoop } from '../../engine/core/GameLoop';
 import { CanvasManager } from '../../engine/core/CanvasManager';
 import { JuiceEngine } from '../../engine/core/JuiceEngine';
 import { soundService } from '../../services/sound';
+import { normalizeBotDifficulty, type BotDifficulty } from '../../engine/cyberBotAi';
 import { Zap, ChevronLeft, ChevronRight, ArrowUp, Trophy } from 'lucide-react';
 
 interface ObstacleRushViewProps {
   room: AuthoritativeRoomState<any>;
   playerUid: string;
+  botDifficulty?: BotDifficulty;
   onDispatchAction: (type: string, payload: any) => void;
 }
 
-export const ObstacleRushView: React.FC<ObstacleRushViewProps> = ({ room, playerUid, onDispatchAction }) => {
+export const ObstacleRushView: React.FC<ObstacleRushViewProps> = ({ room, playerUid, botDifficulty, onDispatchAction }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const players = Object.keys(room.players);
   const p1Uid = players[0] || playerUid;
   const p2Uid = players[1] || (p1Uid === 'bot_rival' ? 'player' : 'bot_rival');
   const isHost = room.hostUid === playerUid;
-  const isBotPlaying = Boolean(room.players['bot_rival'] || p2Uid === 'bot_rival');
+  const isBotPlaying = Boolean(room.players['bot_rival'] || p2Uid === 'bot_rival' || p2Uid.startsWith('bot_') || players.length < 2);
+  const effectiveBotDiff = normalizeBotDifficulty(botDifficulty || room.gameConfig?.difficulty);
+  const botDiffRef = useRef<BotDifficulty>(effectiveBotDiff);
+  botDiffRef.current = effectiveBotDiff;
+  const botDashCdRef = useRef<number>(0);
 
   const p1Nickname = room.players[p1Uid]?.nickname || 'Player 1';
   const p2Nickname = room.players[p2Uid]?.nickname || 'CyberBot';
@@ -495,9 +501,12 @@ export const ObstacleRushView: React.FC<ObstacleRushViewProps> = ({ room, player
         }
       }
 
-      // CyberBot AI Runner: Competes naturally, jumps hazards, seeks turbo pads!
+      // Hazard-Aware CyberBot AI: Jumps lasers/bumpers/slime, dodges sweepers, hits pads & deploys Dash!
       const bot = runners.current[p2Uid];
       if (bot && isBotPlaying) {
+        const bDiff = botDiffRef.current;
+        if (botDashCdRef.current > 0) botDashCdRef.current = Math.max(0, botDashCdRef.current - clampedDt);
+
         if (bot.isJumping) {
           bot.jumpTimer -= clampedDt;
           if (bot.jumpTimer <= 0) {
@@ -517,34 +526,71 @@ export const ObstacleRushView: React.FC<ObstacleRushViewProps> = ({ room, player
         bot.knockbackVx *= Math.max(0, 1 - 9 * clampedDt);
         bot.knockbackVy *= Math.max(0, 1 - 9 * clampedDt);
 
-        let botSpeed = 225;
+        let botSpeed = bDiff === 'master' ? 236 : bDiff === 'pro' ? 226 : 206;
 
+        if (bot.dashTimer > 0) {
+          bot.dashTimer -= clampedDt;
+          botSpeed = 425;
+        }
         if (bot.boostTimer > 0) {
           bot.boostTimer -= clampedDt;
-          botSpeed = 380;
+          botSpeed = Math.max(botSpeed, 380);
         }
 
-        // Bot target: seek upcoming turbo pads
+        // Bot seeks Spring Pads & Turbo Pads ahead
         let targetX = 230;
-        const nextPad = turboPads.find((tp) => tp.y < bot.y && tp.y > bot.y - 260);
-        if (nextPad) targetX = nextPad.x + nextPad.w / 2;
+        const nextSpring = springPads.find((sp) => sp.y < bot.y && sp.y > bot.y - 210);
+        const nextPad = turboPads.find((tp) => tp.y < bot.y && tp.y > bot.y - 250);
+        if (nextSpring && bDiff !== 'casual') targetX = nextSpring.x;
+        else if (nextPad) targetX = nextPad.x + nextPad.w / 2;
 
-        // Bot jumps over mud zones & laser gates
-        const upcomingMud = mudZones.find((m) => bot.y <= m.y + m.h + 30 && bot.y >= m.y);
-        const upcomingLaser = laserJumpGates.find((lg) => bot.y <= lg.y + 45 && bot.y >= lg.y - 10);
-        if ((upcomingMud || upcomingLaser) && !bot.isJumping && Math.random() < 0.85) {
+        // Avoid sliding bumpers horizontally or leap cleanly!
+        const upcomingBumper = slidingBumpers.find(
+          (sb) => bot.y >= sb.y - 12 && bot.y <= sb.y + sb.h + 70 && bot.x >= sb.x - 24 && bot.x <= sb.x + sb.w + 24
+        );
+        if (upcomingBumper && bDiff !== 'casual') {
+          if (!bot.isJumping && bot.y <= upcomingBumper.y + upcomingBumper.h + 45) {
+            bot.isJumping = true;
+            bot.jumpTimer = 0.54;
+          } else {
+            targetX = upcomingBumper.x + upcomingBumper.w / 2 > 230 ? TRACK_LEFT + 34 : TRACK_RIGHT - 34;
+          }
+        }
+
+        // Bot jumps over mud zones, laser gates, and rotating sweeper arms
+        const upcomingMud = mudZones.find((m) => bot.y <= m.y + m.h + 24 && bot.y >= m.y);
+        const upcomingLaser = laserJumpGates.find((lg) => bot.y <= lg.y + 42 && bot.y >= lg.y - 10);
+        const nearSweeper = rotatingSweepers.find((rh) => Math.abs(rh.y - bot.y) < 115);
+
+        const jumpAccuracy = bDiff === 'master' ? 0.96 : bDiff === 'pro' ? 0.8 : 0.45;
+        if ((upcomingMud || upcomingLaser) && !bot.isJumping && Math.random() < jumpAccuracy) {
           bot.isJumping = true;
           bot.jumpTimer = 0.54;
         }
-
-        // Bot avoids rotating sweepers
-        const nearSweeper = rotatingSweepers.find((rh) => Math.abs(rh.y - bot.y) < 110);
         if (nearSweeper) {
-          targetX = bot.x > 230 ? TRACK_RIGHT - 36 : TRACK_LEFT + 36;
+          if (bDiff === 'master' && !bot.isJumping && Math.abs(nearSweeper.y - bot.y) < 60) {
+            bot.isJumping = true;
+            bot.jumpTimer = 0.54;
+          }
+          targetX = bot.x > 230 ? TRACK_RIGHT - 32 : TRACK_LEFT + 32;
+        }
+
+        // Master/Pro Bot deploys Dash on clear straightaways or when behind
+        if (bDiff !== 'casual' && botDashCdRef.current <= 0 && !upcomingBumper && !upcomingLaser && !nearSweeper) {
+          botDashCdRef.current = bDiff === 'master' ? 2.4 : 3.2;
+          bot.dashTimer = 0.44;
+        }
+
+        // Spring pad boost for Bot
+        for (const sp of springPads) {
+          if (Math.hypot(bot.x - sp.x, bot.y - sp.y) < sp.r + 14 && !bot.isJumping) {
+            bot.isJumping = true;
+            bot.jumpTimer = 0.72;
+          }
         }
 
         const prevBotX = bot.x;
-        bot.x += (targetX - bot.x) * Math.min(1, 10 * clampedDt) + bot.knockbackVx * clampedDt;
+        bot.x += (targetX - bot.x) * Math.min(1, 11 * clampedDt) + bot.knockbackVx * clampedDt;
         bot.x = Math.max(TRACK_LEFT + 20, Math.min(TRACK_RIGHT - 20, bot.x));
         bot.vx = (bot.x - prevBotX) / clampedDt;
         bot.bankAngle += (Math.max(-0.28, Math.min(0.28, bot.vx * 0.0011)) - bot.bankAngle) * Math.min(1, 14 * clampedDt);
@@ -553,7 +599,6 @@ export const ObstacleRushView: React.FC<ObstacleRushViewProps> = ({ room, player
         bot.y += bot.vy * clampedDt;
         bot.animPhase += clampedDt * (botSpeed / 16);
 
-        // Check Turbo Pads for Bot
         for (const tp of turboPads) {
           if (
             bot.x >= tp.x - 12 &&
@@ -1052,12 +1097,13 @@ export const ObstacleRushView: React.FC<ObstacleRushViewProps> = ({ room, player
 
     return () => {
       loop.stop();
+      canvasMgr.destroy();
       canvas.removeEventListener('pointerdown', handlePointerDown);
       canvas.removeEventListener('pointermove', handlePointerMove);
       canvas.removeEventListener('pointerup', handlePointerUp);
       canvas.removeEventListener('pointercancel', handlePointerUp);
     };
-  }, [p1Uid, p2Uid, isBotPlaying, isHost, p1Nickname, p2Nickname]);
+  }, [p1Uid, p2Uid, isBotPlaying, isHost, p1Nickname, p2Nickname, playerUid]);
 
   return (
     <div className="w-full max-w-md mx-auto flex flex-col items-center select-none gap-2 px-1">
