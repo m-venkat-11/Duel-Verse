@@ -690,9 +690,9 @@ export const NeonCheckersView: React.FC<NeonCheckersViewProps> = ({
   const oppCaptured = gameState?.capturedCounts?.[opponent?.uid || 'bot_rival'] ?? 12 - myPieces;
 
   return (
-    <div className="w-full max-w-[580px] mx-auto flex flex-col items-center select-none gap-2.5 px-1">
+    <div className="w-full max-w-[660px] mx-auto flex flex-col items-center select-none gap-2 px-0.5">
       {/* Checkers Tactical Status Strip */}
-      <div className="w-full console-bezel rounded-2xl p-3 border border-amber-500/35 flex items-center justify-between gap-2 text-xs sm:text-sm font-bold shadow-lg">
+      <div className="w-full console-bezel rounded-2xl p-2.5 sm:p-3 border border-amber-500/35 flex items-center justify-between gap-2 text-xs sm:text-sm font-bold shadow-lg">
         <div className="flex flex-col gap-0.5">
           <div className="flex items-center gap-2">
             <span
@@ -767,7 +767,7 @@ export const NeonCheckersView: React.FC<NeonCheckersViewProps> = ({
       {/* 8x8 Luxury Milled Canvas Arena */}
       <div
         className="rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.92)] border-2 border-amber-500/40 bg-[#04060d] mx-auto cursor-pointer"
-        style={{ width: 'min(100%, 72dvh, 520px)', aspectRatio: '1 / 1' }}
+        style={{ width: 'min(98vw, 76dvh, 620px)', aspectRatio: '1 / 1' }}
       >
         <canvas ref={canvasRef} style={{ touchAction: 'manipulation' }} className="w-full h-full block select-none" />
       </div>

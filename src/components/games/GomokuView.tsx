@@ -281,7 +281,7 @@ export const GomokuView: React.FC<GomokuViewProps> = ({
   }, [N, STEP]);
 
   return (
-    <div className="w-full max-w-[540px] mx-auto flex flex-col items-center select-none gap-2 px-1">
+    <div className="w-full max-w-[660px] mx-auto flex flex-col items-center select-none gap-2 px-0.5">
       <div className="w-full console-bezel rounded-2xl p-3 border border-white/10 flex items-center justify-between gap-2 text-xs sm:text-sm font-bold">
         <div className="flex items-center gap-2">
           <span className={`w-4 h-4 rounded-full border border-white/50 ${myColor === 'amber' ? 'bg-amber-500' : 'bg-cyan-500'}`} />
@@ -312,7 +312,7 @@ export const GomokuView: React.FC<GomokuViewProps> = ({
 
       <div
         className="rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.9)] border-2 border-amber-500/35 bg-[#070a14] mx-auto cursor-pointer"
-        style={{ width: 'min(100%, 72dvh, 500px)', aspectRatio: '1 / 1' }}
+        style={{ width: 'min(98vw, 76dvh, 620px)', aspectRatio: '1 / 1' }}
       >
         <canvas ref={canvasRef} style={{ touchAction: 'manipulation' }} className="w-full h-full block select-none" />
       </div>

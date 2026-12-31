@@ -186,9 +186,11 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
     const getViewWorld = () => {
       const cw = canvasMgr.width || 800;
       const ch = canvasMgr.height || 520;
-      const viewW = Math.max(260, (H * cw) / Math.max(1, ch));
+      const isPortrait = cw < ch;
+      const viewH = isPortrait ? Math.max(520, Math.round((390 * ch) / Math.max(1, cw))) : H;
+      const viewW = Math.max(260, Math.round((viewH * cw) / Math.max(1, ch)));
       const spideyX = Math.round(Math.min(185, viewW * 0.27));
-      return { viewW, spideyX };
+      return { viewW, viewH, spideyX };
     };
 
     let phase: 'ready' | 'playing' | 'gameover' = 'ready';
@@ -217,9 +219,11 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
     const getScrollSpeed = () => BASE_SPEED + Math.min(1.6, currentScore * 0.025);
 
     const spawnObstacle = (xPos: number) => {
-      const minTop = 64;
-      const dynamicGap = Math.max(154, OBSTACLE_GAP - Math.min(26, currentScore * 0.45));
-      const maxTop = H - dynamicGap - 88;
+      const { viewH } = getViewWorld();
+      const minTop = Math.round(viewH * 0.14);
+      const baseGap = viewH > 620 ? 210 : OBSTACLE_GAP;
+      const dynamicGap = Math.max(154, baseGap - Math.min(26, currentScore * 0.45));
+      const maxTop = Math.max(minTop + 40, viewH - dynamicGap - Math.round(viewH * 0.18));
       const topHeight = Math.floor(minTop + Math.random() * (maxTop - minTop));
       const hasReactor = Math.random() < 0.78;
       const reactorY = topHeight + dynamicGap * (0.38 + Math.random() * 0.24);
@@ -239,9 +243,9 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
     };
 
     const resetGame = () => {
-      const { viewW, spideyX } = getViewWorld();
+      const { viewW, viewH, spideyX } = getViewWorld();
       phase = 'playing';
-      spideyY = 250;
+      spideyY = viewH * 0.48;
       spideyVy = FLAP_FORCE * 0.85;
       spideyAngle = -0.25;
       webAnchor = { x: spideyX + 165, y: 24, life: 0.56, maxLife: 0.56 };
@@ -311,7 +315,7 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
 
     const update = (dt: number) => {
       const cdt = Math.min(0.04, dt);
-      const { viewW, spideyX } = getViewWorld();
+      const { viewW, viewH, spideyX } = getViewWorld();
       juice.update(cdt);
       timeElapsed += cdt;
 
@@ -330,7 +334,7 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
       }
 
       if (phase === 'ready') {
-        spideyY = 248 + Math.sin(timeElapsed * 3.1) * 14;
+        spideyY = viewH * 0.48 + Math.sin(timeElapsed * 3.1) * 14;
         spideyAngle = Math.sin(timeElapsed * 3.1) * 0.08 - 0.04;
         spideyVy = Math.cos(timeElapsed * 3.1) * 2.0;
         return;
@@ -351,7 +355,7 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
           spideyY = 24;
           spideyVy = 0;
         }
-        if (spideyY > H - 38) {
+        if (spideyY > viewH - 38) {
           handleCrash();
           return;
         }
@@ -461,7 +465,8 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
     const drawSkyscraperTowerPylon = (
       ctx: CanvasRenderingContext2D,
       obs: TowerObstacle,
-      botY: number
+      botY: number,
+      viewH: number
     ) => {
       const renderBuildingSegment = (yStart: number, segH: number, isTop: boolean) => {
         if (segH <= 0) return;
@@ -542,7 +547,7 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
       };
 
       renderBuildingSegment(0, obs.topHeight, true);
-      renderBuildingSegment(botY, H - botY, false);
+      renderBuildingSegment(botY, viewH - botY, false);
 
       // Animated High-Voltage Plasma Lightning Filament Between Skyscraper Coils
       const midX = obs.x + obs.width / 2;
@@ -571,41 +576,42 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
 
     const render = () => {
       const ctx = canvasMgr.ctx;
-      const { viewW, spideyX } = getViewWorld();
+      const { viewW, viewH, spideyX } = getViewWorld();
       ctx.clearRect(0, 0, canvasMgr.width, canvasMgr.height);
 
       ctx.save();
       ctx.translate(juice.offsetX, juice.offsetY);
 
-      const uniformScale = canvasMgr.height / H;
+      const uniformScale = canvasMgr.height / viewH;
       ctx.scale(uniformScale, uniformScale);
-      ctx.translate(viewW / 2, H / 2);
+      ctx.translate(viewW / 2, viewH / 2);
       ctx.scale(juice.zoom, juice.zoom);
-      ctx.translate(-viewW / 2, -H / 2);
+      ctx.translate(-viewW / 2, -viewH / 2);
 
       // 1. Photorealistic Seamless Looping Parallax NYC Golden-Hour Dusk Skyline Backdrop!
       if (nycBackdrop && nycBackdrop.width > 0) {
-        const tileW = nycBackdrop.width;
-        const scrollX = (skylineOffset * 0.65) % tileW;
-        for (let tile = 0; tile <= 2; tile++) {
+        const bgScale = viewH / H;
+        const tileW = nycBackdrop.width * bgScale;
+        const scrollX = (skylineOffset * 0.65 * bgScale) % tileW;
+        for (let tile = 0; tile <= 3; tile++) {
           const drawX = tile * tileW - scrollX;
           if (drawX > viewW + 4 || drawX + tileW < -4) continue;
-          ctx.drawImage(nycBackdrop, drawX, 0, tileW, H);
+          ctx.drawImage(nycBackdrop, drawX, 0, tileW, viewH);
         }
         // Soft Cinema Atmosphere Fog Veil so foreground towers & Spider-Man pop in crisp 3D depth!
-        const fogGrad = ctx.createLinearGradient(0, 0, 0, H);
+        const fogGrad = ctx.createLinearGradient(0, 0, 0, viewH);
         fogGrad.addColorStop(0, 'rgba(11, 15, 34, 0.34)');
         fogGrad.addColorStop(0.55, 'rgba(24, 18, 42, 0.16)');
         fogGrad.addColorStop(1, 'rgba(7, 10, 22, 0.56)');
         ctx.fillStyle = fogGrad;
-        ctx.fillRect(0, 0, viewW, H);
+        ctx.fillRect(0, 0, viewW, viewH);
       } else {
-        const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, viewH);
         skyGrad.addColorStop(0, '#0f172a');
         skyGrad.addColorStop(0.55, '#431407');
         skyGrad.addColorStop(1, '#f59e0b');
         ctx.fillStyle = skyGrad;
-        ctx.fillRect(0, 0, viewW, H);
+        ctx.fillRect(0, 0, viewW, viewH);
       }
 
       // 2. Patrolling NYPD / Oscorp Searchlight Helicopters in mid-air distance
@@ -647,7 +653,7 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
       // 3. Textured 3D Skyscraper Crane Pylons & Collectible Stark Reactors
       for (const obs of obstacles) {
         const botY = obs.topHeight + obs.gap;
-        drawSkyscraperTowerPylon(ctx, obs, botY);
+        drawSkyscraperTowerPylon(ctx, obs, botY, viewH);
 
         if (obs.hasReactor && !obs.reactorCollected && obs.reactorY) {
           const rx = obs.x + obs.width / 2;
@@ -782,17 +788,17 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
       ctx.restore();
 
       // 6. Elevated Rooftop Bridge Guardrail Foreground
-      const bridgeGrad = ctx.createLinearGradient(0, H - 28, 0, H);
+      const bridgeGrad = ctx.createLinearGradient(0, viewH - 28, 0, viewH);
       bridgeGrad.addColorStop(0, '#0f172a');
       bridgeGrad.addColorStop(1, '#020617');
       ctx.fillStyle = bridgeGrad;
-      ctx.fillRect(0, H - 26, viewW, 26);
+      ctx.fillRect(0, viewH - 26, viewW, 26);
 
       ctx.strokeStyle = 'rgba(251, 146, 60, 0.72)';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.moveTo(0, H - 26);
-      ctx.lineTo(viewW, H - 26);
+      ctx.moveTo(0, viewH - 26);
+      ctx.lineTo(viewW, viewH - 26);
       ctx.stroke();
 
       // Moving Streetlight Glow Nodes along the foreground ledge
@@ -800,22 +806,22 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
       for (let lx = 0; lx < viewW + 120; lx += 120) {
         const px = ((lx - skylineOffset * 3) % (viewW + 120) + viewW + 120) % (viewW + 120) - 60;
         ctx.beginPath();
-        ctx.arc(px, H - 18, 2.5, 0, Math.PI * 2);
+        ctx.arc(px, viewH - 18, 2.5, 0, Math.PI * 2);
         ctx.fill();
       }
 
       // Spider-Sense Red Screen Vignette on Extreme Danger
       if (threatSenseLevel > 0.35 && phase === 'playing') {
-        const vig = ctx.createRadialGradient(viewW / 2, H / 2, viewW * 0.25, viewW / 2, H / 2, viewW * 0.65);
+        const vig = ctx.createRadialGradient(viewW / 2, viewH / 2, viewW * 0.25, viewW / 2, viewH / 2, viewW * 0.65);
         vig.addColorStop(0, 'rgba(239, 68, 68, 0)');
         vig.addColorStop(1, `rgba(239, 68, 68, ${threatSenseLevel * 0.28})`);
         ctx.fillStyle = vig;
-        ctx.fillRect(0, 0, viewW, H);
+        ctx.fillRect(0, 0, viewW, viewH);
       }
 
       // 7. Juice Particles & Flash
       juice.renderParticles(ctx, 1.0);
-      juice.renderFlash(ctx, viewW, H);
+      juice.renderFlash(ctx, viewW, viewH);
 
       ctx.restore();
     };
@@ -841,41 +847,28 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
   }, []);
 
   return (
-    <div ref={containerRef} className="w-full max-w-5xl mx-auto flex-1 min-h-0 flex flex-col items-center justify-center select-none gap-2 px-0.5 sm:px-3">
-      {/* Top Score Strip */}
-      <div className="w-full max-w-[920px] flex items-center justify-between px-3 sm:px-4 py-2 rounded-2xl console-bezel border border-rose-500/30 text-xs font-black shrink-0">
-        <span className="text-rose-400 font-bold flex items-center gap-1.5">
-          <span className="text-base">🕷️</span>
-          <span>MANHATTAN WEB-SWING</span>
+    <div
+      ref={containerRef}
+      onPointerDown={() => handleFlapRef.current()}
+      className="w-full h-full relative overflow-hidden cursor-pointer touch-none select-none bg-slate-950"
+    >
+      <canvas ref={canvasRef} className="w-full h-full block" />
+
+      {/* Floating Score Badge tucked neatly beneath Top HUD */}
+      <div className="absolute top-12 sm:top-14 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex items-center gap-3 px-3.5 py-1 rounded-full bg-black/55 backdrop-blur-md border border-rose-500/35 text-xs font-black shadow-lg whitespace-nowrap">
+        {comboUi > 1 && (
+          <span className="flex items-center gap-1 text-amber-300 animate-pulse">
+            <Zap className="w-3.5 h-3.5 fill-current" />
+            {comboUi}x
+          </span>
+        )}
+        <span className="flex items-center gap-1 text-amber-400">
+          <Trophy className="w-3.5 h-3.5 fill-current" />
+          <span className="tabular-nums">{highScore}</span>
         </span>
-
-        <div className="flex items-center gap-3 sm:gap-5">
-          {comboUi > 1 && (
-            <div className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[11px] animate-pulse">
-              <Zap className="w-3.5 h-3.5 fill-current" />
-              <span>{comboUi}x STREAK</span>
-            </div>
-          )}
-          <div className="flex items-center gap-1.5 text-amber-400">
-            <Trophy className="w-4 h-4 fill-current" />
-            <span className="text-xs sm:text-sm font-['Outfit'] font-black tabular-nums">{highScore}</span>
-          </div>
-          <div className="flex items-center gap-1 text-cyan-400">
-            <span className="text-[10px] sm:text-xs text-slate-400">SCORE</span>
-            <span className="text-lg sm:text-xl font-['Outfit'] font-black tabular-nums text-white">{score}</span>
-          </div>
-        </div>
+        <span className="text-slate-400">&bull;</span>
+        <span className="text-white font-['Outfit'] text-sm tabular-nums">SCORE {score}</span>
       </div>
-
-      {/* Responsive Manhattan Sunset Skyline Stage (Fills Portrait Mobile & Widescreen Desktop!) */}
-      <div
-        onPointerDown={() => handleFlapRef.current()}
-        className="w-full max-w-[920px] flex-1 min-h-[380px] max-h-[74dvh] sm:flex-none sm:h-auto sm:aspect-[800/520] sm:max-h-[72dvh] rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.9)] border-2 border-rose-500/45 cursor-pointer touch-none select-none relative bg-slate-950 mx-auto"
-        style={{
-          boxShadow: '0 0 55px rgba(225, 29, 72, 0.25), 0 25px 70px rgba(0, 0, 0, 0.85)'
-        }}
-      >
-        <canvas ref={canvasRef} className="w-full h-full block" />
 
         {gameStatePhase === 'ready' && (
           <div className="absolute inset-0 bg-black/45 backdrop-blur-[1.5px] flex flex-col items-center justify-center p-6 text-center pointer-events-none">
@@ -926,7 +919,6 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
             </button>
           </div>
         )}
-      </div>
     </div>
   );
 };

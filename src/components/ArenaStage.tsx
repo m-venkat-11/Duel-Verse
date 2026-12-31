@@ -1,5 +1,16 @@
-import React, { useState } from 'react';
-import { Volume2, VolumeX, ArrowLeft, QrCode, Copy, Check, ExternalLink } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  Volume2,
+  VolumeX,
+  ArrowLeft,
+  QrCode,
+  Copy,
+  Check,
+  ExternalLink,
+  Maximize2,
+  Minimize2,
+  SmilePlus
+} from 'lucide-react';
 import type { AuthoritativeRoomState } from '../types/room';
 import type { BotDifficulty } from '../engine/cyberBotAi';
 import { getGameMetadata } from '../config/games';
@@ -27,7 +38,9 @@ const BOT_LABELS: Record<BotDifficulty, string> = {
   master: 'Hard'
 };
 
-// Unique atmospheric background world per game so every game feels like its own real title!
+const FULL_BLEED_IDS = new Set(['hexdrop', 'blockdash', 'tiledash', 'flappyspidey']);
+
+// Unique atmospheric background world per game
 const WORLD_THEMES: Record<string, string> = {
   cyberreversi: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(245, 158, 11, 0.25), rgba(10, 14, 24, 0.97) 74%)',
   codebreaker: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(139, 92, 246, 0.28), rgba(10, 9, 24, 0.97) 74%)',
@@ -74,6 +87,7 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
 
   const isBotPlaying = Boolean(room.players['bot_rival'] || p2?.uid === 'bot_rival');
   const game = getGameMetadata(room.selectedGameId);
+  const isFullBleed = FULL_BLEED_IDS.has(game.id);
   const isSolo =
     game.category === 'solo' ||
     game.id === 'flappyspidey' ||
@@ -84,7 +98,24 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
   const p2Score = p2 ? room.scores[p2.uid] || 0 : 0;
 
   const [activeTaunt, setActiveTaunt] = useState<string | null>(null);
+  const [showEmotesMenu, setShowEmotesMenu] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const toggleFullscreen = () => {
+    soundService.playClick();
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  };
 
   const incomingOppEmote =
     room.lastEmote &&
@@ -103,39 +134,51 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
   const handleSendEmote = (emoji: string) => {
     soundService.playClick();
     setActiveTaunt(emoji);
+    setShowEmotesMenu(false);
     onSendEmote?.(emoji);
     setTimeout(() => setActiveTaunt(null), 1600);
+  };
+
+  const cycleDifficulty = () => {
+    soundService.playClick();
+    const order: BotDifficulty[] = ['casual', 'pro', 'master'];
+    const next = order[(order.indexOf(botDifficulty) + 1) % order.length];
+    onSetBotDifficulty(next);
   };
 
   const worldBg = WORLD_THEMES[game.id] || WORLD_THEMES.tankduel;
 
   return (
     <div
-      className="fixed inset-0 z-30 flex flex-col items-center justify-between overflow-y-auto overflow-x-hidden px-1.5 sm:px-4 py-1.5 sm:py-3"
+      className={`fixed inset-0 z-30 w-screen h-[100dvh] flex flex-col items-center ${
+        isFullBleed
+          ? 'overflow-hidden p-0'
+          : 'overflow-y-auto overflow-x-hidden px-1 sm:px-4 pt-12 sm:pt-14 pb-2'
+      }`}
       style={{ background: worldBg }}
     >
-      {/* SLIM FLOATING IN-GAME HUD (Zero dashboard feel!) */}
-      <div className="w-full max-w-[1400px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 sm:gap-2 shrink-0 z-20">
+      {/* FLOATING SINGLE-ROW HUD (Leaves 100% of screen free on Full-Bleed worlds & Portrait Mobile!) */}
+      <div className="fixed top-0 inset-x-0 z-40 px-2 sm:px-4 pt-1.5 sm:pt-2.5 flex items-center justify-between gap-1.5 pointer-events-none">
         {/* Left: Minimal Exit + Room Code */}
-        <div className="flex items-center gap-1.5 shrink-0 order-1">
+        <div className="flex items-center gap-1.5 shrink-0 pointer-events-auto">
           <button
             type="button"
             onClick={() => {
               soundService.playClick();
               onLeaveRoom();
             }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/55 hover:bg-black/75 backdrop-blur-md border border-white/15 text-white font-['Outfit'] font-bold text-xs active:scale-95 transition cursor-pointer shadow-lg"
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/15 text-white font-['Outfit'] font-bold text-xs active:scale-95 transition cursor-pointer shadow-lg"
             title="Exit to Games"
           >
             <ArrowLeft className="w-3.5 h-3.5 stroke-[2.8]" />
-            <span className="hidden min-[400px]:inline">Exit</span>
+            <span className="hidden min-[420px]:inline">Exit</span>
           </button>
 
           {!isSolo && !isBotPlaying && (
             <button
               type="button"
               onClick={handleCopyCode}
-              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-cyan-400/35 hover:border-cyan-300 text-[11px] font-mono font-bold text-cyan-200 transition cursor-pointer shadow-lg"
+              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-md border border-cyan-400/35 hover:border-cyan-300 text-[11px] font-mono font-bold text-cyan-200 transition cursor-pointer shadow-lg"
               title="Copy room code"
             >
               <span>{room.roomId}</span>
@@ -146,77 +189,94 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
 
         {/* Center: Floating Esports VS Scoreboard Pill */}
         {isSolo ? (
-          <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 shadow-lg order-2">
+          <div className="flex items-center gap-2 px-3.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/15 shadow-lg pointer-events-auto">
             <span className="font-['Outfit'] font-black text-xs sm:text-sm text-white tracking-wide">
               {game.title}
             </span>
           </div>
         ) : (
-          <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-1.5 rounded-full bg-black/60 backdrop-blur-md border border-white/15 shadow-xl order-2 shrink-0">
-            <div className="flex items-center gap-1.5">
-              <span className="text-base sm:text-lg leading-none">{p1?.avatarId || '👤'}</span>
+          <div className="flex items-center gap-1.5 sm:gap-3 px-2.5 sm:px-4 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15 shadow-xl shrink-0 pointer-events-auto">
+            <div className="flex items-center gap-1">
+              <span className="text-sm sm:text-lg leading-none">{p1?.avatarId || '👤'}</span>
               <span className="hidden md:inline text-xs font-['Outfit'] font-black text-amber-300 max-w-[85px] truncate">
                 {p1?.uid === playerUid ? 'YOU' : p1?.nickname || 'P1'}
               </span>
-              <span className="min-w-[26px] text-center px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 font-['Outfit'] font-black text-sm leading-tight tabular-nums shadow">
+              <span className="min-w-[22px] text-center px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 font-['Outfit'] font-black text-xs sm:text-sm leading-tight tabular-nums shadow">
                 {p1Score}
               </span>
             </div>
 
-            <div className="px-1.5 text-center shrink-0">
-              <span className="text-[11px] font-['Outfit'] font-black text-white/80 tracking-wider">
-                R{room.currentRound}/{room.maxRounds}
-              </span>
-            </div>
+            <span className="text-[10px] sm:text-[11px] font-['Outfit'] font-black text-white/80 tracking-wider px-0.5">
+              R{room.currentRound}/{room.maxRounds}
+            </span>
 
-            <div className="flex items-center gap-1.5">
-              <span className="min-w-[26px] text-center px-2 py-0.5 rounded-full bg-cyan-400 text-slate-950 font-['Outfit'] font-black text-sm leading-tight tabular-nums shadow">
+            <div className="flex items-center gap-1">
+              <span className="min-w-[22px] text-center px-1.5 sm:px-2 py-0.5 rounded-full bg-cyan-400 text-slate-950 font-['Outfit'] font-black text-xs sm:text-sm leading-tight tabular-nums shadow">
                 {p2Score}
               </span>
               <span className="hidden md:inline text-xs font-['Outfit'] font-black text-cyan-300 max-w-[85px] truncate">
                 {p2?.uid === playerUid ? 'YOU' : isBotPlaying ? 'BOT' : p2?.nickname || 'P2'}
               </span>
-              <span className="text-base sm:text-lg leading-none">{p2?.avatarId || '🤖'}</span>
+              <span className="text-sm sm:text-lg leading-none">{p2?.avatarId || '🤖'}</span>
             </div>
           </div>
         )}
 
-        {/* Right: Difficulty + Mute + Quick Reactions (Desktop) */}
-        <div className="flex items-center gap-1.5 shrink-0 order-3">
+        {/* Right: Single-Row Compact Skill + Reactions + Fullscreen + Mute */}
+        <div className="flex items-center gap-1 shrink-0 pointer-events-auto relative">
           {!isSolo && isBotPlaying && (
-            <div className="hidden sm:flex items-center gap-0.5 p-0.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 shadow-lg">
-              {(['casual', 'pro', 'master'] as BotDifficulty[]).map((diff) => (
-                <button
-                  key={diff}
-                  type="button"
-                  onClick={() => {
-                    soundService.playClick();
-                    onSetBotDifficulty(diff);
-                  }}
-                  className={`px-2.5 py-1 rounded-full text-[10px] font-['Outfit'] font-black transition cursor-pointer ${
-                    botDifficulty === diff
-                      ? diff === 'master'
-                        ? 'bg-rose-500 text-white shadow'
-                        : diff === 'pro'
-                        ? 'bg-amber-400 text-slate-950 shadow'
-                        : 'bg-emerald-400 text-slate-950 shadow'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  {BOT_LABELS[diff]}
-                </button>
-              ))}
-            </div>
+            <>
+              {/* Desktop 3-pill selector */}
+              <div className="hidden sm:flex items-center gap-0.5 p-0.5 rounded-full bg-black/60 backdrop-blur-md border border-white/15 shadow-lg">
+                {(['casual', 'pro', 'master'] as BotDifficulty[]).map((diff) => (
+                  <button
+                    key={diff}
+                    type="button"
+                    onClick={() => {
+                      soundService.playClick();
+                      onSetBotDifficulty(diff);
+                    }}
+                    className={`px-2 py-1 rounded-full text-[10px] font-['Outfit'] font-black transition cursor-pointer ${
+                      botDifficulty === diff
+                        ? diff === 'master'
+                          ? 'bg-rose-500 text-white shadow'
+                          : diff === 'pro'
+                          ? 'bg-amber-400 text-slate-950 shadow'
+                          : 'bg-emerald-400 text-slate-950 shadow'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {BOT_LABELS[diff]}
+                  </button>
+                ))}
+              </div>
+
+              {/* Mobile single compact tap-to-cycle badge (saves full second header row!) */}
+              <button
+                type="button"
+                onClick={cycleDifficulty}
+                className={`sm:hidden px-2 py-1 rounded-full text-[10px] font-['Outfit'] font-black border shadow cursor-pointer ${
+                  botDifficulty === 'master'
+                    ? 'bg-rose-500 border-rose-300 text-white'
+                    : botDifficulty === 'pro'
+                    ? 'bg-amber-400 border-yellow-200 text-slate-950'
+                    : 'bg-emerald-400 border-emerald-200 text-slate-950'
+                }`}
+                title="Tap to change Bot skill"
+              >
+                {BOT_LABELS[botDifficulty]}
+              </button>
+            </>
           )}
 
           {!isSolo && !isBotPlaying && onShowQR && (
             <button
               type="button"
               onClick={onShowQR}
-              className="w-8 h-8 rounded-full bg-black/55 border border-white/15 hover:border-cyan-400 text-cyan-300 flex items-center justify-center transition cursor-pointer shadow-lg"
+              className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-black/60 border border-white/15 hover:border-cyan-400 text-cyan-300 flex items-center justify-center transition cursor-pointer shadow-lg"
               title="Show QR Code"
             >
-              <QrCode className="w-4 h-4" />
+              <QrCode className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
           )}
 
@@ -224,91 +284,82 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
             <button
               type="button"
               onClick={onOpenTestWindow}
-              className="hidden md:flex w-8 h-8 rounded-full bg-black/55 border border-white/15 hover:border-cyan-400 text-cyan-300 items-center justify-center transition cursor-pointer shadow-lg"
+              className="hidden md:flex w-8 h-8 rounded-full bg-black/60 border border-white/15 hover:border-cyan-400 text-cyan-300 items-center justify-center transition cursor-pointer shadow-lg"
               title="Open 2nd Test Window"
             >
               <ExternalLink className="w-3.5 h-3.5" />
             </button>
           )}
 
+          {!isSolo && (
+            <button
+              type="button"
+              onClick={() => setShowEmotesMenu((p) => !p)}
+              className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-amber-300 hover:bg-black/80 flex items-center justify-center transition cursor-pointer shadow-lg"
+              title="Send Reaction"
+            >
+              {activeTaunt ? <span className="text-sm">{activeTaunt}</span> : <SmilePlus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-white hover:bg-black/80 flex items-center justify-center transition cursor-pointer shadow-lg"
+            title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+          >
+            {isFullscreen ? (
+              <Minimize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            ) : (
+              <Maximize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            )}
+          </button>
+
           <button
             type="button"
             onClick={onToggleMute}
-            className={`w-8 h-8 rounded-full backdrop-blur-md border flex items-center justify-center transition cursor-pointer shadow-lg ${
+            className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full backdrop-blur-md border flex items-center justify-center transition cursor-pointer shadow-lg ${
               isMuted
                 ? 'bg-rose-500/80 border-rose-300 text-white'
-                : 'bg-black/55 border-white/15 text-white hover:bg-black/75'
+                : 'bg-black/60 border-white/15 text-white hover:bg-black/80'
             }`}
             title={isMuted ? 'Turn Sound On' : 'Mute Sound'}
           >
-            {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            {isMuted ? <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
           </button>
-        </div>
 
-        {/* Mobile-only ultra-slim skill bar */}
-        {!isSolo && isBotPlaying && (
-          <div className="flex sm:hidden w-full order-4 items-center justify-center gap-1.5">
-            <div className="flex items-center gap-0.5 p-0.5 rounded-full bg-black/55 border border-white/15">
-              {(['casual', 'pro', 'master'] as BotDifficulty[]).map((diff) => (
+          {showEmotesMenu && !isSolo && (
+            <div className="absolute right-0 top-10 flex items-center gap-1 p-1.5 rounded-2xl bg-black/85 backdrop-blur-md border border-white/15 shadow-2xl">
+              {['🔥', '😎', '👍', '😂', '💥'].map((emoji) => (
                 <button
-                  key={diff}
+                  key={emoji}
                   type="button"
-                  onClick={() => {
-                    soundService.playClick();
-                    onSetBotDifficulty(diff);
-                  }}
-                  className={`px-3 py-1 rounded-full text-[10px] font-['Outfit'] font-black transition cursor-pointer ${
-                    botDifficulty === diff
-                      ? diff === 'master'
-                        ? 'bg-rose-500 text-white'
-                        : diff === 'pro'
-                        ? 'bg-amber-400 text-slate-950'
-                        : 'bg-emerald-400 text-slate-950'
-                      : 'text-slate-300'
-                  }`}
+                  onClick={() => handleSendEmote(emoji)}
+                  className="w-8 h-8 rounded-xl hover:bg-white/15 flex items-center justify-center text-base active:scale-90 transition cursor-pointer"
+                  aria-label={`Send ${emoji}`}
                 >
-                  {BOT_LABELS[diff]}
+                  {emoji}
                 </button>
               ))}
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Incoming Reaction Pop */}
       {incomingOppEmote && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-40 px-4 py-1.5 rounded-full bg-black/80 border border-cyan-400/70 text-white text-sm font-black shadow-2xl animate-bounce pointer-events-none">
+        <div className="fixed top-14 left-1/2 -translate-x-1/2 z-40 px-4 py-1.5 rounded-full bg-black/80 border border-cyan-400/70 text-white text-sm font-black shadow-2xl animate-bounce pointer-events-none">
           {p2?.uid === playerUid ? p1?.nickname : isBotPlaying ? 'BOT' : p2?.nickname}{' '}
           <span className="text-lg ml-1">{incomingOppEmote}</span>
         </div>
       )}
 
-      {/* FULL-SCREEN, UNINTERRUPTED GAME ARENA */}
-      <div className="w-full max-w-[1400px] flex-1 min-h-0 flex flex-col items-center justify-center py-1 sm:py-2">
-        <div className="w-full flex-1 min-h-0 flex flex-col items-center justify-center">
+      {/* GAME STAGE: 100% Full-Bleed for 3D / Spidey OR Clean Full-Height Viewport for Boards */}
+      {isFullBleed ? (
+        <div className="w-full h-full relative">{children}</div>
+      ) : (
+        <div className="w-full max-w-[1400px] flex-1 min-h-0 flex flex-col items-center justify-center">
           {children}
-        </div>
-      </div>
-
-      {/* TINY FLOATING REACTION PILL (Zero chunky website footer!) */}
-      {!isSolo && (
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/45 backdrop-blur-md border border-white/10 shrink-0 shadow-lg">
-          {activeTaunt && (
-            <span className="text-[11px] font-bold text-amber-300 px-1.5 animate-pulse">
-              {activeTaunt}
-            </span>
-          )}
-          {['🔥', '😎', '👍', '😂', '💥'].map((emoji) => (
-            <button
-              key={emoji}
-              type="button"
-              onClick={() => handleSendEmote(emoji)}
-              className="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center text-sm hover:scale-125 active:scale-95 transition cursor-pointer"
-              aria-label={`Send ${emoji}`}
-            >
-              {emoji}
-            </button>
-          ))}
         </div>
       )}
     </div>

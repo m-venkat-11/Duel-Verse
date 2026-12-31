@@ -599,48 +599,37 @@ export const TileDashView: React.FC<TileDashViewProps> = ({
   }, [p1Uid, p2Uid, playerUid, oppUid, oppName, isHost, isBotPlaying]);
 
   return (
-    <div className="w-full max-w-[820px] mx-auto flex-1 min-h-0 flex flex-col items-center justify-center select-none gap-1.5 sm:gap-2 px-0.5 sm:px-1">
-      {/* Bridge Progress & Proven Tiles Strip */}
-      <div className="w-full console-bezel rounded-2xl px-3 sm:px-4 py-2 border border-emerald-500/35 flex items-center justify-between gap-2 text-xs font-bold shrink-0">
-        <div className="text-amber-300 font-black">PROGRESS: {myProgressUi}%</div>
+    <div className="w-full h-full relative overflow-hidden select-none touch-none bg-[#111538]">
+      <canvas ref={canvasRef} className="w-full h-full block select-none" />
 
-        <div className="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 font-mono text-[11px]">
-          {discoveredUi} SAFE
+      {/* Compact Floating Bridge Progress Pill */}
+      <div className="absolute top-12 sm:top-14 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex items-center gap-2 sm:gap-4 px-3.5 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-emerald-400/35 text-[11px] sm:text-xs font-bold shadow-lg whitespace-nowrap">
+        <span className="text-amber-300 font-black">PROGRESS {myProgressUi}%</span>
+        <span className="text-slate-400">&bull;</span>
+        <span className="text-emerald-200 font-mono">{discoveredUi} SAFE</span>
+        <span className="text-slate-400">&bull;</span>
+        <span className="text-cyan-300 font-black">👑 FIRST TO 3</span>
+      </div>
+
+      {gameState?.roundWinner && (
+        <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 z-30 py-4 bg-black/75 backdrop-blur-sm text-center pointer-events-none">
+          <span className="font-['Outfit'] font-black text-2xl sm:text-3xl text-emerald-300">
+            {gameState.roundWinner === playerUid ? '👑 CROWN CLAIMED! +1 POINT' : `🤖 ${oppName.toUpperCase()} GRABBED CROWN`}
+          </span>
         </div>
+      )}
 
-        <div className="text-cyan-300 font-black">👑 FIRST TO 3</div>
-      </div>
-
-      {/* True WebGL 3D Tip-Toe Bridge Arena — fills portrait mobile height cleanly */}
-      <div
-        className="relative w-full flex-1 min-h-[360px] max-h-[68dvh] sm:flex-none sm:h-auto sm:aspect-[680/540] sm:max-h-[70dvh] sm:max-w-[740px] rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.92)] border-2 border-emerald-500/45 bg-[#111538] mx-auto touch-none"
-      >
-        <canvas ref={canvasRef} className="w-full h-full block select-none" />
-
-        {gameState?.roundWinner && (
-          <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 z-30 py-4 bg-black/75 backdrop-blur-sm text-center pointer-events-none">
-            <span className="font-['Outfit'] font-black text-2xl sm:text-3xl text-emerald-300">
-              {gameState.roundWinner === playerUid ? '👑 CROWN CLAIMED! +1 POINT' : `🤖 ${oppName.toUpperCase()} GRABBED CROWN`}
-            </span>
-          </div>
-        )}
-
-        <StumbleTouchControls
-          accent="emerald"
-          actionLabel="JUMP / DIVE"
-          onVectorChange={(dx, dy) => {
-            inputRef.current.dx = dx;
-            inputRef.current.dy = dy;
-          }}
-          onActionPress={() => {
-            inputRef.current.jumpQueued = true;
-          }}
-        />
-      </div>
-
-      <p className="text-[11px] font-mono text-slate-400 text-center">
-        3D Sky Bridge &bull; Step carefully to reveal Safe Steel tiles, avoid Trap Glass &amp; dive onto the Golden Crown!
-      </p>
+      <StumbleTouchControls
+        accent="emerald"
+        actionLabel="JUMP / DIVE"
+        onVectorChange={(dx, dy) => {
+          inputRef.current.dx = dx;
+          inputRef.current.dy = dy;
+        }}
+        onActionPress={() => {
+          inputRef.current.jumpQueued = true;
+        }}
+      />
     </div>
   );
 };

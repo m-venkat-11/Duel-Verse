@@ -475,7 +475,7 @@ export const CyberReversiView: React.FC<CyberReversiViewProps> = ({
   }, []);
 
   return (
-    <div className="w-full max-w-[540px] mx-auto flex flex-col items-center select-none gap-2 px-1">
+    <div className="w-full max-w-[660px] mx-auto flex flex-col items-center select-none gap-2 px-0.5">
       {/* Clear Visual Territory Bar */}
       <div className="w-full console-bezel rounded-2xl p-3 border border-white/10 flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2 text-xs sm:text-sm font-bold">
@@ -562,7 +562,7 @@ export const CyberReversiView: React.FC<CyberReversiViewProps> = ({
       {/* 60 FPS Canvas Board */}
       <div
         className="rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.9)] border-2 border-amber-500/35 bg-[#03090f] mx-auto cursor-pointer"
-        style={{ width: 'min(100%, 72dvh, 500px)', aspectRatio: '1 / 1' }}
+        style={{ width: 'min(98vw, 76dvh, 620px)', aspectRatio: '1 / 1' }}
       >
         <canvas
           ref={canvasRef}

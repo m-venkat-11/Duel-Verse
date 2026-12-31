@@ -592,57 +592,38 @@ export const HexDropView: React.FC<HexDropViewProps> = ({
   }, [p1Uid, p2Uid, playerUid, oppUid, oppName, isHost, isBotPlaying]);
 
   return (
-    <div className="w-full max-w-[820px] mx-auto flex-1 min-h-0 flex flex-col items-center justify-center select-none gap-1.5 sm:gap-2 px-0.5 sm:px-1">
-      {/* 3D Stumble HUD Strip */}
-      <div className="w-full console-bezel rounded-2xl px-3 sm:px-4 py-2 border border-amber-500/35 flex items-center justify-between gap-2 text-xs font-bold shrink-0">
-        <div className="flex items-center gap-2">
-          <span className="w-3.5 h-3.5 rounded-full bg-amber-400 shadow" />
-          <span className="text-amber-300 font-black">TIER {myLayerUi}/3</span>
-        </div>
+    <div className="w-full h-full relative overflow-hidden select-none touch-none bg-[#160d30]">
+      <canvas ref={canvasRef} className="w-full h-full block select-none" />
 
-        <div className="px-3 py-1 rounded-full bg-violet-500/20 border border-violet-400/50 text-violet-200 font-mono text-[11px]">
-          {tilesLeftUi} 3D HEXES LEFT
-        </div>
+      {/* Compact Floating Telemetry Pill tucked cleanly beneath top HUD */}
+      <div className="absolute top-12 sm:top-14 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex items-center gap-2 sm:gap-4 px-3.5 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-amber-400/35 text-[11px] sm:text-xs font-bold shadow-lg whitespace-nowrap">
+        <span className="text-amber-300 font-black">TIER {myLayerUi}/3</span>
+        <span className="text-slate-400">&bull;</span>
+        <span className="text-violet-200 font-mono">{tilesLeftUi} HEXES</span>
+        <span className="text-slate-400">&bull;</span>
+        <span className="text-cyan-300 font-black">{oppName}: T{oppLayerUi}</span>
+      </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-cyan-300 font-black">
-            {oppName}: T{oppLayerUi}/3
+      {gameState?.roundWinner && (
+        <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 z-30 py-4 bg-black/75 backdrop-blur-sm text-center pointer-events-none">
+          <span className="font-['Outfit'] font-black text-2xl sm:text-3xl text-amber-300">
+            {gameState.roundWinner === playerUid ? '🏆 ROUND VICTORY! +1 CROWN' : `🤖 ${oppName.toUpperCase()} SURVIVED!`}
           </span>
-          <span className="w-3.5 h-3.5 rounded-full bg-cyan-400 shadow" />
         </div>
-      </div>
+      )}
 
-      {/* True WebGL 3D Hex-A-Drop Viewport — expands cleanly on mobile portrait & widescreen desktop */}
-      <div
-        className="relative w-full flex-1 min-h-[360px] max-h-[68dvh] sm:flex-none sm:h-auto sm:aspect-[680/540] sm:max-h-[70dvh] sm:max-w-[740px] rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.92)] border-2 border-amber-500/45 bg-[#160d30] mx-auto touch-none"
-      >
-        <canvas ref={canvasRef} className="w-full h-full block select-none" />
-
-        {gameState?.roundWinner && (
-          <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 z-30 py-4 bg-black/75 backdrop-blur-sm text-center pointer-events-none">
-            <span className="font-['Outfit'] font-black text-2xl sm:text-3xl text-amber-300">
-              {gameState.roundWinner === playerUid ? '🏆 ROUND VICTORY! +1 CROWN' : `🤖 ${oppName.toUpperCase()} SURVIVED!`}
-            </span>
-          </div>
-        )}
-
-        <StumbleTouchControls
-          accent="amber"
-          actionLabel="JUMP / DIVE"
-          actionReady={diveReadyUi}
-          onVectorChange={(dx, dy) => {
-            inputRef.current.dx = dx;
-            inputRef.current.dy = dy;
-          }}
-          onActionPress={() => {
-            inputRef.current.jumpQueued = true;
-          }}
-        />
-      </div>
-
-      <p className="text-[11px] font-mono text-slate-400 text-center">
-        3D Chase Arena &bull; WASD / Virtual Stick to sprint &bull; Space or <span className="text-amber-300 font-bold">JUMP / DIVE</span> to leap gaps across 3 floors!
-      </p>
+      <StumbleTouchControls
+        accent="amber"
+        actionLabel="JUMP / DIVE"
+        actionReady={diveReadyUi}
+        onVectorChange={(dx, dy) => {
+          inputRef.current.dx = dx;
+          inputRef.current.dy = dy;
+        }}
+        onActionPress={() => {
+          inputRef.current.jumpQueued = true;
+        }}
+      />
     </div>
   );
 };

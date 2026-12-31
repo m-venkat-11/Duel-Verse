@@ -691,54 +691,35 @@ export const BlockDashView: React.FC<BlockDashViewProps> = ({
   }, [p1Uid, p2Uid, playerUid, oppUid, oppName, isHost, isBotPlaying]);
 
   return (
-    <div className="w-full max-w-[820px] mx-auto flex-1 min-h-0 flex flex-col items-center justify-center select-none gap-1.5 sm:gap-2 px-0.5 sm:px-1">
-      {/* Shield Hearts & Escalating Wave HUD */}
-      <div className="w-full console-bezel rounded-2xl px-3 sm:px-4 py-2 border border-cyan-500/35 flex items-center justify-between gap-2 text-xs font-bold shrink-0">
-        <div className="flex items-center gap-1.5">
-          <span className="text-amber-300 font-black">YOU</span>
-          <span className="text-base tracking-tight">{'❤️'.repeat(myLivesUi)}{'🖤'.repeat(Math.max(0, 3 - myLivesUi))}</span>
-        </div>
+    <div className="w-full h-full relative overflow-hidden select-none touch-none bg-[#0f1733]">
+      <canvas ref={canvasRef} className="w-full h-full block select-none" />
 
-        <div className="px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/50 text-rose-200 font-mono text-[11px] font-black">
-          WAVE {waveUi}
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <span className="text-base tracking-tight">{'❤️'.repeat(oppLivesUi)}{'🖤'.repeat(Math.max(0, 3 - oppLivesUi))}</span>
-          <span className="text-cyan-300 font-black truncate max-w-[80px]">{oppName}</span>
-        </div>
+      {/* Compact Floating Wave & Hearts Pill tucked cleanly beneath top HUD */}
+      <div className="absolute top-12 sm:top-14 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex items-center gap-2 sm:gap-3 px-3.5 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-cyan-400/35 text-[11px] sm:text-xs font-bold shadow-lg whitespace-nowrap">
+        <span className="tracking-tight">{'❤️'.repeat(myLivesUi)}{'🖤'.repeat(Math.max(0, 3 - myLivesUi))}</span>
+        <span className="px-2 py-0.5 rounded-full bg-rose-500/30 text-rose-200 font-mono font-black">WAVE {waveUi}</span>
+        <span className="tracking-tight">{'❤️'.repeat(oppLivesUi)}{'🖤'.repeat(Math.max(0, 3 - oppLivesUi))}</span>
       </div>
 
-      {/* True WebGL 3D Block Dash Viewport — fills portrait mobile height cleanly */}
-      <div
-        className="relative w-full flex-1 min-h-[360px] max-h-[68dvh] sm:flex-none sm:h-auto sm:aspect-[680/540] sm:max-h-[70dvh] sm:max-w-[740px] rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.92)] border-2 border-cyan-500/45 bg-[#0f1733] mx-auto touch-none"
-      >
-        <canvas ref={canvasRef} className="w-full h-full block select-none" />
+      {gameState?.roundWinner && (
+        <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 z-30 py-4 bg-black/75 backdrop-blur-sm text-center pointer-events-none">
+          <span className="font-['Outfit'] font-black text-2xl sm:text-3xl text-cyan-300">
+            {gameState.roundWinner === playerUid ? '🏆 BLOCK MASTER! +1 CROWN' : `🤖 ${oppName.toUpperCase()} WINS ROUND`}
+          </span>
+        </div>
+      )}
 
-        {gameState?.roundWinner && (
-          <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 z-30 py-4 bg-black/75 backdrop-blur-sm text-center pointer-events-none">
-            <span className="font-['Outfit'] font-black text-2xl sm:text-3xl text-cyan-300">
-              {gameState.roundWinner === playerUid ? '🏆 BLOCK MASTER! +1 CROWN' : `🤖 ${oppName.toUpperCase()} WINS ROUND`}
-            </span>
-          </div>
-        )}
-
-        <StumbleTouchControls
-          accent="cyan"
-          actionLabel="JUMP / SMASH"
-          onVectorChange={(dx, dy) => {
-            inputRef.current.dx = dx;
-            inputRef.current.dy = dy;
-          }}
-          onActionPress={() => {
-            inputRef.current.actionQueued = true;
-          }}
-        />
-      </div>
-
-      <p className="text-[11px] font-mono text-slate-400 text-center">
-        3D Sky-Track &bull; Dodge walls &amp; plasma lasers &bull; Press Space or <span className="text-cyan-300 font-bold">JUMP / SMASH</span> to shatter cracked cyan blocks!
-      </p>
+      <StumbleTouchControls
+        accent="cyan"
+        actionLabel="JUMP / SMASH"
+        onVectorChange={(dx, dy) => {
+          inputRef.current.dx = dx;
+          inputRef.current.dy = dy;
+        }}
+        onActionPress={() => {
+          inputRef.current.actionQueued = true;
+        }}
+      />
     </div>
   );
 };
