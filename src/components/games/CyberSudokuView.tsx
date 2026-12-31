@@ -259,7 +259,7 @@ export const CyberSudokuView: React.FC<CyberSudokuViewProps> = ({ onDispatchActi
           gameState.size === 6 ? 'grid-cols-6 grid-rows-6' : 'grid-cols-9 grid-rows-9'
         } gap-[2px] relative overflow-hidden`}
         style={{
-          width: 'min(100%, 56dvh, 520px)',
+          width: 'min(100%, 66dvh, 520px)',
           aspectRatio: '1 / 1',
           boxShadow: '0 0 50px rgba(6, 182, 212, 0.25), inset 0 2px 6px rgba(255, 255, 255, 0.08)'
         }}

@@ -429,10 +429,25 @@ export function createStumbleScene(
     const w = Math.max(100, parent.clientWidth);
     const h = Math.max(100, parent.clientHeight);
     renderer.setSize(w, h, false);
-    camera.aspect = w / h;
+    const aspect = w / h;
+    camera.aspect = aspect;
+    // Preserve full horizontal field-of-view on tall portrait mobile screens
+    if (aspect < 1) {
+      const baseHalf = THREE.MathUtils.degToRad(48 / 2);
+      const vertHalf = Math.atan(Math.tan(baseHalf) / Math.max(0.58, aspect));
+      camera.fov = Math.min(76, THREE.MathUtils.radToDeg(vertHalf * 2));
+    } else {
+      camera.fov = 48;
+    }
     camera.updateProjectionMatrix();
   };
   resize();
+
+  let resizeObs: ResizeObserver | null = null;
+  if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
+    resizeObs = new ResizeObserver(() => resize());
+    resizeObs.observe(canvas.parentElement);
+  }
 
   return {
     renderer,
@@ -443,6 +458,10 @@ export function createStumbleScene(
     updateBackdrop: backdrop.update,
     resize,
     dispose: () => {
+      if (resizeObs) {
+        resizeObs.disconnect();
+        resizeObs = null;
+      }
       vfx.dispose();
       renderer.dispose();
     }

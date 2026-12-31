@@ -130,7 +130,7 @@ export const TicTacToeView: React.FC<TicTacToeViewProps> = ({
       <div
         className="mx-auto p-3.5 sm:p-5 rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 border-2 border-violet-500/40 shadow-2xl grid grid-cols-3 gap-3 sm:gap-4 relative"
         style={{
-          width: 'min(100%, 56dvh, 470px)',
+          width: 'min(100%, 72dvh, 470px)',
           aspectRatio: '1 / 1',
           boxShadow: '0 0 50px rgba(139,92,246,0.22), 0 24px 65px rgba(0,0,0,0.75)'
         }}

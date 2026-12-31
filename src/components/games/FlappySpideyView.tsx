@@ -176,14 +176,20 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
       nycBackdrop = off;
     };
 
-    const W = 800;
     const H = 520;
-    const SPIDEY_X = 185;
     const HITBOX_RADIUS = 11;
     const GRAVITY = 0.22;
     const FLAP_FORCE = -5.5;
     const BASE_SPEED = 2.55;
     const OBSTACLE_GAP = 184;
+
+    const getViewWorld = () => {
+      const cw = canvasMgr.width || 800;
+      const ch = canvasMgr.height || 520;
+      const viewW = Math.max(260, (H * cw) / Math.max(1, ch));
+      const spideyX = Math.round(Math.min(185, viewW * 0.27));
+      return { viewW, spideyX };
+    };
 
     let phase: 'ready' | 'playing' | 'gameover' = 'ready';
     let spideyY = 250;
@@ -233,11 +239,12 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
     };
 
     const resetGame = () => {
+      const { viewW, spideyX } = getViewWorld();
       phase = 'playing';
       spideyY = 250;
       spideyVy = FLAP_FORCE * 0.85;
       spideyAngle = -0.25;
-      webAnchor = { x: SPIDEY_X + 165, y: 24, life: 0.34, maxLife: 0.34 };
+      webAnchor = { x: spideyX + 165, y: 24, life: 0.56, maxLife: 0.56 };
       currentScore = 0;
       reactorStreak = 0;
       threatSenseLevel = 0;
@@ -246,9 +253,9 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
       obstacles = [];
       speedRibbons.length = 0;
       setGameStatePhase('playing');
-      spawnObstacle(650);
-      spawnObstacle(995);
-      spawnObstacle(1340);
+      spawnObstacle(Math.max(viewW + 80, spideyX + 340));
+      spawnObstacle(Math.max(viewW + 415, spideyX + 675));
+      spawnObstacle(Math.max(viewW + 750, spideyX + 1010));
       soundService.playCountdown(0);
     };
 
@@ -257,11 +264,12 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
         resetGame();
         return;
       }
+      const { spideyX } = getViewWorld();
 
       spideyVy = FLAP_FORCE;
       spideyAngle = -0.28;
       webAnchor = {
-        x: SPIDEY_X + 185,
+        x: spideyX + 185,
         y: Math.max(14, spideyY - 240),
         life: 0.56,
         maxLife: 0.56
@@ -270,7 +278,7 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
       // Emit velocity slipstream wind ribbons from Spider-Man
       for (let r = 0; r < 4; r++) {
         speedRibbons.push({
-          x: SPIDEY_X - 24 + (Math.random() - 0.5) * 18,
+          x: spideyX - 24 + (Math.random() - 0.5) * 18,
           y: spideyY + (Math.random() - 0.5) * 28,
           len: 28 + Math.random() * 34,
           alpha: 0.65
@@ -278,8 +286,8 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
       }
 
       juice.pulseZoom(1.018);
-      juice.emitSparks(SPIDEY_X + 26, spideyY - 14, 7, '#ffffff', '#bae6fd', 2.6);
-      juice.emitFloatingText(SPIDEY_X + 6, spideyY - 34, 'THWIP!', '#f8fafc', 13, '#090d16', 0.42);
+      juice.emitSparks(spideyX + 26, spideyY - 14, 7, '#ffffff', '#bae6fd', 2.6);
+      juice.emitFloatingText(spideyX + 6, spideyY - 34, 'THWIP!', '#f8fafc', 13, '#090d16', 0.42);
       soundService.playMove();
       if (navigator.vibrate) navigator.vibrate(14);
     };
@@ -287,21 +295,23 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
     handleFlapRef.current = triggerFlap;
 
     const handleCrash = () => {
+      const { spideyX } = getViewWorld();
       phase = 'gameover';
       setGameStatePhase('gameover');
       juice.addTrauma(0.72);
       juice.pulseZoom(1.1);
       juice.triggerFlash('#ef4444', 0.38);
       juice.triggerSpeedLines('#ef4444', 0.7);
-      juice.emitFireball(SPIDEY_X, spideyY, 1.4);
-      juice.emitDebris(SPIDEY_X, spideyY, 20, '#ef4444', '#1e293b', 260, 340);
-      juice.emitSparks(SPIDEY_X, spideyY, 28, '#facc15', '#ef4444', 6.5);
+      juice.emitFireball(spideyX, spideyY, 1.4);
+      juice.emitDebris(spideyX, spideyY, 20, '#ef4444', '#1e293b', 260, 340);
+      juice.emitSparks(spideyX, spideyY, 28, '#facc15', '#ef4444', 6.5);
       soundService.playFalseStart();
       if (navigator.vibrate) navigator.vibrate([60, 30, 80]);
     };
 
     const update = (dt: number) => {
       const cdt = Math.min(0.04, dt);
+      const { viewW, spideyX } = getViewWorld();
       juice.update(cdt);
       timeElapsed += cdt;
 
@@ -310,7 +320,7 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
 
       choppers.forEach((ch) => {
         ch.x -= (phase === 'playing' ? curSpeed * 0.32 : 0.25) + ch.speed;
-        if (ch.x < -80) ch.x = W + 90;
+        if (ch.x < -80) ch.x = viewW + 90;
       });
 
       for (let i = speedRibbons.length - 1; i >= 0; i--) {
@@ -352,7 +362,7 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
           obs.x -= curSpeed;
 
           // Spider-Sense proximity & near-miss bonus
-          const nearX = obs.x - SPIDEY_X < 130 && obs.x + obs.width > SPIDEY_X - 24;
+          const nearX = obs.x - spideyX < 130 && obs.x + obs.width > spideyX - 24;
           if (nearX) {
             const topClear = spideyY - obs.topHeight;
             const botClear = obs.topHeight + obs.gap - spideyY;
@@ -362,10 +372,10 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
             }
           }
 
-          if (!obs.passed && obs.x + obs.width < SPIDEY_X) {
+          if (!obs.passed && obs.x + obs.width < spideyX) {
             obs.passed = true;
             const topGapDist = Math.abs(spideyY - obs.topHeight);
-            const botGapDist = Math.abs(obs.topHeight + obs.gap - spideyY);
+            const botGapDist = Math.abs(spideyY - (obs.topHeight + obs.gap));
             const wasCloseCall = Math.min(topGapDist, botGapDist) < 28;
             const pts = wasCloseCall ? 2 : 1;
             currentScore += pts;
@@ -373,7 +383,7 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
             soundService.playScore();
             juice.addTrauma(wasCloseCall ? 0.16 : 0.08);
             juice.emitFloatingText(
-              SPIDEY_X + 34,
+              spideyX + 34,
               spideyY - 34,
               wasCloseCall ? 'CLOSE CALL +2!' : '+1',
               wasCloseCall ? '#fde047' : '#ffffff',
@@ -397,7 +407,7 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
           if (obs.hasReactor && !obs.reactorCollected && obs.reactorY) {
             const rx = obs.x + obs.width / 2;
             const ry = obs.reactorY;
-            if (Math.hypot(SPIDEY_X - rx, spideyY - ry) < 42) {
+            if (Math.hypot(spideyX - rx, spideyY - ry) < 42) {
               obs.reactorCollected = true;
               reactorStreak += 1;
               setComboUi(reactorStreak);
@@ -427,7 +437,7 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
             }
           }
 
-          const inXWindow = SPIDEY_X + HITBOX_RADIUS > obs.x + 4 && SPIDEY_X - HITBOX_RADIUS < obs.x + obs.width - 4;
+          const inXWindow = spideyX + HITBOX_RADIUS > obs.x + 4 && spideyX - HITBOX_RADIUS < obs.x + obs.width - 4;
           if (inXWindow) {
             const hitTop = spideyY - HITBOX_RADIUS < obs.topHeight;
             const hitBottom = spideyY + HITBOX_RADIUS > obs.topHeight + obs.gap;
@@ -442,8 +452,8 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
 
         obstacles = obstacles.filter((obs) => obs.x + obs.width > -90);
         const lastObs = obstacles[obstacles.length - 1];
-        if (lastObs && lastObs.x < W - 260) {
-          spawnObstacle(lastObs.x + 345);
+        if (lastObs && lastObs.x < viewW - 60) {
+          spawnObstacle(lastObs.x + 335);
         }
       }
     };
@@ -561,17 +571,17 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
 
     const render = () => {
       const ctx = canvasMgr.ctx;
+      const { viewW, spideyX } = getViewWorld();
       ctx.clearRect(0, 0, canvasMgr.width, canvasMgr.height);
 
       ctx.save();
       ctx.translate(juice.offsetX, juice.offsetY);
 
-      const scaleX = canvasMgr.width / W;
-      const scaleY = canvasMgr.height / H;
-      ctx.scale(scaleX, scaleY);
-      ctx.translate(W / 2, H / 2);
+      const uniformScale = canvasMgr.height / H;
+      ctx.scale(uniformScale, uniformScale);
+      ctx.translate(viewW / 2, H / 2);
       ctx.scale(juice.zoom, juice.zoom);
-      ctx.translate(-W / 2, -H / 2);
+      ctx.translate(-viewW / 2, -H / 2);
 
       // 1. Photorealistic Seamless Looping Parallax NYC Golden-Hour Dusk Skyline Backdrop!
       if (nycBackdrop && nycBackdrop.width > 0) {
@@ -579,7 +589,7 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
         const scrollX = (skylineOffset * 0.65) % tileW;
         for (let tile = 0; tile <= 2; tile++) {
           const drawX = tile * tileW - scrollX;
-          if (drawX > W + 4 || drawX + tileW < -4) continue;
+          if (drawX > viewW + 4 || drawX + tileW < -4) continue;
           ctx.drawImage(nycBackdrop, drawX, 0, tileW, H);
         }
         // Soft Cinema Atmosphere Fog Veil so foreground towers & Spider-Man pop in crisp 3D depth!
@@ -588,14 +598,14 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
         fogGrad.addColorStop(0.55, 'rgba(24, 18, 42, 0.16)');
         fogGrad.addColorStop(1, 'rgba(7, 10, 22, 0.56)');
         ctx.fillStyle = fogGrad;
-        ctx.fillRect(0, 0, W, H);
+        ctx.fillRect(0, 0, viewW, H);
       } else {
         const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
         skyGrad.addColorStop(0, '#0f172a');
         skyGrad.addColorStop(0.55, '#431407');
         skyGrad.addColorStop(1, '#f59e0b');
         ctx.fillStyle = skyGrad;
-        ctx.fillRect(0, 0, W, H);
+        ctx.fillRect(0, 0, viewW, H);
       }
 
       // 2. Patrolling NYPD / Oscorp Searchlight Helicopters in mid-air distance
@@ -685,15 +695,15 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
       });
 
       // 5. Real Shaded High-Res Spider-Man + Precision Wrist Silk Web Anchoring!
-      const drawW = 122;
+      const drawW = Math.min(122, viewW * 0.32);
       const drawH = (drawW * (spideySprite ? spideySprite.canvas.height : 590)) / (spideySprite ? spideySprite.canvas.width : 995);
 
-      // Compute exact world position of Spider-Man's web-shooting gauntlet relative to SPIDEY_X, spideyY
+      // Compute exact world position of Spider-Man's web-shooting gauntlet relative to spideyX, spideyY
       const wristLocalX = ((spideySprite?.wristNormX ?? 0.86) - 0.52) * drawW;
       const wristLocalY = ((spideySprite?.wristNormY ?? 0.27) - 0.48) * drawH;
       const cosA = Math.cos(spideyAngle);
       const sinA = Math.sin(spideyAngle);
-      const handWorldX = SPIDEY_X + (cosA * wristLocalX - sinA * wristLocalY);
+      const handWorldX = spideyX + (cosA * wristLocalX - sinA * wristLocalY);
       const handWorldY = spideyY + (sinA * wristLocalX + cosA * wristLocalY);
 
       // Overhead Taut Silk Web Line anchored directly from his outstretched hand to skyline point
@@ -734,7 +744,7 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
       // Draw Spider-Sense Crimson Halo When Close To Hazard
       if (threatSenseLevel > 0.12 && phase === 'playing') {
         ctx.save();
-        ctx.translate(SPIDEY_X + 6, spideyY - 12);
+        ctx.translate(spideyX + 6, spideyY - 12);
         ctx.strokeStyle = `rgba(251, 146, 60, ${Math.min(0.95, threatSenseLevel)})`;
         ctx.lineWidth = 2.5;
         ctx.shadowColor = '#f97316';
@@ -749,7 +759,7 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
 
       // Draw Shaded Spider-Man Character
       ctx.save();
-      ctx.translate(SPIDEY_X, spideyY);
+      ctx.translate(spideyX, spideyY);
       ctx.rotate(spideyAngle);
 
       // Dynamic Squash/Stretch during Swing Thrust vs Dive
@@ -776,19 +786,19 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
       bridgeGrad.addColorStop(0, '#0f172a');
       bridgeGrad.addColorStop(1, '#020617');
       ctx.fillStyle = bridgeGrad;
-      ctx.fillRect(0, H - 26, W, 26);
+      ctx.fillRect(0, H - 26, viewW, 26);
 
       ctx.strokeStyle = 'rgba(251, 146, 60, 0.72)';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(0, H - 26);
-      ctx.lineTo(W, H - 26);
+      ctx.lineTo(viewW, H - 26);
       ctx.stroke();
 
       // Moving Streetlight Glow Nodes along the foreground ledge
       ctx.fillStyle = '#fde047';
-      for (let lx = 0; lx < W + 120; lx += 120) {
-        const px = ((lx - skylineOffset * 3) % (W + 120) + W + 120) % (W + 120) - 60;
+      for (let lx = 0; lx < viewW + 120; lx += 120) {
+        const px = ((lx - skylineOffset * 3) % (viewW + 120) + viewW + 120) % (viewW + 120) - 60;
         ctx.beginPath();
         ctx.arc(px, H - 18, 2.5, 0, Math.PI * 2);
         ctx.fill();
@@ -796,16 +806,16 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
 
       // Spider-Sense Red Screen Vignette on Extreme Danger
       if (threatSenseLevel > 0.35 && phase === 'playing') {
-        const vig = ctx.createRadialGradient(W / 2, H / 2, W * 0.25, W / 2, H / 2, W * 0.65);
+        const vig = ctx.createRadialGradient(viewW / 2, H / 2, viewW * 0.25, viewW / 2, H / 2, viewW * 0.65);
         vig.addColorStop(0, 'rgba(239, 68, 68, 0)');
         vig.addColorStop(1, `rgba(239, 68, 68, ${threatSenseLevel * 0.28})`);
         ctx.fillStyle = vig;
-        ctx.fillRect(0, 0, W, H);
+        ctx.fillRect(0, 0, viewW, H);
       }
 
       // 7. Juice Particles & Flash
       juice.renderParticles(ctx, 1.0);
-      juice.renderFlash(ctx, W, H);
+      juice.renderFlash(ctx, viewW, H);
 
       ctx.restore();
     };
@@ -831,9 +841,9 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
   }, []);
 
   return (
-    <div ref={containerRef} className="w-full max-w-5xl mx-auto flex flex-col items-center select-none gap-2.5 px-1 sm:px-3">
+    <div ref={containerRef} className="w-full max-w-5xl mx-auto flex-1 min-h-0 flex flex-col items-center justify-center select-none gap-2 px-0.5 sm:px-3">
       {/* Top Score Strip */}
-      <div className="w-full max-w-[920px] flex items-center justify-between px-4 py-2 rounded-2xl console-bezel border border-rose-500/30 text-xs font-black">
+      <div className="w-full max-w-[920px] flex items-center justify-between px-3 sm:px-4 py-2 rounded-2xl console-bezel border border-rose-500/30 text-xs font-black shrink-0">
         <span className="text-rose-400 font-bold flex items-center gap-1.5">
           <span className="text-base">🕷️</span>
           <span>MANHATTAN WEB-SWING</span>
@@ -857,13 +867,11 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
         </div>
       </div>
 
-      {/* Widescreen Manhattan Sunset Skyline Stage */}
+      {/* Responsive Manhattan Sunset Skyline Stage (Fills Portrait Mobile & Widescreen Desktop!) */}
       <div
         onPointerDown={() => handleFlapRef.current()}
-        className="rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.9)] border-2 border-rose-500/45 cursor-pointer touch-none select-none relative bg-slate-950 mx-auto"
+        className="w-full max-w-[920px] flex-1 min-h-[380px] max-h-[74dvh] sm:flex-none sm:h-auto sm:aspect-[800/520] sm:max-h-[72dvh] rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.9)] border-2 border-rose-500/45 cursor-pointer touch-none select-none relative bg-slate-950 mx-auto"
         style={{
-          width: 'min(100%, calc(70dvh * 800 / 520), 920px)',
-          aspectRatio: '800 / 520',
           boxShadow: '0 0 55px rgba(225, 29, 72, 0.25), 0 25px 70px rgba(0, 0, 0, 0.85)'
         }}
       >

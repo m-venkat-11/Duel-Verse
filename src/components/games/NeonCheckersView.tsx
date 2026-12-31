@@ -766,8 +766,8 @@ export const NeonCheckersView: React.FC<NeonCheckersViewProps> = ({
 
       {/* 8x8 Luxury Milled Canvas Arena */}
       <div
-        className="rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.92)] border-2 border-amber-500/40 bg-[#04060d] mx-auto cursor-pointer"
-        style={{ width: 'min(100%, 58dvh, 520px)', aspectRatio: '1 / 1' }}
+        className="rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.92)] border-2 border-amber-500/40 bg-[#04060d] mx-auto cursor-pointer"
+        style={{ width: 'min(100%, 72dvh, 520px)', aspectRatio: '1 / 1' }}
       >
         <canvas ref={canvasRef} style={{ touchAction: 'manipulation' }} className="w-full h-full block select-none" />
       </div>

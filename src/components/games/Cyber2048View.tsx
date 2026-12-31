@@ -214,7 +214,7 @@ export const Cyber2048View: React.FC<Cyber2048ViewProps> = ({ onDispatchAction }
         }}
         className="p-3 sm:p-4 rounded-3xl bg-slate-950 border-2 border-violet-500/40 shadow-2xl grid grid-cols-4 grid-rows-4 gap-2.5 sm:gap-3 relative overflow-hidden touch-none select-none cursor-grab active:cursor-grabbing mx-auto"
         style={{
-          width: 'min(100%, 58dvh, 500px)',
+          width: 'min(100%, 72dvh, 500px)',
           aspectRatio: '1 / 1',
           boxShadow: '0 0 50px rgba(139, 92, 246, 0.25), inset 0 2px 6px rgba(255, 255, 255, 0.08)'
         }}

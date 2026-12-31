@@ -1582,10 +1582,10 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
         </div>
       </div>
 
-      {/* Tank Duel Arena Canvas — HUGE 4:3 Desert Canyon Battlefield */}
+      {/* Tank Duel Arena Canvas — Full Edge-to-Edge Battlefield on Mobile & Laptop */}
       <div
-        className="rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.85)] border-4 border-amber-800/80 relative bg-[#8d663a] mx-auto"
-        style={{ width: 'min(100%, calc(72dvh * 4 / 3), 880px)', aspectRatio: '4 / 3' }}
+        className="w-full rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.85)] border-2 sm:border-4 border-amber-800/80 relative bg-[#8d663a] mx-auto"
+        style={{ width: 'min(100%, calc(76dvh * 4 / 3), 880px)', aspectRatio: '4 / 3' }}
       >
         <canvas ref={canvasRef} className="w-full h-full block touch-none cursor-crosshair" />
       </div>

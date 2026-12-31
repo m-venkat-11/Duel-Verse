@@ -1040,7 +1040,7 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
 
           <div
             className="mx-auto aspect-square rounded-2xl overflow-hidden border-2 border-cyan-500/40 bg-[#02101a] shadow-2xl cursor-crosshair relative"
-            style={{ width: 'min(100%, 58dvh, 510px)' }}
+            style={{ width: 'min(100%, 64dvh, 510px)' }}
           >
             <canvas
               ref={radarCanvasRef}
@@ -1118,7 +1118,7 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
             className={`mx-auto aspect-square rounded-2xl overflow-hidden border-2 border-emerald-500/40 bg-[#020e17] shadow-2xl ${
               isDeploy && !amIReady ? 'cursor-pointer' : ''
             }`}
-            style={{ width: 'min(100%, 58dvh, 510px)' }}
+            style={{ width: 'min(100%, 64dvh, 510px)' }}
           >
             <canvas
               ref={fleetCanvasRef}

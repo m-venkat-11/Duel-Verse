@@ -987,8 +987,8 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
       {/* LEFT / MAIN STAGE: HUGE 3D Vegas Casino Felt Table */}
       <div className="flex flex-col items-center justify-center gap-2.5 flex-1 w-full">
         <div
-          className="rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.85)] border-4 border-amber-900/80 relative bg-[#01120b] mx-auto"
-          style={{ width: 'min(100%, calc(64dvh * 460 / 380), 660px)', aspectRatio: '460 / 380' }}
+          className="w-full rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.85)] border-2 sm:border-4 border-amber-900/80 relative bg-[#01120b] mx-auto"
+          style={{ width: 'min(100%, calc(72dvh * 460 / 380), 660px)', aspectRatio: '460 / 380' }}
         >
           <canvas ref={canvasRef} className="w-full h-full block select-none" />
         </div>

@@ -592,9 +592,9 @@ export const HexDropView: React.FC<HexDropViewProps> = ({
   }, [p1Uid, p2Uid, playerUid, oppUid, oppName, isHost, isBotPlaying]);
 
   return (
-    <div className="w-full max-w-[820px] mx-auto flex flex-col items-center select-none gap-2 px-1">
+    <div className="w-full max-w-[820px] mx-auto flex-1 min-h-0 flex flex-col items-center justify-center select-none gap-1.5 sm:gap-2 px-0.5 sm:px-1">
       {/* 3D Stumble HUD Strip */}
-      <div className="w-full console-bezel rounded-2xl px-4 py-2.5 border border-amber-500/35 flex items-center justify-between gap-2 text-xs font-bold">
+      <div className="w-full console-bezel rounded-2xl px-3 sm:px-4 py-2 border border-amber-500/35 flex items-center justify-between gap-2 text-xs font-bold shrink-0">
         <div className="flex items-center gap-2">
           <span className="w-3.5 h-3.5 rounded-full bg-amber-400 shadow" />
           <span className="text-amber-300 font-black">TIER {myLayerUi}/3</span>
@@ -612,10 +612,9 @@ export const HexDropView: React.FC<HexDropViewProps> = ({
         </div>
       </div>
 
-      {/* True WebGL 3D Hex-A-Drop Viewport */}
+      {/* True WebGL 3D Hex-A-Drop Viewport — expands cleanly on mobile portrait & widescreen desktop */}
       <div
-        className="relative rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.92)] border-2 border-amber-500/45 bg-[#160d30] mx-auto touch-none"
-        style={{ width: 'min(100%, calc(66dvh * 680 / 540), 720px)', aspectRatio: '680 / 540' }}
+        className="relative w-full flex-1 min-h-[360px] max-h-[68dvh] sm:flex-none sm:h-auto sm:aspect-[680/540] sm:max-h-[70dvh] sm:max-w-[740px] rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.92)] border-2 border-amber-500/45 bg-[#160d30] mx-auto touch-none"
       >
         <canvas ref={canvasRef} className="w-full h-full block select-none" />
 

@@ -669,8 +669,8 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
       <div
         onPointerDown={handleThrow}
         onClick={handleThrow}
-        className="relative mx-auto bg-slate-950 rounded-3xl overflow-hidden border-2 border-amber-500/30 shadow-[0_24px_65px_rgba(0,0,0,0.9)] cursor-pointer active:scale-[0.99] transition-transform touch-none shrink-0"
-        style={{ width: 'min(100%, calc(66dvh * 440 / 470), 560px)', aspectRatio: '440 / 470' }}
+        className="relative mx-auto bg-slate-950 rounded-2xl sm:rounded-3xl overflow-hidden border-2 border-amber-500/30 shadow-[0_24px_65px_rgba(0,0,0,0.9)] cursor-pointer active:scale-[0.99] transition-transform touch-none shrink-0"
+        style={{ width: 'min(100%, calc(72dvh * 440 / 470), 560px)', aspectRatio: '440 / 470' }}
       >
         <canvas ref={canvasRef} className="w-full h-full block" />
 

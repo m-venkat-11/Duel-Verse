@@ -720,8 +720,8 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
     <div className="w-full max-w-4xl mx-auto flex flex-col items-center select-none gap-2.5">
       {/* 2D Free Movement Air Mallet Court — HUGE neon ice rink on laptop! */}
       <div
-        className="rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.9)] border-2 border-cyan-500/35 relative bg-[#04121b] cursor-pointer mx-auto"
-        style={{ width: 'min(100%, calc(72dvh * 460 / 640), 520px)', aspectRatio: '460 / 640' }}
+        className="rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.9)] border-2 border-cyan-500/35 relative bg-[#04121b] cursor-pointer mx-auto"
+        style={{ width: 'min(100%, calc(78dvh * 460 / 640), 520px)', aspectRatio: '460 / 640' }}
       >
         <canvas
           ref={canvasRef}

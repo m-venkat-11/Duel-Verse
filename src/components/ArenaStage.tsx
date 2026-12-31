@@ -111,11 +111,11 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-30 flex flex-col items-center justify-between overflow-y-auto overflow-x-hidden px-2 sm:px-4 py-2 sm:py-3"
+      className="fixed inset-0 z-30 flex flex-col items-center justify-between overflow-y-auto overflow-x-hidden px-1.5 sm:px-4 py-1.5 sm:py-3"
       style={{ background: worldBg }}
     >
       {/* SLIM FLOATING IN-GAME HUD (Zero dashboard feel!) */}
-      <div className="w-full max-w-[1400px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 shrink-0 z-20">
+      <div className="w-full max-w-[1400px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 sm:gap-2 shrink-0 z-20">
         {/* Left: Minimal Exit + Room Code */}
         <div className="flex items-center gap-1.5 shrink-0 order-1">
           <button
@@ -284,8 +284,8 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
       )}
 
       {/* FULL-SCREEN, UNINTERRUPTED GAME ARENA */}
-      <div className="w-full max-w-[1400px] flex-1 flex flex-col items-center justify-start py-2 sm:py-3">
-        <div className="w-full my-auto flex flex-col items-center">
+      <div className="w-full max-w-[1400px] flex-1 min-h-0 flex flex-col items-center justify-center py-1 sm:py-2">
+        <div className="w-full flex-1 min-h-0 flex flex-col items-center justify-center">
           {children}
         </div>
       </div>

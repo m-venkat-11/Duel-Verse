@@ -561,8 +561,8 @@ export const CyberReversiView: React.FC<CyberReversiViewProps> = ({
 
       {/* 60 FPS Canvas Board */}
       <div
-        className="rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.9)] border-2 border-amber-500/35 bg-[#03090f] mx-auto cursor-pointer"
-        style={{ width: 'min(100%, 58dvh, 480px)', aspectRatio: '1 / 1' }}
+        className="rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.9)] border-2 border-amber-500/35 bg-[#03090f] mx-auto cursor-pointer"
+        style={{ width: 'min(100%, 72dvh, 500px)', aspectRatio: '1 / 1' }}
       >
         <canvas
           ref={canvasRef}

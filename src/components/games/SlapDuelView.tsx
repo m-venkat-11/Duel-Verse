@@ -865,8 +865,8 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
     <div className="w-full max-w-5xl mx-auto flex flex-col lg:flex-row items-center lg:items-center justify-center select-none gap-4 lg:gap-7 px-1">
       {/* LEFT / MAIN STAGE: HUGE Sculpted Red-Hands Arena */}
       <div
-        className="rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.85)] border-2 border-violet-500/45 relative bg-[#020617] mx-auto shrink-0"
-        style={{ width: 'min(100%, calc(66dvh * 480 / 460), 580px)', aspectRatio: '480 / 460' }}
+        className="rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.85)] border-2 border-violet-500/45 relative bg-[#020617] mx-auto shrink-0"
+        style={{ width: 'min(100%, calc(72dvh * 480 / 460), 580px)', aspectRatio: '480 / 460' }}
       >
         <canvas ref={canvasRef} className="w-full h-full block" />
         {roundMessage && (
