@@ -127,6 +127,47 @@ export interface NavalStrikeState {
   winnerUid: string | null;
 }
 
+// --- 6D. Neon Checkers (8x8 Mandatory-Jump & King Strategy) ---
+export interface CheckersPiece {
+  owner: string;
+  king: boolean;
+}
+
+export interface NeonCheckersState {
+  board: (CheckersPiece | null)[];
+  currentTurn: string;
+  p1Uid: string;
+  p2Uid: string;
+  colors: Record<string, 'amber' | 'cyan'>;
+  mustContinueFrom: number | null;
+  lastMove: { from: number; to: number; captured: number | null; ts: number } | null;
+  capturedCounts: Record<string, number>;
+  moveCount: number;
+  winnerUid: string | 'draw' | null;
+  isGameOver: boolean;
+}
+
+// --- 6E. Prism Mancala (6+1 Crystal Pit Sowing Tactics) ---
+export interface MancalaState {
+  pits: number[]; // indices 0..5 = P1, 6 = P1 Store, 7..12 = P2, 13 = P2 Store
+  currentTurn: string;
+  p1Uid: string;
+  p2Uid: string;
+  lastSowing: {
+    actorUid: string;
+    fromPit: number;
+    path: number[];
+    captured: number;
+    bonusTurn: boolean;
+    ts: number;
+  } | null;
+  bonusTurn: boolean;
+  capturedGems: number;
+  moveCount: number;
+  winnerUid: string | null;
+  isGameOver: boolean;
+}
+
 // --- 7. Memory Match Duel ---
 export interface MemoryCard {
   id: number;

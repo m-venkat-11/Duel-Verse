@@ -123,6 +123,36 @@ export const GAMES_CATALOG: GameMetadata[] = [
     playable: true
   },
   {
+    id: 'neoncheckers',
+    title: 'Neon Checkers',
+    tagline: 'Capture rivals & crown diagonal Kings',
+    howToPlay: 'Move diagonally onto dark squares, jump over rival discs to capture them, and reach the opposite side to unlock Kings!',
+    category: 'brain',
+    playersRange: '1v1 • Strategy',
+    estDurationSec: 240,
+    difficulty: 'Skill',
+    accentColor: '#F59E0B',
+    accentGradient: 'from-amber-500 via-yellow-500 to-cyan-500',
+    description: 'Classic 8×8 tactical Checkers with mandatory multi-jumps, explosive captures, and crowned Kings!',
+    featured: true,
+    playable: true
+  },
+  {
+    id: 'mancala',
+    title: 'Prism Mancala',
+    tagline: 'Sow crystal trails for extra turns & captures',
+    howToPlay: 'Pick a bottom bowl to sow crystals counter-clockwise. Land your final crystal in Your Pot for a Bonus Turn, or land in an empty bowl to capture across the board!',
+    category: 'brain',
+    playersRange: '1v1 • Tactics',
+    estDurationSec: 180,
+    difficulty: 'Skill',
+    accentColor: '#A855F7',
+    accentGradient: 'from-amber-400 via-fuchsia-500 to-cyan-500',
+    description: 'Strategic crystal sowing! Chain extra turns and sweep rival crystals into your golden pot.',
+    featured: true,
+    playable: true
+  },
+  {
     id: 'connectfour',
     title: 'Connect Four',
     tagline: 'Drop discs to make 4 in a row',

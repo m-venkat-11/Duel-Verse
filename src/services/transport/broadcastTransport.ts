@@ -18,6 +18,8 @@ import {
   fireNavalShot,
   createNavalStrikeInitialState
 } from '../../engine/navalStrikeEngine';
+import { applyCheckersMove, createNeonCheckersInitialState } from '../../engine/neonCheckersEngine';
+import { sowMancalaPit, createMancalaInitialState } from '../../engine/mancalaEngine';
 import { registerTankKill, resetTankDuelRound } from '../../engine/tankDuelEngine';
 import { registerSlapStrike, registerFalseDodge } from '../../engine/slapDuelEngine';
 import { registerKnifeThrow, resetKnifeMasterRound } from '../../engine/knifeMasterEngine';
@@ -334,7 +336,7 @@ export class BroadcastTransport implements IRoomTransport {
     });
 
     room.selectedGameId = newGameId;
-    room.maxRounds = ['cyberreversi', 'codebreaker', 'navalstrike', 'connectfour', 'memorymatch'].includes(newGameId)
+    room.maxRounds = ['cyberreversi', 'codebreaker', 'navalstrike', 'neoncheckers', 'mancala', 'connectfour', 'memorymatch'].includes(newGameId)
       ? 1
       : Math.max(room.maxRounds || 3, 3);
     room.rematchVotes = {};
@@ -924,6 +926,66 @@ export class BroadcastTransport implements IRoomTransport {
                 this.saveAndBroadcast(currentRoom);
               }
             }, 2200);
+          }
+        }
+        break;
+      }
+
+      // --- Neon Checkers ---
+      case 'CHECKERS_MOVE': {
+        const { fromIdx, toIdx } = payload;
+        const res = applyCheckersMove(room.gameState, fromIdx, toIdx, playerUid);
+        room.gameState = res.newState;
+        if (res.roundOver && res.winnerUid) {
+          room.scores[res.winnerUid] = (room.scores[res.winnerUid] || 0) + 1;
+          room.roundWinnerUid = res.winnerUid;
+          const targetGoal = room.maxRounds || 1;
+          if (room.scores[res.winnerUid] >= targetGoal) {
+            room.status = 'match_end';
+            room.matchWinnerUid = res.winnerUid;
+          } else {
+            setTimeout(() => {
+              const currentRoom = this.getStoredRoom(action.roomId);
+              if (currentRoom && currentRoom.status === 'playing') {
+                currentRoom.currentRound += 1;
+                currentRoom.roundWinnerUid = null;
+                currentRoom.gameState = createNeonCheckersInitialState(playerUids);
+                this.saveAndBroadcast(currentRoom);
+              }
+            }, 2000);
+          }
+        }
+        break;
+      }
+
+      // --- Prism Mancala ---
+      case 'MANCALA_SOW': {
+        const { pitIndex } = payload;
+        const res = sowMancalaPit(room.gameState, pitIndex, playerUid);
+        room.gameState = res.newState;
+        if (res.roundOver) {
+          if (res.winnerUid && res.winnerUid !== 'draw') {
+            room.scores[res.winnerUid] = (room.scores[res.winnerUid] || 0) + 1;
+            room.roundWinnerUid = res.winnerUid;
+            const targetGoal = room.maxRounds || 1;
+            if (room.scores[res.winnerUid] >= targetGoal) {
+              room.status = 'match_end';
+              room.matchWinnerUid = res.winnerUid;
+            } else {
+              setTimeout(() => {
+                const currentRoom = this.getStoredRoom(action.roomId);
+                if (currentRoom && currentRoom.status === 'playing') {
+                  currentRoom.currentRound += 1;
+                  currentRoom.roundWinnerUid = null;
+                  currentRoom.gameState = createMancalaInitialState(playerUids);
+                  this.saveAndBroadcast(currentRoom);
+                }
+              }, 2000);
+            }
+          } else {
+            room.roundWinnerUid = 'draw';
+            room.status = 'match_end';
+            room.matchWinnerUid = 'draw';
           }
         }
         break;

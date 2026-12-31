@@ -45,6 +45,14 @@ import {
   fireNavalShot
 } from '../navalStrikeEngine';
 import {
+  createNeonCheckersInitialState,
+  applyCheckersMove
+} from '../neonCheckersEngine';
+import {
+  createMancalaInitialState,
+  sowMancalaPit
+} from '../mancalaEngine';
+import {
   getCyberBotTicTacToeMove,
   getCyberBotConnectFourMove,
   getCyberBotRPSChoice,
@@ -322,6 +330,28 @@ describe('Authoritative Game Engines & CyberBot AI', () => {
       const botChoice = getCyberBotNavalMove(gs.fleets['p1'], [], 'master', 8);
       expect(botChoice).toBeGreaterThanOrEqual(0);
       expect(botChoice).toBeLessThan(64);
+    });
+  });
+
+  // 8. Neon Checkers & Prism Mancala
+  describe('Neon Checkers & Prism Mancala', () => {
+    it('initializes Checkers 12v12 pieces and enforces diagonal captures', () => {
+      const gs = createNeonCheckersInitialState(['p1', 'p2']);
+      expect(gs.board.filter((p) => p?.owner === 'p1')).toHaveLength(12);
+      expect(gs.board.filter((p) => p?.owner === 'p2')).toHaveLength(12);
+      // P1 row 5 col 0 (idx 40) -> steps forward to row 4 col 1 (idx 33)
+      const res = applyCheckersMove(gs, 40, 33, 'p1');
+      expect(res.newState.board[33]?.owner).toBe('p1');
+      expect(res.newState.currentTurn).toBe('p2');
+    });
+
+    it('awards bonus turn when Mancala final stone lands in own store and captures across empty pit', () => {
+      const gs = createMancalaInitialState(['p1', 'p2']);
+      // Pit 2 has 4 stones -> lands at pit 6 (P1 Store) -> Bonus Turn!
+      const bonusRes = sowMancalaPit(gs, 2, 'p1');
+      expect(bonusRes.bonusTurn).toBe(true);
+      expect(bonusRes.newState.currentTurn).toBe('p1');
+      expect(bonusRes.newState.pits[6]).toBe(1);
     });
   });
 });

@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Crosshair, RotateCw, Shuffle, Anchor, Shield } from 'lucide-react';
+import { Crosshair, RotateCw, Shuffle, Anchor, Shield, Rocket } from 'lucide-react';
 import type { NavalShip, NavalShot, NavalStrikeState } from '../../types/game';
 import type { AuthoritativeRoomState } from '../../types/room';
-import { canPlaceShipAt } from '../../engine/navalStrikeEngine';
+import { canPlaceShipAt, clampShipStartCell } from '../../engine/navalStrikeEngine';
 import { CanvasManager, GameLoop, JuiceEngine } from '../../engine/core';
 import { soundService } from '../../services/sound';
 
@@ -45,8 +45,8 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
   const radarCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fleetCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  const radarJuiceRef = useRef(new JuiceEngine(320));
-  const fleetJuiceRef = useRef(new JuiceEngine(320));
+  const radarJuiceRef = useRef(new JuiceEngine(360));
+  const fleetJuiceRef = useRef(new JuiceEngine(360));
   const radarMissilesRef = useRef<MissileFlight[]>([]);
   const fleetMissilesRef = useRef<MissileFlight[]>([]);
   const hiddenCellsRef = useRef<{ radar: Set<number>; fleet: Set<number> }>({
@@ -80,13 +80,24 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
   const amIReady = Boolean(gameState?.ready?.[playerUid]);
   const isMyTurn = gameState?.phase === 'combat' && gameState?.currentTurn === playerUid;
 
-  const GRID_PX = 360;
-  const PAD_L = 26;
-  const PAD_T = 26;
-  const AREA = 312;
+  // High-resolution spacious tactical canvas dimensions (460x460 internal)
+  const GRID_PX = 460;
+  const PAD_L = 30;
+  const PAD_T = 30;
+  const AREA = 408;
   const CELL = AREA / 8;
 
-  // Launch animated ballistic missile arc whenever a shot occurs
+  // Reset lingering animations when round resets
+  useEffect(() => {
+    if (gameState?.phase === 'deploy') {
+      radarMissilesRef.current = [];
+      fleetMissilesRef.current = [];
+      hiddenCellsRef.current.radar.clear();
+      hiddenCellsRef.current.fleet.clear();
+    }
+  }, [gameState?.phase, room.currentRound]);
+
+  // Launch animated ballistic missile arc whenever a shot lands
   useEffect(() => {
     const info = gameState?.lastShotInfo;
     if (info && info.timestamp > prevShotTsRef.current) {
@@ -100,8 +111,8 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
       const ty = PAD_T + r * CELL + CELL / 2;
 
       const flight: MissileFlight = {
-        startX: isPlayerShot ? tx * 0.4 + 108 : tx * 0.4 + 108,
-        startY: isPlayerShot ? GRID_PX + 10 : -10,
+        startX: isPlayerShot ? GRID_PX * 0.25 + tx * 0.3 : GRID_PX * 0.75 - tx * 0.2,
+        startY: isPlayerShot ? GRID_PX + 12 : -12,
         targetX: tx,
         targetY: ty,
         cell: info.cell,
@@ -126,7 +137,7 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
         });
       } else if (info.result === 'hit') {
         setSalvoAlert({
-          text: isPlayerShot ? 'DIRECT HIT! FIRE BONUS SHOT!' : `${shooterLabel} HIT YOUR SHIP!`,
+          text: isPlayerShot ? 'DIRECT HIT! FIRE BONUS SALVO!' : `${shooterLabel} STRUCK YOUR HULL!`,
           tone: 'hit'
         });
       } else {
@@ -139,9 +150,30 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
       const timer = window.setTimeout(() => setSalvoAlert(null), 1900);
       return () => window.clearTimeout(timer);
     }
-  }, [gameState?.lastShotInfo, opponent?.nickname, playerUid, N]);
+  }, [gameState?.lastShotInfo, opponent?.nickname, playerUid, N, CELL]);
 
-  // Dual 60 FPS Naval Warfare Canvas Engine (Ocean Waves, 3D Shaded Ships, Radar Sweep, Missiles & Fireballs)
+  const handleRotateSelected = () => {
+    soundService.playClick();
+    const nextHoriz = !isHorizontal;
+    setIsHorizontal(nextHoriz);
+
+    // Try rotating the currently selected ship right in place if deploy is active!
+    if (isDeploy && !amIReady) {
+      const target = myFleet.find((s) => s.id === selectedShipId);
+      if (target && target.cells.length > 0) {
+        const clamped = clampShipStartCell(target.cells[0], target.length, nextHoriz, N);
+        if (canPlaceShipAt(myFleet, target.id, clamped, target.length, nextHoriz, N)) {
+          onDispatchAction('NAVAL_PLACE_SHIP', {
+            shipId: target.id,
+            startCell: clamped,
+            horizontal: nextHoriz
+          });
+        }
+      }
+    }
+  };
+
+  // Dual 60 FPS Naval Warfare Canvas Engine
   useEffect(() => {
     const rCanvas = radarCanvasRef.current;
     const fCanvas = fleetCanvasRef.current;
@@ -191,18 +223,46 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
       const cell = getCell(fCanvas, e);
       if (cell === null) return;
       const fleet = gs.fleets?.[uid] || [];
+
+      // If user clicked an existing ship directly: select it, or rotate it in place if already selected!
+      const clickedShip = fleet.find((s) => s.cells.includes(cell));
+      if (clickedShip) {
+        if (clickedShip.id !== selectedShipIdRef.current) {
+          soundService.playClick();
+          setSelectedShipId(clickedShip.id);
+          const horiz = clickedShip.cells.length < 2 || Math.abs(clickedShip.cells[1] - clickedShip.cells[0]) === 1;
+          setIsHorizontal(horiz);
+          return;
+        } else {
+          const flippedHoriz = !isHorizontalRef.current;
+          const clamped = clampShipStartCell(clickedShip.cells[0], clickedShip.length, flippedHoriz, 8);
+          if (canPlaceShipAt(fleet, clickedShip.id, clamped, clickedShip.length, flippedHoriz, 8)) {
+            soundService.playMove();
+            setIsHorizontal(flippedHoriz);
+            onDispatchRef.current('NAVAL_PLACE_SHIP', {
+              shipId: clickedShip.id,
+              startCell: clamped,
+              horizontal: flippedHoriz
+            });
+            return;
+          }
+        }
+      }
+
       const ship = fleet.find((s) => s.id === selectedShipIdRef.current);
       if (!ship) return;
-      const cand = canPlaceShipAt(fleet, ship.id, cell, ship.length, isHorizontalRef.current, 8);
+      const clampedStart = clampShipStartCell(cell, ship.length, isHorizontalRef.current, 8);
+      const cand = canPlaceShipAt(fleet, ship.id, clampedStart, ship.length, isHorizontalRef.current, 8);
       if (!cand) {
         soundService.playFalseStart();
         fleetJuiceRef.current.addTrauma(0.18);
+        fleetJuiceRef.current.emitFloatingText(PAD_L + (cell % 8) * CELL + CELL / 2, PAD_T + Math.floor(cell / 8) * CELL, 'BLOCKED!', '#fda4af', 13, '#450a0a', 0.65);
         return;
       }
       soundService.playMove();
       onDispatchRef.current('NAVAL_PLACE_SHIP', {
         shipId: ship.id,
-        startCell: cell,
+        startCell: clampedStart,
         horizontal: isHorizontalRef.current
       });
     };
@@ -214,12 +274,13 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
     fCanvas.addEventListener('pointerleave', onFleetLeave);
     fCanvas.addEventListener('pointerdown', onFleetDown);
 
-    // Pro Warship Silhouette Renderer
+    // High-Detail Warship Silhouette & Wake Renderer
     const drawWarship = (
       ctx: CanvasRenderingContext2D,
       cells: number[],
       shipId: string,
-      mode: 'friendly' | 'sunk' | 'preview_ok' | 'preview_bad'
+      mode: 'friendly' | 'sunk' | 'preview_ok' | 'preview_bad',
+      isSelected: boolean = false
     ) => {
       if (!cells || cells.length === 0) return;
       const sorted = [...cells].sort((a, b) => a - b);
@@ -229,118 +290,202 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
       const rLast = Math.floor(sorted[sorted.length - 1] / 8);
       const cLast = sorted[sorted.length - 1] % 8;
 
-      const x0 = PAD_L + c0 * CELL + 4;
-      const y0 = PAD_T + r0 * CELL + 4;
-      const w = (cLast - c0 + 1) * CELL - 8;
-      const h = (rLast - r0 + 1) * CELL - 8;
+      const x0 = PAD_L + c0 * CELL + 5;
+      const y0 = PAD_T + r0 * CELL + 5;
+      const w = (cLast - c0 + 1) * CELL - 10;
+      const h = (rLast - r0 + 1) * CELL - 10;
+      const cx = x0 + w / 2;
+      const cy = y0 + h / 2;
 
       ctx.save();
 
-      // Wake Halo in Water
+      // Wake Halo & Sea Foam Ripple Around Ship Hull
       if (mode === 'friendly' || mode === 'sunk') {
-        ctx.fillStyle = mode === 'sunk' ? 'rgba(225, 29, 72, 0.2)' : 'rgba(56, 189, 248, 0.16)';
+        const wakeAlpha = mode === 'sunk' ? 0.24 : 0.16 + Math.sin(clock * 3 + cells[0]) * 0.04;
+        ctx.fillStyle = mode === 'sunk' ? `rgba(225, 29, 72, ${wakeAlpha})` : `rgba(125, 211, 252, ${wakeAlpha})`;
         ctx.beginPath();
-        ctx.roundRect(x0 - 3, y0 - 3, w + 6, h + 6, 14);
+        ctx.roundRect(x0 - 4, y0 - 4, w + 8, h + 8, 16);
+        ctx.fill();
+
+        // Crisp Sea Shadow
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.65)';
+        ctx.beginPath();
+        ctx.roundRect(x0 + 2, y0 + 5, w, h, 12);
         ctx.fill();
       }
 
-      // Hull Metallic Colors
-      let topHull = '#94a3b8';
-      let botHull = '#334155';
-      let strokeCol = '#e2e8f0';
+      if (isSelected && mode === 'friendly') {
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([5, 3]);
+        ctx.beginPath();
+        ctx.roundRect(x0 - 5, y0 - 5, w + 10, h + 10, 14);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      let hiColor = '#cbd5e1';
+      let midColor = '#64748b';
+      let loColor = '#1e293b';
+      let rimColor = '#f1f5f9';
+
       if (mode === 'sunk') {
-        topHull = '#7f1d1d';
-        botHull = '#2c0909';
-        strokeCol = '#f43f5e';
+        hiColor = '#991b1b';
+        midColor = '#450a0a';
+        loColor = '#1c0505';
+        rimColor = '#fb7185';
       } else if (mode === 'preview_ok') {
-        topHull = 'rgba(16, 185, 129, 0.65)';
-        botHull = 'rgba(6, 95, 70, 0.65)';
-        strokeCol = '#6ee7b7';
+        hiColor = 'rgba(52, 211, 153, 0.72)';
+        midColor = 'rgba(16, 185, 129, 0.6)';
+        loColor = 'rgba(6, 78, 59, 0.75)';
+        rimColor = '#6ee7b7';
       } else if (mode === 'preview_bad') {
-        topHull = 'rgba(244, 63, 94, 0.6)';
-        botHull = 'rgba(127, 29, 29, 0.6)';
-        strokeCol = '#fda4af';
+        hiColor = 'rgba(251, 113, 133, 0.72)';
+        midColor = 'rgba(225, 29, 72, 0.6)';
+        loColor = 'rgba(127, 29, 29, 0.75)';
+        rimColor = '#fda4af';
       }
 
       const hullGrad = horiz
         ? ctx.createLinearGradient(x0, y0, x0, y0 + h)
         : ctx.createLinearGradient(x0, y0, x0 + w, y0);
-      hullGrad.addColorStop(0, topHull);
-      hullGrad.addColorStop(0.55, mode === 'friendly' ? '#64748b' : topHull);
-      hullGrad.addColorStop(1, botHull);
+      hullGrad.addColorStop(0, hiColor);
+      hullGrad.addColorStop(0.48, midColor);
+      hullGrad.addColorStop(1, loColor);
 
       ctx.fillStyle = hullGrad;
-      ctx.strokeStyle = strokeCol;
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = rimColor;
+      ctx.lineWidth = 1.8;
 
-      // Draw Ship Polygon (Pointed Prow on Warships, Capsule Hull on Submarine)
+      // Hull Geometry by Vessel Class
       ctx.beginPath();
       if (shipId === 'submarine') {
-        ctx.roundRect(x0 + 2, y0 + 2, w - 4, h - 4, Math.min(w, h) / 2);
+        ctx.roundRect(x0 + 2, y0 + 4, w - 4, h - 8, Math.min(w, h) * 0.48);
       } else if (horiz) {
-        const nose = Math.min(18, w * 0.24);
-        ctx.moveTo(x0, y0 + 5);
-        ctx.lineTo(x0 + w - nose, y0 + 2);
-        ctx.lineTo(x0 + w, y0 + h / 2);
-        ctx.lineTo(x0 + w - nose, y0 + h - 2);
-        ctx.lineTo(x0, y0 + h - 5);
+        const bow = Math.min(24, w * 0.22);
+        const sternCut = shipId === 'dreadnought' ? 3 : 7;
+        ctx.moveTo(x0, y0 + sternCut);
+        ctx.lineTo(x0 + w - bow, y0 + 2);
+        ctx.lineTo(x0 + w, cy);
+        ctx.lineTo(x0 + w - bow, y0 + h - 2);
+        ctx.lineTo(x0, y0 + h - sternCut);
         ctx.closePath();
       } else {
-        const nose = Math.min(18, h * 0.24);
-        ctx.moveTo(x0 + 5, y0 + h);
-        ctx.lineTo(x0 + 2, y0 + nose);
-        ctx.lineTo(x0 + w / 2, y0);
-        ctx.lineTo(x0 + w - 2, y0 + nose);
-        ctx.lineTo(x0 + w - 5, y0 + h);
+        const bow = Math.min(24, h * 0.22);
+        const sternCut = shipId === 'dreadnought' ? 3 : 7;
+        ctx.moveTo(x0 + sternCut, y0 + h);
+        ctx.lineTo(x0 + 2, y0 + bow);
+        ctx.lineTo(cx, y0);
+        ctx.lineTo(x0 + w - 2, y0 + bow);
+        ctx.lineTo(x0 + w - sternCut, y0 + h);
         ctx.closePath();
       }
       ctx.fill();
       ctx.stroke();
 
-      // Superstructure & Gun Turrets (only solid hulls)
+      // Detailed Deck Flight Stripes, Turrets & Conning Towers
       if (mode === 'friendly' || mode === 'sunk') {
-        const cx = x0 + w / 2;
-        const cy = y0 + h / 2;
-        ctx.fillStyle = mode === 'sunk' ? '#450a0a' : '#1e293b';
-        ctx.strokeStyle = mode === 'sunk' ? '#fb7185' : '#cbd5e1';
-        ctx.lineWidth = 1.2;
-
-        if (shipId === 'submarine') {
-          // Conning tower
-          ctx.beginPath();
-          ctx.roundRect(cx - 7, cy - 5, 14, 10, 4);
-          ctx.fill();
-          ctx.stroke();
-        } else {
-          // Center Armored Bridge
-          ctx.beginPath();
-          ctx.roundRect(cx - (horiz ? 11 : 7), cy - (horiz ? 7 : 11), horiz ? 22 : 14, horiz ? 14 : 22, 3);
-          ctx.fill();
-          ctx.stroke();
-
-          // Gun Turret near bow
-          const tx = horiz ? x0 + w * 0.72 : cx;
-          const ty = horiz ? cy : y0 + h * 0.28;
-          ctx.fillStyle = mode === 'sunk' ? '#7f1d1d' : '#475569';
-          ctx.beginPath();
-          ctx.arc(tx, ty, 5.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-
-          // Twin barrel cannons
-          ctx.strokeStyle = mode === 'sunk' ? '#fca5a5' : '#f8fafc';
-          ctx.lineWidth = 1.5;
+        if (shipId === 'dreadnought') {
+          // Flagship Carrier / Dreadnought Deck Runway Stripes + Triple Turrets
+          ctx.strokeStyle = mode === 'sunk' ? 'rgba(254,202,202,0.3)' : 'rgba(253, 224, 71, 0.5)';
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([6, 5]);
           ctx.beginPath();
           if (horiz) {
-            ctx.moveTo(tx, ty - 2);
-            ctx.lineTo(tx + 9, ty - 2);
-            ctx.moveTo(tx, ty + 2);
-            ctx.lineTo(tx + 9, ty + 2);
+            ctx.moveTo(x0 + 12, cy);
+            ctx.lineTo(x0 + w - 28, cy);
           } else {
-            ctx.moveTo(tx - 2, ty);
-            ctx.lineTo(tx - 2, ty - 9);
-            ctx.moveTo(tx + 2, ty);
-            ctx.lineTo(tx + 2, ty - 9);
+            ctx.moveTo(cx, y0 + h - 12);
+            ctx.lineTo(cx, y0 + 28);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Control Island + Spinning Radar Dish
+          const islandX = horiz ? cx - w * 0.08 : cx + 7;
+          const islandY = horiz ? y0 + 9 : cy + h * 0.08;
+          ctx.fillStyle = mode === 'sunk' ? '#450a0a' : '#0f172a';
+          ctx.strokeStyle = rimColor;
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.roundRect(islandX - 9, islandY - 6, 18, 12, 3);
+          ctx.fill();
+          ctx.stroke();
+
+          // Fore & Aft Heavy Gun Turrets
+          const turOffsets = horiz ? [0.24, 0.78] : [0.76, 0.22];
+          turOffsets.forEach((f) => {
+            const tx = horiz ? x0 + w * f : cx;
+            const ty = horiz ? cy : y0 + h * f;
+            ctx.fillStyle = mode === 'sunk' ? '#7f1d1d' : '#334155';
+            ctx.beginPath();
+            ctx.arc(tx, ty, 6.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            const dirSign = (horiz && f < 0.5) || (!horiz && f > 0.5) ? -1 : 1;
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1.7;
+            ctx.beginPath();
+            if (horiz) {
+              ctx.moveTo(tx, ty - 2); ctx.lineTo(tx + 12 * dirSign, ty - 2);
+              ctx.moveTo(tx, ty + 2); ctx.lineTo(tx + 12 * dirSign, ty + 2);
+            } else {
+              ctx.moveTo(tx - 2, ty); ctx.lineTo(tx - 2, ty - 12 * dirSign);
+              ctx.moveTo(tx + 2, ty); ctx.lineTo(tx + 2, ty - 12 * dirSign);
+            }
+            ctx.stroke();
+          });
+        } else if (shipId === 'submarine') {
+          // Streamlined Submarine Sail + Periscope Mast
+          ctx.fillStyle = mode === 'sunk' ? '#450a0a' : '#0f172a';
+          ctx.strokeStyle = rimColor;
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.roundRect(cx - (horiz ? 11 : 6), cy - (horiz ? 6 : 11), horiz ? 22 : 12, horiz ? 12 : 22, 5);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = mode === 'sunk' ? '#f43f5e' : '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(cx, cy, 3, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Cruiser / Destroyer Superstructure + Fore Cannon Turret
+          ctx.fillStyle = mode === 'sunk' ? '#450a0a' : '#1e293b';
+          ctx.strokeStyle = rimColor;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.roundRect(cx - (horiz ? 13 : 8), cy - (horiz ? 8 : 13), horiz ? 26 : 16, horiz ? 16 : 26, 4);
+          ctx.fill();
+          ctx.stroke();
+
+          // Rotating radar cross bar on deck
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(clock * 2.5);
+          ctx.strokeStyle = mode === 'sunk' ? '#fb7185' : '#38bdf8';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(-6, 0); ctx.lineTo(6, 0);
+          ctx.stroke();
+          ctx.restore();
+
+          const tx = horiz ? x0 + w * 0.74 : cx;
+          const ty = horiz ? cy : y0 + h * 0.26;
+          ctx.fillStyle = mode === 'sunk' ? '#7f1d1d' : '#475569';
+          ctx.beginPath();
+          ctx.arc(tx, ty, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.strokeStyle = '#f8fafc';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          if (horiz) {
+            ctx.moveTo(tx, ty - 1.8); ctx.lineTo(tx + 11, ty - 1.8);
+            ctx.moveTo(tx, ty + 1.8); ctx.lineTo(tx + 11, ty + 1.8);
+          } else {
+            ctx.moveTo(tx - 1.8, ty); ctx.lineTo(tx - 1.8, ty - 11);
+            ctx.moveTo(tx + 1.8, ty); ctx.lineTo(tx + 1.8, ty - 11);
           }
           ctx.stroke();
         }
@@ -366,35 +511,34 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
       ctx.save();
       ctx.scale(scale, scale);
 
-      // Deep Oceanic Depth Water Backdrop
-      const ocean = ctx.createRadialGradient(GRID_PX / 2, GRID_PX / 2, 16, GRID_PX / 2, GRID_PX / 2, 260);
+      // Layered Deep Sea Bathymetry Backdrop
+      const ocean = ctx.createRadialGradient(GRID_PX / 2, GRID_PX / 2, 16, GRID_PX / 2, GRID_PX / 2, 320);
       if (isRadar) {
-        ocean.addColorStop(0, '#062f42');
-        ocean.addColorStop(0.65, '#031d2c');
+        ocean.addColorStop(0, '#073b54');
+        ocean.addColorStop(0.55, '#032030');
         ocean.addColorStop(1, '#02101a');
       } else {
-        ocean.addColorStop(0, '#072a3d');
-        ocean.addColorStop(0.65, '#041a28');
+        ocean.addColorStop(0, '#08324a');
+        ocean.addColorStop(0.55, '#041c2c');
         ocean.addColorStop(1, '#020e17');
       }
       ctx.fillStyle = ocean;
       ctx.fillRect(0, 0, GRID_PX, GRID_PX);
 
-      // Screen shake & impact zoom
       ctx.translate(juice.offsetX, juice.offsetY);
       ctx.translate(GRID_PX / 2, GRID_PX / 2);
       ctx.scale(juice.zoom, juice.zoom);
       ctx.translate(-GRID_PX / 2, -GRID_PX / 2);
 
-      // Animated Diagonal Ocean Caustic Wave Streaks
+      // Drifting Sine Ocean Wave Caustic Streaks
       ctx.save();
-      ctx.strokeStyle = isRadar ? 'rgba(34, 211, 238, 0.08)' : 'rgba(56, 189, 248, 0.07)';
-      ctx.lineWidth = 2;
-      for (let w = 0; w < 7; w++) {
-        const wy = PAD_T + ((w * 48 + clock * 14) % AREA);
+      ctx.strokeStyle = isRadar ? 'rgba(56, 189, 248, 0.11)' : 'rgba(56, 189, 248, 0.09)';
+      ctx.lineWidth = 2.2;
+      for (let w = 0; w < 9; w++) {
+        const wy = PAD_T + ((w * 46 + clock * 16) % AREA);
         ctx.beginPath();
-        for (let px = PAD_L; px <= PAD_L + AREA; px += 16) {
-          const offsetY = Math.sin(px * 0.05 + clock * 2.2 + w) * 3.5;
+        for (let px = PAD_L; px <= PAD_L + AREA; px += 18) {
+          const offsetY = Math.sin(px * 0.045 + clock * 2.1 + w) * 4;
           if (px === PAD_L) ctx.moveTo(px, wy + offsetY);
           else ctx.lineTo(px, wy + offsetY);
         }
@@ -403,17 +547,17 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
       ctx.restore();
 
       // Axis Coordinate Labels A-H / 1-8
-      ctx.fillStyle = isRadar ? 'rgba(34, 211, 238, 0.72)' : 'rgba(110, 231, 183, 0.72)';
-      ctx.font = '800 9px "JetBrains Mono", monospace';
+      ctx.fillStyle = isRadar ? 'rgba(56, 189, 248, 0.85)' : 'rgba(110, 231, 183, 0.85)';
+      ctx.font = '800 10px "JetBrains Mono", monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       for (let i = 0; i < 8; i++) {
-        ctx.fillText(COLS[i], PAD_L + i * CELL + CELL / 2, 13);
-        ctx.fillText(String(i + 1), 13, PAD_T + i * CELL + CELL / 2);
+        ctx.fillText(COLS[i], PAD_L + i * CELL + CELL / 2, 15);
+        ctx.fillText(String(i + 1), 15, PAD_T + i * CELL + CELL / 2);
       }
 
-      // Tactical Grid Lines
-      ctx.strokeStyle = isRadar ? 'rgba(34, 211, 238, 0.2)' : 'rgba(16, 185, 129, 0.18)';
+      // Tactical Grid Lines + Center Intersection Dots
+      ctx.strokeStyle = isRadar ? 'rgba(34, 211, 238, 0.22)' : 'rgba(16, 185, 129, 0.2)';
       ctx.lineWidth = 1;
       for (let i = 0; i <= 8; i++) {
         ctx.beginPath();
@@ -424,65 +568,63 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
         ctx.stroke();
       }
 
-      // Sweeping Sonar Radar Beam on Enemy Radar
-      if (isRadar) {
+      // Continuous Rotating Sonar Radar Cone on Enemy Radar
+      if (isRadar && gs?.phase !== 'deploy') {
         const cx = PAD_L + AREA / 2;
         const cy = PAD_T + AREA / 2;
-        const sweep = (clock * 1.45) % (Math.PI * 2);
+        const sweep = (clock * 1.35) % (Math.PI * 2);
         ctx.save();
         ctx.beginPath();
         ctx.rect(PAD_L, PAD_T, AREA, AREA);
         ctx.clip();
 
-        // Faint range rings
-        ctx.strokeStyle = 'rgba(34, 211, 238, 0.14)';
-        [52, 104, 152].forEach((rr) => {
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.16)';
+        [68, 136, 200].forEach((rr) => {
           ctx.beginPath();
           ctx.arc(cx, cy, rr, 0, Math.PI * 2);
           ctx.stroke();
         });
 
-        // Rotating Radar Cone Slice
-        const beamGrad = ctx.createRadialGradient(cx, cy, 8, cx, cy, 220);
-        beamGrad.addColorStop(0, 'rgba(34, 211, 238, 0.28)');
+        const beamGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy, 290);
+        beamGrad.addColorStop(0, 'rgba(34, 211, 238, 0.3)');
         beamGrad.addColorStop(0.6, 'rgba(16, 185, 129, 0.14)');
         beamGrad.addColorStop(1, 'rgba(6, 182, 212, 0)');
         ctx.fillStyle = beamGrad;
         ctx.beginPath();
         ctx.moveTo(cx, cy);
-        ctx.arc(cx, cy, 220, sweep - 0.65, sweep);
+        ctx.arc(cx, cy, 290, sweep - 0.68, sweep);
         ctx.closePath();
         ctx.fill();
 
-        // Leading Sonar Beam Hairline
-        ctx.strokeStyle = 'rgba(103, 232, 249, 0.72)';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(103, 232, 249, 0.78)';
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + Math.cos(sweep) * 220, cy + Math.sin(sweep) * 220);
+        ctx.lineTo(cx + Math.cos(sweep) * 290, cy + Math.sin(sweep) * 290);
         ctx.stroke();
         ctx.restore();
       }
 
-      // Render Warships (Friendly fleet always visible; Enemy ships revealed when SUNK or match over!)
+      // Render Warships
       fleet.forEach((ship) => {
+        const isSel = !isRadar && gs?.phase === 'deploy' && ship.id === selectedShipIdRef.current;
         if (isRadar) {
-          const revealed = ship.sunk || gs?.phase === 'finished';
-          if (revealed) {
-            drawWarship(ctx, ship.cells, ship.id, ship.sunk ? 'sunk' : 'friendly');
+          if (ship.sunk || gs?.phase === 'finished') {
+            drawWarship(ctx, ship.cells, ship.id, ship.sunk ? 'sunk' : 'friendly', false);
           }
         } else {
-          drawWarship(ctx, ship.cells, ship.id, ship.sunk ? 'sunk' : 'friendly');
+          drawWarship(ctx, ship.cells, ship.id, ship.sunk ? 'sunk' : 'friendly', isSel);
         }
       });
 
-      // Deploy Blueprint Preview Ghost Ship on Home Waters
+      // Clamped Deploy Ghost Warship Blueprint
       if (!isRadar && gs?.phase === 'deploy' && !gs.ready?.[uid] && hoverFleetCellRef.current !== null) {
         const sel = fleet.find((s) => s.id === selectedShipIdRef.current);
         if (sel) {
-          const cand = canPlaceShipAt(fleet, sel.id, hoverFleetCellRef.current, sel.length, isHorizontalRef.current, 8);
+          const clamped = clampShipStartCell(hoverFleetCellRef.current, sel.length, isHorizontalRef.current, 8);
+          const cand = canPlaceShipAt(fleet, sel.id, clamped, sel.length, isHorizontalRef.current, 8);
           if (cand) {
-            drawWarship(ctx, cand, sel.id, 'preview_ok');
+            drawWarship(ctx, cand, sel.id, 'preview_ok', false);
           } else {
             const hr = Math.floor(hoverFleetCellRef.current / 8);
             const hc = hoverFleetCellRef.current % 8;
@@ -492,7 +634,7 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
         }
       }
 
-      // Draw Shot Markers (Splash Buoys & Burning Hull Fires)
+      // Shot Markers: Splash Sonar Ripples vs Burning Flames on Warship Hits
       shots.forEach((shot) => {
         if (hiddenSet.has(shot.cell)) return;
         const r = Math.floor(shot.cell / 8);
@@ -501,49 +643,45 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
         const ty = PAD_T + r * CELL + CELL / 2;
 
         if (shot.result === 'miss') {
-          const rip = (Math.sin(clock * 3 + shot.cell) + 1) * 1.8;
+          const rip = (Math.sin(clock * 3.2 + shot.cell) + 1) * 2.2;
           ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
           ctx.lineWidth = 1.6;
           ctx.beginPath();
-          ctx.arc(tx, ty, 7 + rip, 0, Math.PI * 2);
+          ctx.arc(tx, ty, 9 + rip, 0, Math.PI * 2);
           ctx.stroke();
-          ctx.fillStyle = 'rgba(56, 189, 248, 0.65)';
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.72)';
           ctx.beginPath();
-          ctx.arc(tx, ty, 3, 0, Math.PI * 2);
+          ctx.arc(tx, ty, 3.5, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          // Animated Burning Fire Flame on Hit / Sunk Cell
-          const sway = Math.sin(clock * 14 + shot.cell * 2) * 2.5;
+          const sway = Math.sin(clock * 14 + shot.cell * 2) * 3;
           ctx.save();
-          // Ember glow
-          const glow = ctx.createRadialGradient(tx, ty, 2, tx, ty, 18);
-          glow.addColorStop(0, 'rgba(249, 115, 22, 0.65)');
+          const glow = ctx.createRadialGradient(tx, ty, 2, tx, ty, 22);
+          glow.addColorStop(0, 'rgba(249, 115, 22, 0.72)');
           glow.addColorStop(1, 'rgba(249, 115, 22, 0)');
           ctx.fillStyle = glow;
           ctx.beginPath();
-          ctx.arc(tx, ty, 18, 0, Math.PI * 2);
+          ctx.arc(tx, ty, 22, 0, Math.PI * 2);
           ctx.fill();
 
-          // Outer flame
-          ctx.fillStyle = '#f97316';
+          ctx.fillStyle = '#ea580c';
           ctx.beginPath();
-          ctx.moveTo(tx - 7, ty + 6);
-          ctx.quadraticCurveTo(tx + sway, ty - 14, tx + 7, ty + 6);
+          ctx.moveTo(tx - 9, ty + 8);
+          ctx.quadraticCurveTo(tx + sway, ty - 17, tx + 9, ty + 8);
           ctx.closePath();
           ctx.fill();
 
-          // Bright white-yellow core
-          ctx.fillStyle = '#fef08a';
+          ctx.fillStyle = '#fde047';
           ctx.beginPath();
-          ctx.moveTo(tx - 4, ty + 6);
-          ctx.quadraticCurveTo(tx + sway * 0.5, ty - 7, tx + 4, ty + 6);
+          ctx.moveTo(tx - 5, ty + 7);
+          ctx.quadraticCurveTo(tx + sway * 0.5, ty - 9, tx + 5, ty + 7);
           ctx.closePath();
           ctx.fill();
           ctx.restore();
         }
       });
 
-      // Radar Aiming Reticle on Hover
+      // Rotating Target Aiming Reticle on Enemy Radar
       if (isRadar && gs?.phase === 'combat' && gs.currentTurn === uid && hoverRadarCellRef.current !== null) {
         const hcCell = hoverRadarCellRef.current;
         if (!shots.some((s) => s.cell === hcCell)) {
@@ -553,6 +691,9 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
           const ry = PAD_T + r * CELL + CELL / 2;
 
           ctx.save();
+          ctx.fillStyle = 'rgba(34, 211, 238, 0.14)';
+          ctx.fillRect(PAD_L + c * CELL + 1, PAD_T + r * CELL + 1, CELL - 2, CELL - 2);
+
           ctx.strokeStyle = 'rgba(34, 211, 238, 0.35)';
           ctx.lineWidth = 1;
           ctx.beginPath();
@@ -563,38 +704,35 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
           ctx.stroke();
 
           ctx.translate(rx, ry);
-          ctx.rotate(clock * 2.2);
+          ctx.rotate(clock * 2.4);
           ctx.strokeStyle = '#67e8f9';
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 2.4;
           ctx.beginPath();
-          ctx.arc(0, 0, 14, 0, Math.PI * 2);
+          ctx.arc(0, 0, 17, 0, Math.PI * 2);
           ctx.stroke();
           ctx.restore();
 
-          // Target Coordinate Tag
-          ctx.fillStyle = '#fef08a';
-          ctx.font = '900 10px "JetBrains Mono", monospace';
-          ctx.fillText(`${COLS[c]}${r + 1}`, rx, Math.max(PAD_T + 8, ry - 18));
+          ctx.fillStyle = '#fde047';
+          ctx.font = '900 11px "JetBrains Mono", monospace';
+          ctx.fillText(`${COLS[c]}${r + 1}`, rx, Math.max(PAD_T + 10, ry - 23));
         }
       }
 
-      // Render In-Flight Ballistic Missiles
+      // Parabolic Ballistic Cruise Missiles
       missiles.forEach((m) => {
         const p = Math.min(1, m.progress);
         const mx = m.startX + (m.targetX - m.startX) * p;
         const myBase = m.startY + (m.targetY - m.startY) * p;
-        const arcHeight = Math.sin(p * Math.PI) * 58;
+        const arcHeight = Math.sin(p * Math.PI) * 68;
         const my = myBase - arcHeight;
 
-        // Ground shadow
         ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
         ctx.beginPath();
-        ctx.ellipse(mx, myBase, 5, 2.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(mx, myBase, 6, 3, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Missile nose + fiery tail
         const dx = m.targetX - m.startX;
-        const dy = (m.targetY - m.startY) - Math.cos(p * Math.PI) * 140;
+        const dy = (m.targetY - m.startY) - Math.cos(p * Math.PI) * 165;
         const angle = Math.atan2(dy, dx);
 
         ctx.save();
@@ -602,22 +740,22 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
         ctx.rotate(angle);
         ctx.fillStyle = '#f8fafc';
         ctx.beginPath();
-        ctx.moveTo(9, 0);
-        ctx.lineTo(-7, -3.5);
-        ctx.lineTo(-7, 3.5);
+        ctx.moveTo(11, 0);
+        ctx.lineTo(-8, -4.5);
+        ctx.lineTo(-8, 4.5);
         ctx.closePath();
         ctx.fill();
 
         ctx.fillStyle = '#fbbf24';
         ctx.beginPath();
-        ctx.arc(-8, 0, 3.5 + Math.random() * 2, 0, Math.PI * 2);
+        ctx.arc(-9.5, 0, 4.2 + Math.random() * 2, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       });
 
-      // Outer Sonar Frame
-      ctx.strokeStyle = isRadar ? 'rgba(34, 211, 238, 0.45)' : 'rgba(16, 185, 129, 0.45)';
-      ctx.lineWidth = 2;
+      // Outer Sonar Perimeter
+      ctx.strokeStyle = isRadar ? 'rgba(34, 211, 238, 0.5)' : 'rgba(16, 185, 129, 0.5)';
+      ctx.lineWidth = 2.4;
       ctx.strokeRect(PAD_L, PAD_T, AREA, AREA);
 
       juice.renderParticles(ctx, 1);
@@ -636,11 +774,11 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
         m.progress += dt / 0.28;
         const p = Math.min(1, m.progress);
         const mx = m.startX + (m.targetX - m.startX) * p;
-        const my = m.startY + (m.targetY - m.startY) * p - Math.sin(p * Math.PI) * 58;
+        const my = m.startY + (m.targetY - m.startY) * p - Math.sin(p * Math.PI) * 68;
 
-        if (Math.random() < 0.75) {
-          juice.emitSmoke(mx, my, 1, 'rgba(203, 213, 225, 0.65)', 0.8, 4);
-          juice.emitSparks(mx, my, 2, '#fef08a', '#f97316', 1.6);
+        if (Math.random() < 0.85) {
+          juice.emitSmoke(mx, my, 1, 'rgba(203, 213, 225, 0.72)', 0.9, 4.5);
+          juice.emitSparks(mx, my, 2, '#fef08a', '#f97316', 1.8);
         }
 
         if (m.progress >= 1 && !m.impacted) {
@@ -651,45 +789,46 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
             juice.addTrauma(0.7);
             juice.pulseZoom(1.1);
             juice.triggerFlash('#ef4444', 0.35);
-            juice.triggerSpeedLines('#fbbf24', 0.65);
-            juice.emitFireball(m.targetX, m.targetY, 1.45);
-            juice.emitDebris(m.targetX, m.targetY, 16, '#94a3b8', '#0f172a', 240, 260);
+            juice.triggerSpeedLines('#fbbf24', 0.7);
+            juice.emitFireball(m.targetX, m.targetY, 1.5);
+            juice.emitDebris(m.targetX, m.targetY, 18, '#94a3b8', '#0f172a', 260, 260);
             juice.emitFloatingText(
               m.targetX,
-              Math.max(40, m.targetY - 14),
+              Math.max(46, m.targetY - 16),
               'SUNK!!',
               '#fde047',
-              22,
+              24,
               '#7f1d1d',
               1.1
             );
           } else if (m.result === 'hit') {
             soundService.playCannon();
-            juice.addTrauma(0.42);
+            juice.addTrauma(0.45);
             juice.pulseZoom(1.06);
             juice.triggerFlash('#f97316', 0.24);
-            juice.emitFireball(m.targetX, m.targetY, 1.05);
-            juice.emitDebris(m.targetX, m.targetY, 10, '#cbd5e1', '#1e293b', 180, 240);
+            juice.emitFireball(m.targetX, m.targetY, 1.1);
+            juice.emitDebris(m.targetX, m.targetY, 12, '#cbd5e1', '#1e293b', 200, 240);
             juice.emitFloatingText(
               m.targetX,
-              Math.max(40, m.targetY - 12),
+              Math.max(46, m.targetY - 14),
               'HIT!',
               '#fef08a',
-              19,
+              21,
               '#7c2d12',
               0.9
             );
           } else {
             soundService.playMove();
-            juice.emitRing(m.targetX, m.targetY, 38, '#e0f2fe', 3);
-            juice.emitRing(m.targetX, m.targetY, 24, '#38bdf8', 2);
-            juice.emitSparks(m.targetX, m.targetY, 14, '#ffffff', '#38bdf8', 3.4);
+            juice.emitRing(m.targetX, m.targetY, 44, '#e0f2fe', 3.5);
+            juice.emitRing(m.targetX, m.targetY, 28, '#38bdf8', 2.5);
+            juice.emitSmoke(m.targetX, m.targetY, 5, 'rgba(224, 242, 254, 0.7)', 1.6, 5);
+            juice.emitSparks(m.targetX, m.targetY, 16, '#ffffff', '#38bdf8', 3.8);
             juice.emitFloatingText(
               m.targetX,
-              Math.max(40, m.targetY - 10),
+              Math.max(46, m.targetY - 12),
               'SPLASH',
               '#7dd3fc',
-              14,
+              15,
               '#082f49',
               0.75
             );
@@ -709,18 +848,17 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
         stepMissiles(radarMissilesRef.current, radarJuiceRef.current, hiddenCellsRef.current.radar, cdt);
         stepMissiles(fleetMissilesRef.current, fleetJuiceRef.current, hiddenCellsRef.current.fleet, cdt);
 
-        // Ambient burning smoke rising from damaged hull tiles
         const gs = gameStateRef.current;
         const uid = playerUidRef.current;
         const oUid = oppUidRef.current;
-        if (gs && Math.random() < 0.25) {
+        if (gs && Math.random() < 0.28) {
           const rHits = (gs.shots?.[uid] || []).filter((s) => s.result !== 'miss');
           if (rHits.length > 0) {
             const pick = rHits[Math.floor(Math.random() * rHits.length)];
             if (!hiddenCellsRef.current.radar.has(pick.cell)) {
               const hx = PAD_L + (pick.cell % 8) * CELL + CELL / 2;
               const hy = PAD_T + Math.floor(pick.cell / 8) * CELL + CELL / 2;
-              radarJuiceRef.current.emitSmoke(hx, hy - 4, 1, 'rgba(100, 116, 139, 0.5)', 0.6, 4);
+              radarJuiceRef.current.emitSmoke(hx, hy - 6, 1, 'rgba(100, 116, 139, 0.55)', 0.7, 5);
             }
           }
           const fHits = (gs.shots?.[oUid] || []).filter((s) => s.result !== 'miss');
@@ -729,7 +867,7 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
             if (!hiddenCellsRef.current.fleet.has(pick.cell)) {
               const hx = PAD_L + (pick.cell % 8) * CELL + CELL / 2;
               const hy = PAD_T + Math.floor(pick.cell / 8) * CELL + CELL / 2;
-              fleetJuiceRef.current.emitSmoke(hx, hy - 4, 1, 'rgba(100, 116, 139, 0.5)', 0.6, 4);
+              fleetJuiceRef.current.emitSmoke(hx, hy - 6, 1, 'rgba(100, 116, 139, 0.55)', 0.7, 5);
             }
           }
         }
@@ -775,15 +913,15 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
       fCanvas.removeEventListener('pointerleave', onFleetLeave);
       fCanvas.removeEventListener('pointerdown', onFleetDown);
     };
-  }, []);
+  }, [CELL]);
 
   const myRemainingShips = myFleet.filter((s) => !s.sunk).length;
   const oppRemainingShips = oppFleet.filter((s) => !s.sunk).length;
 
   return (
-    <div className="w-full max-w-4xl mx-auto flex flex-col items-center select-none gap-2.5 px-1">
+    <div className="w-full max-w-6xl mx-auto flex flex-col items-center select-none gap-2.5 px-1 sm:px-3">
       {/* Command Status Strip */}
-      <div className="w-full console-bezel rounded-2xl p-3 border border-cyan-500/30 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+      <div className="w-full console-bezel rounded-2xl px-4 py-2.5 border border-cyan-500/35 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
         <div className="flex items-center gap-2">
           <Shield className="w-4 h-4 text-emerald-400" />
           <span className="font-bold text-slate-300">Your Fleet:</span>
@@ -804,17 +942,17 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
           {isDeploy
             ? amIReady
               ? 'Fleet Ready • Waiting for Rival'
-              : 'Step 1 • Position Your Fleet Below'
+              : 'Step 1 • Position Fleet or Launch Battle'
             : gameState?.phase === 'finished'
             ? 'Naval Battle Complete'
             : isMyTurn
-            ? '🎯 Your Salvo — Click Enemy Radar'
+            ? '🎯 Your Turn — Click Enemy Sonar to Fire!'
             : `⏳ ${opponent?.nickname?.split(' ')[0] || 'CyberBot'} Firing...`}
         </div>
 
         <div className="flex items-center gap-2">
           <Crosshair className="w-4 h-4 text-rose-400" />
-          <span className="font-bold text-slate-300">Hostile Fleet:</span>
+          <span className="font-bold text-slate-300">Enemy Fleet:</span>
           <span className="font-['Outfit'] font-black text-rose-300">{oppRemainingShips}/4 Afloat</span>
         </div>
       </div>
@@ -833,71 +971,96 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
         </div>
       )}
 
-      {/* Twin 60 FPS Ocean Warfare Canvases */}
-      <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
-        {/* ENEMY SONAR RADAR CANVAS */}
+      {/* Spacious Side-by-Side 60 FPS Tactical Warfare Canvases */}
+      <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        {/* ENEMY SONAR RADAR (PRIMARY COMBAT DISPLAY) */}
         <div
-          className={`lg:col-span-6 console-bezel rounded-3xl p-3 sm:p-4 border-2 transition ${
-            isMyTurn ? 'border-cyan-400/60 shadow-[0_0_35px_rgba(6,182,212,0.18)]' : 'border-white/10'
-          } flex flex-col gap-2.5`}
+          className={`lg:col-span-6 console-bezel rounded-3xl p-3 sm:p-4 border-2 transition relative ${
+            isMyTurn ? 'border-cyan-400/65 shadow-[0_0_40px_rgba(6,182,212,0.2)]' : 'border-white/10'
+          } flex flex-col justify-between gap-2.5`}
         >
           <div className="flex items-center justify-between">
             <span className="font-['Outfit'] font-black text-sm sm:text-base text-cyan-300 flex items-center gap-1.5">
               <Crosshair className="w-4 h-4" />
               Enemy Sonar Radar
             </span>
-            <span className="text-[11px] font-mono text-slate-400">
+            <span className="text-xs font-mono font-bold text-slate-300">
               {myShots.filter((s) => s.result !== 'miss').length} / 11 Hits
             </span>
           </div>
 
-          <div className="w-full max-w-[340px] mx-auto aspect-square rounded-2xl overflow-hidden border border-cyan-500/35 bg-[#02101a] shadow-2xl cursor-crosshair">
+          <div
+            className="mx-auto aspect-square rounded-2xl overflow-hidden border-2 border-cyan-500/40 bg-[#02101a] shadow-2xl cursor-crosshair relative"
+            style={{ width: 'min(100%, 53dvh, 460px)' }}
+          >
             <canvas
               ref={radarCanvasRef}
               style={{ touchAction: 'manipulation' }}
               className="w-full h-full block select-none"
             />
+
+            {/* Clear Deploy Overlay on Enemy Radar so players never click wondering why it won't shoot */}
+            {isDeploy && !amIReady && (
+              <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-[2px] flex flex-col items-center justify-center p-5 text-center gap-3">
+                <Rocket className="w-10 h-10 text-cyan-400 animate-bounce" />
+                <div>
+                  <h4 className="font-['Outfit'] font-black text-lg text-white">
+                    Radar Locked During Setup
+                  </h4>
+                  <p className="text-xs text-slate-300 mt-1 max-w-[260px]">
+                    Click ships on Home Waters to move/rotate, or jump right into combat now!
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundService.playGoal();
+                    onDispatchAction('NAVAL_READY', {});
+                  }}
+                  className="btn-arcade btn-arcade-cyan px-5 py-3 rounded-2xl text-slate-950 font-black text-sm"
+                >
+                  🚀 Deploy Fleet &amp; Fire First
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-4 gap-1.5">
             {oppFleet.map((ship) => (
               <div
                 key={ship.id}
-                className={`px-2 py-1.5 rounded-xl border text-center text-[10px] font-bold transition ${
+                className={`px-2 py-1.5 rounded-xl border text-center text-[10px] sm:text-xs font-bold transition ${
                   ship.sunk
-                    ? 'bg-rose-950/70 border-rose-400/60 text-rose-300 line-through'
+                    ? 'bg-rose-950/75 border-rose-400/70 text-rose-300 line-through'
                     : 'bg-slate-900/80 border-white/10 text-slate-300'
                 }`}
               >
-                {ship.name.slice(0, 5)} ({ship.length})
+                {ship.name.slice(0, 6)} ({ship.length})
               </div>
             ))}
           </div>
         </div>
 
-        {/* YOUR HOME WATERS CANVAS & DEPLOYMENT */}
+        {/* YOUR HOME WATERS & FLEET SETUP */}
         <div
           className={`lg:col-span-6 console-bezel rounded-3xl p-3 sm:p-4 border-2 transition ${
-            isDeploy && !amIReady ? 'border-amber-400/60 shadow-[0_0_35px_rgba(245,158,11,0.16)]' : 'border-white/10'
-          } flex flex-col gap-2.5`}
+            isDeploy && !amIReady ? 'border-amber-400/65 shadow-[0_0_40px_rgba(245,158,11,0.18)]' : 'border-white/10'
+          } flex flex-col justify-between gap-2.5`}
         >
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="font-['Outfit'] font-black text-sm sm:text-base text-emerald-300 flex items-center gap-1.5">
               <Anchor className="w-4 h-4" />
               Your Home Waters
             </span>
-            {isDeploy && !amIReady && (
+            {isDeploy && !amIReady ? (
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => {
-                    soundService.playClick();
-                    setIsHorizontal((h) => !h);
-                  }}
-                  className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/10 text-[11px] font-bold text-amber-300 flex items-center gap-1 cursor-pointer"
+                  onClick={handleRotateSelected}
+                  className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/15 text-[11px] font-bold text-amber-300 flex items-center gap-1 cursor-pointer"
                 >
                   <RotateCw className="w-3 h-3" />
-                  <span>{isHorizontal ? 'Horiz' : 'Vert'}</span>
+                  <span>{isHorizontal ? 'Horizontal' : 'Vertical'}</span>
                 </button>
                 <button
                   type="button"
@@ -905,19 +1068,22 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
                     soundService.playClick();
                     onDispatchAction('NAVAL_RANDOMIZE', {});
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/10 text-[11px] font-bold text-cyan-300 flex items-center gap-1 cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/15 text-[11px] font-bold text-cyan-300 flex items-center gap-1 cursor-pointer"
                 >
                   <Shuffle className="w-3 h-3" />
                   <span>Shuffle</span>
                 </button>
               </div>
+            ) : (
+              <span className="text-[11px] font-mono text-slate-400">Protected Harbor</span>
             )}
           </div>
 
           <div
-            className={`w-full max-w-[340px] mx-auto aspect-square rounded-2xl overflow-hidden border border-emerald-500/35 bg-[#020e17] shadow-2xl ${
+            className={`mx-auto aspect-square rounded-2xl overflow-hidden border-2 border-emerald-500/40 bg-[#020e17] shadow-2xl ${
               isDeploy && !amIReady ? 'cursor-pointer' : ''
             }`}
+            style={{ width: 'min(100%, 53dvh, 460px)' }}
           >
             <canvas
               ref={fleetCanvasRef}
@@ -937,40 +1103,29 @@ export const NavalStrikeView: React.FC<NavalStrikeViewProps> = ({
                       soundService.playClick();
                       setSelectedShipId(ship.id);
                     }}
-                    className={`px-2 py-1.5 rounded-xl border text-[10px] font-bold transition cursor-pointer ${
+                    className={`px-2 py-1.5 rounded-xl border text-[10px] sm:text-xs font-bold transition cursor-pointer ${
                       selectedShipId === ship.id
                         ? 'bg-amber-500 text-slate-950 border-amber-300 font-black'
                         : 'bg-slate-900 text-slate-300 border-white/10 hover:border-amber-400/50'
                     }`}
                   >
-                    {ship.name.slice(0, 5)} ({ship.length})
+                    {ship.name.slice(0, 6)} ({ship.length})
                   </button>
                 ))}
               </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  soundService.playGoal();
-                  onDispatchAction('NAVAL_READY', {});
-                }}
-                className="w-full btn-arcade btn-arcade-cyan py-3 rounded-2xl text-slate-950 font-black text-sm"
-              >
-                🚀 Deploy Fleet &amp; Begin Battle
-              </button>
             </div>
           ) : (
             <div className="grid grid-cols-4 gap-1.5">
               {myFleet.map((ship) => (
                 <div
                   key={ship.id}
-                  className={`px-2 py-1.5 rounded-xl border text-center text-[10px] font-bold ${
+                  className={`px-2 py-1.5 rounded-xl border text-center text-[10px] sm:text-xs font-bold ${
                     ship.sunk
-                      ? 'bg-rose-950/70 border-rose-500/50 text-rose-300 line-through'
-                      : 'bg-emerald-950/40 border-emerald-500/35 text-emerald-300'
+                      ? 'bg-rose-950/75 border-rose-500/50 text-rose-300 line-through'
+                      : 'bg-emerald-950/45 border-emerald-500/40 text-emerald-300'
                   }`}
                 >
-                  {ship.name.slice(0, 5)} {ship.hits.length}/{ship.length}
+                  {ship.name.slice(0, 6)} {ship.hits.length}/{ship.length}
                 </div>
               ))}
             </div>

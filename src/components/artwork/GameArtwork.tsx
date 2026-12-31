@@ -29,6 +29,16 @@ const COVER_MAP: Record<string, { image: string; fallbackGradient: string; title
     fallbackGradient: 'from-cyan-600 via-blue-600 to-emerald-500',
     title: 'Naval Strike'
   },
+  neoncheckers: {
+    image: '/assets/neon_checkers_cover.jpg',
+    fallbackGradient: 'from-amber-500 via-orange-500 to-cyan-500',
+    title: 'Neon Checkers'
+  },
+  mancala: {
+    image: '/assets/prism_mancala_cover.jpg',
+    fallbackGradient: 'from-purple-600 via-amber-500 to-cyan-500',
+    title: 'Prism Mancala'
+  },
   connectfour: {
     image: '/assets/connect_four_cover.jpg',
     fallbackGradient: 'from-blue-600 via-cyan-500 to-indigo-700',

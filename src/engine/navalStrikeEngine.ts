@@ -108,6 +108,22 @@ export function createNavalStrikeInitialState(playerUids: string[]): NavalStrike
   };
 }
 
+export function clampShipStartCell(
+  startCell: number,
+  length: number,
+  horizontal: boolean,
+  gridSize: number = NAVAL_GRID_SIZE
+): number {
+  let r = Math.floor(startCell / gridSize);
+  let c = startCell % gridSize;
+  if (horizontal) {
+    c = Math.min(c, Math.max(0, gridSize - length));
+  } else {
+    r = Math.min(r, Math.max(0, gridSize - length));
+  }
+  return r * gridSize + c;
+}
+
 export function relocateNavalShip(
   state: NavalStrikeState,
   playerUid: string,
@@ -122,7 +138,8 @@ export function relocateNavalShip(
   const target = fleet.find((s) => s.id === shipId);
   if (!target) return state;
 
-  const nextCells = canPlaceShipAt(fleet, shipId, startCell, target.length, horizontal, state.gridSize);
+  const clampedStart = clampShipStartCell(startCell, target.length, horizontal, state.gridSize);
+  const nextCells = canPlaceShipAt(fleet, shipId, clampedStart, target.length, horizontal, state.gridSize);
   if (!nextCells) return state;
 
   return {

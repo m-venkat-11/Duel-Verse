@@ -28,6 +28,8 @@ import { PongView } from './components/games/PongView';
 import { CyberReversiView } from './components/games/CyberReversiView';
 import { CodebreakerView } from './components/games/CodebreakerView';
 import { NavalStrikeView } from './components/games/NavalStrikeView';
+import { NeonCheckersView } from './components/games/NeonCheckersView';
+import { MancalaView } from './components/games/MancalaView';
 import { MemoryMatchView } from './components/games/MemoryMatchView';
 import { NumberBlitzView } from './components/games/NumberBlitzView';
 import { TapFrenzyView } from './components/games/TapFrenzyView';
@@ -48,6 +50,8 @@ import {
   getCyberBotReversiMove,
   getCyberBotCodebreakerGuess,
   getCyberBotNavalMove,
+  getCyberBotCheckersMove,
+  getCyberBotMancalaMove,
   type BotDifficulty
 } from './engine/cyberBotAi';
 
@@ -415,6 +419,40 @@ export function App() {
             timestamp: Date.now()
           });
         }, 780);
+        return () => clearTimeout(timer);
+      }
+    }
+
+    // 9. Neon Checkers (Multi-Jump Alpha-Beta Minimax)
+    if (room.selectedGameId === 'neoncheckers' && gs.currentTurn === botUid && !gs.isGameOver) {
+      const move = getCyberBotCheckersMove(gs, botUid, botDifficulty);
+      if (move) {
+        const timer = setTimeout(() => {
+          activeTransport.dispatchAction({
+            type: 'CHECKERS_MOVE',
+            roomId: room.roomId,
+            playerUid: botUid,
+            payload: { fromIdx: move.fromIdx, toIdx: move.toIdx, actingUid: botUid },
+            timestamp: Date.now()
+          });
+        }, 560);
+        return () => clearTimeout(timer);
+      }
+    }
+
+    // 10. Prism Mancala (Extra-Turn & Capture Minimax)
+    if (room.selectedGameId === 'mancala' && gs.currentTurn === botUid && !gs.isGameOver) {
+      const pitIndex = getCyberBotMancalaMove(gs, botUid, botDifficulty);
+      if (pitIndex !== -1) {
+        const timer = setTimeout(() => {
+          activeTransport.dispatchAction({
+            type: 'MANCALA_SOW',
+            roomId: room.roomId,
+            playerUid: botUid,
+            payload: { pitIndex, actingUid: botUid },
+            timestamp: Date.now()
+          });
+        }, 620);
         return () => clearTimeout(timer);
       }
     }
@@ -813,6 +851,22 @@ export function App() {
       case 'navalstrike':
         return (
           <NavalStrikeView
+            room={room}
+            playerUid={profile.uid}
+            onDispatchAction={handleDispatchAction}
+          />
+        );
+      case 'neoncheckers':
+        return (
+          <NeonCheckersView
+            room={room}
+            playerUid={profile.uid}
+            onDispatchAction={handleDispatchAction}
+          />
+        );
+      case 'mancala':
+        return (
+          <MancalaView
             room={room}
             playerUid={profile.uid}
             onDispatchAction={handleDispatchAction}

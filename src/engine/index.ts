@@ -6,6 +6,8 @@ import { createPongInitialState } from './pongEngine';
 import { createCyberReversiInitialState } from './cyberReversiEngine';
 import { createCodebreakerInitialState } from './codebreakerEngine';
 import { createNavalStrikeInitialState } from './navalStrikeEngine';
+import { createNeonCheckersInitialState } from './neonCheckersEngine';
+import { createMancalaInitialState } from './mancalaEngine';
 import { createMemoryMatchInitialState } from './memoryMatchEngine';
 import { createNumberBlitzInitialState } from './numberBlitzEngine';
 import { createTapFrenzyInitialState } from './tapFrenzyEngine';
@@ -35,6 +37,10 @@ export function initializeGameState(gameId: string, playerUids: string[], target
       return createCodebreakerInitialState(playerUids);
     case 'navalstrike':
       return createNavalStrikeInitialState(playerUids);
+    case 'neoncheckers':
+      return createNeonCheckersInitialState(playerUids);
+    case 'mancala':
+      return createMancalaInitialState(playerUids);
     case 'memorymatch':
       return createMemoryMatchInitialState(playerUids);
     case 'numberblitz':
@@ -68,6 +74,8 @@ export * from './pongEngine';
 export * from './cyberReversiEngine';
 export * from './codebreakerEngine';
 export * from './navalStrikeEngine';
+export * from './neonCheckersEngine';
+export * from './mancalaEngine';
 export * from './memoryMatchEngine';
 export * from './numberBlitzEngine';
 export * from './tapFrenzyEngine';

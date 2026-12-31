@@ -4,7 +4,9 @@
 
 import { getFlippedDiscsForMove, getReversiValidMoves } from './cyberReversiEngine';
 import { evaluateCodeGuess, generateRandomCipher } from './codebreakerEngine';
-import type { CodebreakerGuess, NavalShip, NavalShot } from '../types/game';
+import { applyCheckersMove, getLegalCheckersMoves } from './neonCheckersEngine';
+import { getMancalaValidPits, sowMancalaPit, P1_STORE, P2_STORE } from './mancalaEngine';
+import type { CodebreakerGuess, MancalaState, NavalShip, NavalShot, NeonCheckersState } from '../types/game';
 
 export type BotDifficulty = 'casual' | 'pro' | 'master';
 
@@ -713,6 +715,30 @@ export function getCyberBotSpeech(
         { text: 'Mayday! You pinpointed my fleet before I scanned yours.', mood: 'defeated' }
       ]
     },
+    neoncheckers: {
+      turn: [
+        { text: 'Calculating forced multi-jump lines & king promotions...', mood: 'thinking' },
+        { text: 'Watch your diagonals — jump trap ready!', mood: 'confident' }
+      ],
+      win_round: [
+        { text: 'CROWNED CHAMPION! Board cleared cleanly.', mood: 'confident' }
+      ],
+      lose_round: [
+        { text: 'Sharp diagonal chain! Well played.', mood: 'defeated' }
+      ]
+    },
+    mancala: {
+      turn: [
+        { text: 'Searching bonus-turn sowing chains & cross captures...', mood: 'thinking' },
+        { text: 'Computing crystal counts counter-clockwise!', mood: 'confident' }
+      ],
+      win_round: [
+        { text: 'GOLDEN POT OVERFLOW! Store majority secured.', mood: 'confident' }
+      ],
+      lose_round: [
+        { text: 'Great extra-turn sequence! Respect.', mood: 'defeated' }
+      ]
+    },
     rps: {
       turn: [
         { text: 'Markov transition model locking your next throw...', mood: 'thinking' },
@@ -1097,4 +1123,191 @@ export function getCyberBotNavalMove(
   }
 
   return bestCells[Math.floor(Math.random() * bestCells.length)] ?? available[0];
+}
+
+// -------------------------------------------------------------
+// 11. NEON CHECKERS AI (Multi-Jump Aware Alpha-Beta Minimax)
+// -------------------------------------------------------------
+function evaluateCheckersState(state: NeonCheckersState, botUid: string): number {
+  let score = 0;
+  for (let i = 0; i < 64; i++) {
+    const p = state.board[i];
+    if (!p) continue;
+    const r = Math.floor(i / 8);
+    const c = i % 8;
+    const centerBonus = c >= 2 && c <= 5 && r >= 2 && r <= 5 ? 10 : 0;
+    const advBonus = p.king
+      ? 0
+      : p.owner === state.p1Uid
+      ? (7 - r) * 5
+      : r * 5;
+    const val = (p.king ? 190 : 100) + centerBonus + advBonus;
+    score += p.owner === botUid ? val : -val;
+  }
+  return score;
+}
+
+function alphabetaCheckers(
+  state: NeonCheckersState,
+  depth: number,
+  alpha: number,
+  beta: number,
+  botUid: string
+): number {
+  if (state.isGameOver) {
+    return state.winnerUid === botUid ? 10000 + depth * 20 : -10000 - depth * 20;
+  }
+  if (depth <= 0) {
+    return evaluateCheckersState(state, botUid);
+  }
+
+  const actor = state.currentTurn;
+  const maximizing = actor === botUid;
+  const { moves } = getLegalCheckersMoves(state.board, actor, state.p1Uid, state.mustContinueFrom);
+  if (moves.length === 0) {
+    return maximizing ? -9000 : 9000;
+  }
+
+  if (maximizing) {
+    let best = -Infinity;
+    for (const m of moves) {
+      const next = applyCheckersMove(state, m.from, m.to, actor).newState;
+      const val = alphabetaCheckers(next, depth - 1, alpha, beta, botUid);
+      if (val > best) best = val;
+      if (best > alpha) alpha = best;
+      if (beta <= alpha) break;
+    }
+    return best;
+  } else {
+    let best = Infinity;
+    for (const m of moves) {
+      const next = applyCheckersMove(state, m.from, m.to, actor).newState;
+      const val = alphabetaCheckers(next, depth - 1, alpha, beta, botUid);
+      if (val < best) best = val;
+      if (best < beta) beta = best;
+      if (beta <= alpha) break;
+    }
+    return best;
+  }
+}
+
+export function getCyberBotCheckersMove(
+  state: NeonCheckersState,
+  botUid: string,
+  difficulty: BotDifficulty = 'pro'
+): { fromIdx: number; toIdx: number } | null {
+  const { moves } = getLegalCheckersMoves(state.board, botUid, state.p1Uid, state.mustContinueFrom);
+  if (moves.length === 0) return null;
+
+  if (difficulty === 'casual' && Math.random() < 0.45) {
+    const pick = moves[Math.floor(Math.random() * moves.length)];
+    return { fromIdx: pick.from, toIdx: pick.to };
+  }
+
+  const depth = difficulty === 'casual' ? 2 : difficulty === 'pro' ? 4 : 5;
+  let bestScore = -Infinity;
+  let bestMoves: { fromIdx: number; toIdx: number }[] = [];
+
+  for (const m of moves) {
+    const next = applyCheckersMove(state, m.from, m.to, botUid).newState;
+    const score = alphabetaCheckers(next, depth - 1, -Infinity, Infinity, botUid);
+    if (score > bestScore) {
+      bestScore = score;
+      bestMoves = [{ fromIdx: m.from, toIdx: m.to }];
+    } else if (score === bestScore) {
+      bestMoves.push({ fromIdx: m.from, toIdx: m.to });
+    }
+  }
+
+  return bestMoves[Math.floor(Math.random() * bestMoves.length)] ?? { fromIdx: moves[0].from, toIdx: moves[0].to };
+}
+
+// -------------------------------------------------------------
+// 12. PRISM MANCALA AI (Bonus-Turn & Capture Minimax)
+// -------------------------------------------------------------
+function evaluateMancalaState(state: MancalaState, botUid: string): number {
+  const botIsP1 = botUid === state.p1Uid;
+  const botStore = state.pits[botIsP1 ? P1_STORE : P2_STORE] || 0;
+  const humanStore = state.pits[botIsP1 ? P2_STORE : P1_STORE] || 0;
+  const botSide = (botIsP1 ? state.pits.slice(0, 6) : state.pits.slice(7, 13)).reduce((a, b) => a + b, 0);
+  const humanSide = (botIsP1 ? state.pits.slice(7, 13) : state.pits.slice(0, 6)).reduce((a, b) => a + b, 0);
+
+  if (state.isGameOver) {
+    if (botStore > humanStore) return 5000 + (botStore - humanStore);
+    if (humanStore > botStore) return -5000 - (humanStore - botStore);
+    return 0;
+  }
+
+  return (botStore - humanStore) * 12 + (botSide - humanSide) * 2;
+}
+
+function alphabetaMancala(
+  state: MancalaState,
+  depth: number,
+  alpha: number,
+  beta: number,
+  botUid: string
+): number {
+  if (depth <= 0 || state.isGameOver) {
+    return evaluateMancalaState(state, botUid);
+  }
+
+  const actor = state.currentTurn;
+  const maximizing = actor === botUid;
+  const validPits = getMancalaValidPits(state.pits, actor, state.p1Uid);
+  if (validPits.length === 0) {
+    return evaluateMancalaState(state, botUid);
+  }
+
+  if (maximizing) {
+    let best = -Infinity;
+    for (const pit of validPits) {
+      const next = sowMancalaPit(state, pit, actor).newState;
+      const val = alphabetaMancala(next, depth - 1, alpha, beta, botUid);
+      if (val > best) best = val;
+      if (best > alpha) alpha = best;
+      if (beta <= alpha) break;
+    }
+    return best;
+  } else {
+    let best = Infinity;
+    for (const pit of validPits) {
+      const next = sowMancalaPit(state, pit, actor).newState;
+      const val = alphabetaMancala(next, depth - 1, alpha, beta, botUid);
+      if (val < best) best = val;
+      if (best < beta) beta = best;
+      if (beta <= alpha) break;
+    }
+    return best;
+  }
+}
+
+export function getCyberBotMancalaMove(
+  state: MancalaState,
+  botUid: string,
+  difficulty: BotDifficulty = 'pro'
+): number {
+  const validPits = getMancalaValidPits(state.pits, botUid, state.p1Uid);
+  if (validPits.length === 0) return -1;
+
+  if (difficulty === 'casual' && Math.random() < 0.45) {
+    return validPits[Math.floor(Math.random() * validPits.length)];
+  }
+
+  const depth = difficulty === 'casual' ? 2 : difficulty === 'pro' ? 4 : 6;
+  let bestScore = -Infinity;
+  let bestPits: number[] = [];
+
+  for (const pit of validPits) {
+    const next = sowMancalaPit(state, pit, botUid).newState;
+    const score = alphabetaMancala(next, depth - 1, -Infinity, Infinity, botUid);
+    if (score > bestScore) {
+      bestScore = score;
+      bestPits = [pit];
+    } else if (score === bestScore) {
+      bestPits.push(pit);
+    }
+  }
+
+  return bestPits[Math.floor(Math.random() * bestPits.length)] ?? validPits[0];
 }
