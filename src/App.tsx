@@ -392,7 +392,7 @@ export function App() {
             payload: { cellIndex: move, actingUid: botUid },
             timestamp: Date.now()
           });
-        }, 380);
+        }, 580);
         return () => clearTimeout(timer);
       }
     }
@@ -414,7 +414,7 @@ export function App() {
             payload: { cell: targetCell, actingUid: botUid },
             timestamp: Date.now()
           });
-        }, 680);
+        }, 780);
         return () => clearTimeout(timer);
       }
     }
