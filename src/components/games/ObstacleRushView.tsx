@@ -335,6 +335,8 @@ export const ObstacleRushView: React.FC<ObstacleRushViewProps> = ({ room, player
             me.jumpTimer = 0;
             me.z = 0;
             // Landing dust puff
+            juice.pulseZoom(1.015);
+            juice.emitSmoke(me.x, me.y + 12, 5, '#e2e8f0', 20, 5.5);
             juice.emitSparks(me.x, me.y + 12, 10, '#cbd5e1', '#94a3b8', 2.8);
           } else {
             const progress = (0.54 - me.jumpTimer) / 0.54;
@@ -376,12 +378,18 @@ export const ObstacleRushView: React.FC<ObstacleRushViewProps> = ({ room, player
         if (me.dashTimer > 0) {
           me.dashTimer -= clampedDt;
           forwardSpeed = 430; // Supersonic Dash!
+          juice.triggerSpeedLines('#10b981', 0.35);
+          juice.emitSmoke(me.x, me.y + 16, 2, '#6ee7b7', 14, 5);
           juice.emitSparks(me.x, me.y + 14, 2, '#10b981', '#34d399', 3);
         }
         if (me.boostTimer > 0) {
           me.boostTimer -= clampedDt;
           forwardSpeed = 380; // Turbo pad!
+          juice.triggerSpeedLines('#38bdf8', 0.25);
           juice.emitSparks(me.x, me.y + 14, 2, '#38bdf8', '#06b6d4', 3);
+        }
+        if (!me.isJumping && Math.random() < 0.22) {
+          juice.emitSmoke(me.x, me.y + 14, 1, 'rgba(255,255,255,0.65)', 8, 3.5);
         }
 
         // Check Toxic Slime (only slows if grounded; jumping sails over with ZERO slowdown!)
@@ -408,6 +416,9 @@ export const ObstacleRushView: React.FC<ObstacleRushViewProps> = ({ room, player
             me.jumpTimer = 0.72; // Extra high catapult bounce!
             soundService.playScore();
             juice.addTrauma(0.25);
+            juice.pulseZoom(1.05);
+            juice.triggerSpeedLines('#f59e0b', 0.45);
+            juice.emitRing(me.x, me.y, 44, '#fde047', 3);
             juice.emitSparks(me.x, me.y, 18, '#f59e0b', '#fbbf24', 4.5);
           }
         }
@@ -439,6 +450,10 @@ export const ObstacleRushView: React.FC<ObstacleRushViewProps> = ({ room, player
               me.knockbackVy = 260; // Push back slightly
               soundService.playImpact(1.3);
               juice.addTrauma(0.38);
+              juice.pulseZoom(1.06);
+              juice.triggerFlash('#ef4444', 0.28);
+              juice.emitFireball(me.x, me.y, 0.9);
+              juice.emitDebris(me.x, me.y, 12, '#facc15', '#7f1d1d', 220, 180);
               juice.emitExplosion(me.x, me.y, 22);
               break;
             }
@@ -461,6 +476,10 @@ export const ObstacleRushView: React.FC<ObstacleRushViewProps> = ({ room, player
                 me.knockbackVy = 220;
                 soundService.playImpact(1.4);
                 juice.addTrauma(0.42);
+                juice.pulseZoom(1.06);
+                juice.triggerFlash('#f43f5e', 0.26);
+                juice.emitFireball(me.x, me.y, 0.9);
+                juice.emitDebris(me.x, me.y, 12, '#f43f5e', '#7f1d1d', 220, 180);
                 juice.emitExplosion(me.x, me.y, 25);
                 break;
               }
@@ -632,6 +651,11 @@ export const ObstacleRushView: React.FC<ObstacleRushViewProps> = ({ room, player
           setRaceWinner(victor);
           soundService.playVictory();
           juice.addTrauma(0.65);
+          juice.pulseZoom(1.1);
+          juice.triggerSpeedLines('#fbbf24', 0.8);
+          juice.triggerFlash('#fde047', 0.35);
+          juice.emitDebris(W / 2, FINISH_Y, 28, '#fbbf24', '#0284c7', 300, 220);
+          juice.emitDebris(W / 2, FINISH_Y, 20, '#f43f5e', '#10b981', 260, 180);
           juice.emitExplosion(W / 2, FINISH_Y, 60);
 
           onDispatchActionRef.current('RUNNER_FINISH', { winnerUid: uid, actingUid: playerUid });
@@ -645,6 +669,9 @@ export const ObstacleRushView: React.FC<ObstacleRushViewProps> = ({ room, player
       ctx.clearRect(0, 0, canvasMgr.width, canvasMgr.height);
       ctx.save();
       ctx.translate(juice.offsetX, juice.offsetY);
+      ctx.translate(canvasMgr.width / 2, canvasMgr.height / 2);
+      ctx.scale(juice.zoom, juice.zoom);
+      ctx.translate(-canvasMgr.width / 2, -canvasMgr.height / 2);
 
       const scaleX = canvasMgr.width / W;
       const scaleY = canvasMgr.height / H;
@@ -752,9 +779,12 @@ export const ObstacleRushView: React.FC<ObstacleRushViewProps> = ({ room, player
         ctx.lineWidth = 2;
         ctx.stroke();
 
+        ctx.save();
         ctx.fillStyle = '#f3e8ff';
-        ctx.font = '900 11px "Outfit", sans-serif';
-        ctx.fillText('⚠️ ACID SLIME (JUMP TO CLEAR!)', W / 2, m.y + m.h / 2 + 4);
+        ctx.font = '900 10px "Outfit", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('⚠️ ACID SLIME', m.x + 14, m.y + 18);
+        ctx.restore();
       }
 
       // 3. Super Spring Jump Launchers
@@ -1087,6 +1117,7 @@ export const ObstacleRushView: React.FC<ObstacleRushViewProps> = ({ room, player
 
       ctx.restore(); // Exit canvas scaling
       juice.renderParticles(canvasMgr.ctx, canvasMgr.width / W);
+      juice.renderFlash(canvasMgr.ctx, canvasMgr.width, canvasMgr.height);
     };
 
     const loop = new GameLoop({ update, render });

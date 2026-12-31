@@ -59,6 +59,7 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
   const localLastThrowRef = useRef(0);
   const lastProcessedClashRef = useRef(0);
   const prevBladeCountRef = useRef(0);
+  const prevWinnerRef = useRef<string | null>(null);
   const prevRoundRef = useRef(room.currentRound);
 
   // Ref mirrors to prevent GameLoop/AI restarts on stateVersion changes
@@ -78,22 +79,30 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
     const blades = gameState?.stuckBlades || [];
     if (room.currentRound !== prevRoundRef.current) {
       prevRoundRef.current = room.currentRound;
+      prevWinnerRef.current = null;
       flyingKnivesRef.current = [];
       ricochetsRef.current = [];
       wheelHitPulseRef.current = 0;
+    }
+
+    if (gameState?.roundWinner && !prevWinnerRef.current) {
+      prevWinnerRef.current = gameState.roundWinner;
+      juiceRef.current.pulseZoom(1.1);
+      juiceRef.current.triggerSpeedLines('#fbbf24', 0.65);
+      juiceRef.current.triggerFlash('#fef08a', 0.35);
+      juiceRef.current.emitFireball(220, 235, 1.45);
+      juiceRef.current.emitDebris(220, 235, 22, '#c27128', '#451a03', 260, 360);
     }
 
     if (blades.length > prevBladeCountRef.current) {
       const added = blades[blades.length - 1];
       wheelHitPulseRef.current = 1;
       const isP1Blade = added?.ownerUid === p1Uid;
+      const iy = isP1Blade ? 235 + WHEEL_R : 235 - WHEEL_R;
       juiceRef.current.addTrauma(0.18);
-      juiceRef.current.emitSparks(
-        220,
-        isP1Blade ? 235 + WHEEL_R : 235 - WHEEL_R,
-        10,
-        isP1Blade ? '#fbbf24' : '#38bdf8'
-      );
+      juiceRef.current.pulseZoom(1.03);
+      juiceRef.current.emitSparks(220, iy, 10, isP1Blade ? '#fbbf24' : '#38bdf8');
+      juiceRef.current.emitDebris(220, iy, 7, '#c27128', '#451a03', 165, 260);
     }
     prevBladeCountRef.current = blades.length;
 
@@ -235,16 +244,22 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
                 alpha: 1,
               });
               juice.addTrauma(0.55);
+              juice.pulseZoom(1.06);
               juice.triggerHitStop(65);
-              juice.triggerFlash('#ef4444', 0.3);
+              juice.triggerFlash('#ef4444', 0.32);
+              juice.triggerSpeedLines('#ef4444', 0.5);
               juice.emitSparks(fk.x, hitY, 24, '#fef08a', '#ef4444', 5.8);
+              juice.emitDebris(fk.x, hitY, 12, '#cbd5e1', '#334155', 220, 320);
               juice.emitFloatingText(fk.x, hitY, 'CLASH!!', '#fda4af', 24, '#450a0a');
               soundService.playFalseStart();
             } else {
               wheelHitPulseRef.current = 1;
               juice.addTrauma(0.22);
+              juice.pulseZoom(1.035);
               const impactY = fk.isP1 ? CY + WHEEL_R : CY - WHEEL_R;
               juice.emitSparks(fk.x, impactY, 16, fk.isP1 ? '#fde047' : '#7dd3fc', '#f59e0b', 4.2);
+              juice.emitDebris(fk.x, impactY, 9, '#c27128', '#451a03', 180, 280);
+              juice.emitSmoke(fk.x, impactY, 4, '#fde68a', 22, 5);
               juice.emitFloatingText(fk.x, impactY + (fk.isP1 ? 26 : -26), 'SHINK!', fk.isP1 ? '#fef08a' : '#bae6fd', 15);
               soundService.playBladeHit();
             }
@@ -335,8 +350,11 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
         ctx.stroke();
         ctx.restore();
 
-        // Screen shake transform
+        // Screen shake & punch zoom transform
         ctx.translate(juice.offsetX, juice.offsetY);
+        ctx.translate(CX, CY);
+        ctx.scale(juice.zoom, juice.zoom);
+        ctx.translate(-CX, -CY);
 
         // Subtle aura rings behind the wheel
         ctx.save();
@@ -354,16 +372,43 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
 
         const pulseScale = 1 + wheelHitPulseRef.current * 0.045;
 
+        // 3D Carved Cylindrical Log Side Extrusion & Ambient Drop Shadow (stationary depth)
+        ctx.save();
+        ctx.translate(CX, CY);
+        ctx.scale(pulseScale, pulseScale);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(0, 20, WHEEL_R + 6, WHEEL_R + 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        const sideGrad = ctx.createLinearGradient(-WHEEL_R, 0, WHEEL_R, 0);
+        sideGrad.addColorStop(0, '#1e0b03');
+        sideGrad.addColorStop(0.35, '#431a08');
+        sideGrad.addColorStop(0.7, '#291005');
+        sideGrad.addColorStop(1, '#120602');
+        ctx.fillStyle = sideGrad;
+        ctx.beginPath();
+        ctx.arc(0, 14, WHEEL_R, 0, Math.PI);
+        ctx.lineTo(-WHEEL_R, 0);
+        ctx.arc(0, 0, WHEEL_R, Math.PI, 0, true);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
         // Rotating Wheel & Embedded Knives
         ctx.save();
         ctx.translate(CX, CY);
         ctx.scale(pulseScale, pulseScale);
         ctx.rotate(wheelAngleRef.current);
 
-        // Draw stuck blades BEHIND the rim bevel so they look deeply embedded
-        (gs?.stuckBlades || []).forEach((blade: StuckBlade) => {
+        // Draw stuck blades BEHIND the rim bevel with realistic impact wobble
+        const stuckArr = gs?.stuckBlades || [];
+        stuckArr.forEach((blade: StuckBlade, idx: number) => {
           ctx.save();
-          ctx.rotate(blade.angle);
+          const wobble =
+            idx === stuckArr.length - 1 && wheelHitPulseRef.current > 0
+              ? Math.sin(wheelHitPulseRef.current * Math.PI * 5) * wheelHitPulseRef.current * 0.14
+              : 0;
+          ctx.rotate(blade.angle + wobble);
           ctx.translate(0, WHEEL_R);
           const isObstacle = blade.ownerUid === 'obstacle';
           const isP1 = blade.ownerUid === p1Uid;
@@ -503,8 +548,9 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
           }
         }
 
-        // Particles
+        // Particles & Fullscreen Flash
         juice.renderParticles(ctx, 1);
+        juice.renderFlash(ctx, W, H);
 
         // Player Side Labels inside Canvas
         ctx.font = '800 11px Inter, system-ui, sans-serif';

@@ -131,6 +131,15 @@ export const GameArtwork: React.FC<GameArtworkProps> = ({
 
       <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-white/5 pointer-events-none" />
 
+      {/* Glossy diagonal glass sheen sweep on hover */}
+      <div
+        className="card-sheen absolute inset-y-0 left-0 w-1/2 pointer-events-none opacity-0 group-hover:opacity-100"
+        style={{
+          background: 'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.28) 50%, transparent 100%)',
+          transform: 'translateX(-140%) skewX(-22deg)'
+        }}
+      />
+
       {showBadge && (
         <span
           className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide backdrop-blur-md border shadow ${

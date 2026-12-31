@@ -430,8 +430,11 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
       }
 
       const col = ownerUid === p1Uid ? '#fbbf24' : '#22d3ee';
-      juice.emitSparks(tipX, tipY, 10, col, '#ffffff', 4);
-      rings.push({ x: tipX, y: tipY, r: 4, maxR: 24, color: col, alpha: 0.85 });
+      juice.emitSparks(tipX, tipY, 12, col, '#ffffff', 4.5);
+      juice.emitSmoke(tipX, tipY, 3, 'rgba(226, 232, 240, 0.55)', 1.2, 5);
+      // Eject spinning brass shell casing sideways from turret!
+      juice.emitDebris(t.x, t.y, 1, '#fbbf24', '#78350f', 95, 220);
+      rings.push({ x: tipX, y: tipY, r: 4, maxR: 26, color: col, alpha: 0.85 });
     };
 
     const fireBullet = (ownerUid: string) => {
@@ -596,6 +599,16 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
           myTank.y = resolved.y;
           myTank.trackAnim += cdt * 18 * clampMag;
           if (Math.random() < 0.35) treadMarks.push({ x: myTank.x, y: myTank.y, angle: myTank.angle, alpha: 0.45 });
+          if (Math.random() < 0.28) {
+            juice.emitSmoke(
+              myTank.x - Math.cos(myTank.angle) * (TANK_RADIUS + 2),
+              myTank.y - Math.sin(myTank.angle) * (TANK_RADIUS + 2),
+              1,
+              'rgba(180, 140, 92, 0.42)',
+              0.6,
+              4
+            );
+          }
         }
 
         // Turret Aiming: Mouse reticle on desktop; smart auto-aim toward opponent when using D-pad / touch
@@ -888,8 +901,9 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
                 juice.emitSparks(b.x, b.y, 12, '#f97316', '#fde047', 4);
                 soundService.playImpact(0.9);
                 if (obs.hp <= 0) {
-                  scorchMarks.push({ x: obs.x + obs.w / 2, y: obs.y + obs.h / 2, r: 22, alpha: 0.7 });
-                  juice.emitSparks(obs.x + obs.w / 2, obs.y + obs.h / 2, 22, '#fb923c', '#ffffff', 5);
+                  scorchMarks.push({ x: obs.x + obs.w / 2, y: obs.y + obs.h / 2, r: 24, alpha: 0.72 });
+                  juice.emitFireball(obs.x + obs.w / 2, obs.y + obs.h / 2, 0.75);
+                  juice.emitDebris(obs.x + obs.w / 2, obs.y + obs.h / 2, 12, '#b45309', '#451a03', 190, 320);
                   obstacles.splice(oi, 1);
                 }
                 break;
@@ -967,11 +981,13 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
               if (tank.hp > 0) {
                 scorchMarks.push({ x: tank.x, y: tank.y, r: 16, alpha: 0.55 });
                 rings.push({ x: b.x, y: b.y, r: 6, maxR: 42, color: '#fb7185', alpha: 0.9 });
-                juice.addTrauma(0.42);
-                juice.triggerHitStop(32);
-                juice.triggerFlash('#f97316', 0.16);
+                juice.addTrauma(0.45);
+                juice.pulseZoom(1.03);
+                juice.triggerHitStop(36);
+                juice.triggerFlash('#f97316', 0.18);
                 juice.emitFloatingText(tank.x, tank.y - 28, '-1 HP!', '#fecaca', 18, '#7f1d1d');
-                juice.emitSparks(b.x, b.y, 22, '#f97316', '#fef08a', 5.2);
+                juice.emitDebris(tank.x, tank.y, 6, tank.color, '#0f172a', 170, 260);
+                juice.emitFireball(b.x, b.y, 0.65);
                 soundService.playCannon();
               } else {
                 tank.alive = false;
@@ -982,11 +998,14 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
                 const victorName = victorUid === p1Uid ? p1Nickname : p2Nickname;
                 roundWinnerNameRef.current = victorName;
 
-                scorchMarks.push({ x: tank.x, y: tank.y, r: 36, alpha: 0.92 });
+                scorchMarks.push({ x: tank.x, y: tank.y, r: 38, alpha: 0.94 });
                 juice.addTrauma(0.95);
-                juice.triggerHitStop(78);
-                juice.triggerFlash('#fde047', 0.35);
-                juice.emitFloatingText(tank.x, tank.y - 24, 'BOOM!!', '#fef08a', 30, '#7c2d12', 1.1);
+                juice.pulseZoom(1.06);
+                juice.triggerSpeedLines('#fde047', 0.9);
+                juice.triggerHitStop(85);
+                juice.triggerFlash('#fde047', 0.38);
+                juice.emitDebris(tank.x, tank.y, 16, tank.color, '#0f172a', 260, 280);
+                juice.emitFloatingText(tank.x, tank.y - 24, 'BOOM!!', '#fef08a', 32, '#7c2d12', 1.15);
                 juice.emitExplosion(tank.x, tank.y, 95);
                 rings.push({ x: tank.x, y: tank.y, r: 10, maxR: 120, color: '#fbbf24', alpha: 1.0 });
                 soundService.playGoal();
@@ -1106,6 +1125,11 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
       const scaleX = canvasMgr.width / W;
       const scaleY = canvasMgr.height / H;
       ctx.scale(scaleX, scaleY);
+      if (juice.zoom > 1.001) {
+        ctx.translate(W / 2, H / 2);
+        ctx.scale(juice.zoom, juice.zoom);
+        ctx.translate(-W / 2, -H / 2);
+      }
 
       // 1. Sun-Drenched Desert Canyon Outpost Battlefield
       const sandGrad = ctx.createRadialGradient(W * 0.42, H * 0.38, 40, W / 2, H / 2, W * 0.78);

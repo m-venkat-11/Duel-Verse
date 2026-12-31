@@ -328,9 +328,22 @@ export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, bot
       ctx.stroke();
       ctx.restore();
 
-      // Rotating 6-Blade Razor Fusion Wheel
+      // Rotating 6-Blade Razor Fusion Wheel + Dynamic Motion-Blur Spin Arcs
       ctx.save();
       ctx.rotate(s.angle);
+
+      // Glowing trailing motion-blur vortex arcs behind blade tips!
+      ctx.save();
+      ctx.strokeStyle = isTitan ? '#f43f5e' : glow;
+      ctx.globalAlpha = Math.min(0.65, 0.25 + rpmRatio * 0.45);
+      ctx.lineWidth = isDashing ? 6 : 3.5;
+      for (let arc = 0; arc < 3; arc++) {
+        const aStart = (arc * Math.PI * 2) / 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, SPINNER_R + 2, aStart, aStart + 0.85);
+        ctx.stroke();
+      }
+      ctx.restore();
 
       ctx.shadowColor = isTitan ? '#f43f5e' : glow;
       ctx.shadowBlur = isDashing || isTitan ? 20 : 12;
@@ -749,13 +762,17 @@ export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, bot
               s2.spinRpm = Math.max(900, s2.spinRpm - 45);
 
               const isCrit = dashTimerRef.current[p1Uid] > 0 || dashTimerRef.current[p2Uid] > 0 || impactPower > 9;
-              juice.addTrauma(isCrit ? 0.65 : 0.25);
+              juice.addTrauma(isCrit ? 0.68 : 0.28);
+              juice.emitLightning(s1.x, s1.y, s2.x, s2.y, isCrit ? '#f43f5e' : '#38bdf8', 7, 14);
+              juice.emitDebris(midX, midY, isCrit ? 9 : 4, '#fde047', '#0f172a', 210, 0);
               if (isCrit) {
-                juice.triggerHitStop(48);
-                juice.triggerFlash('#fef08a', 0.22);
-                juice.emitFloatingText(midX, midY - 22, 'CRIT CLASH!', '#fde047', 22);
+                juice.triggerHitStop(54);
+                juice.pulseZoom(1.05);
+                juice.triggerSpeedLines('#fb7185', 0.85);
+                juice.triggerFlash('#fef08a', 0.25);
+                juice.emitFloatingText(midX, midY - 22, 'CRIT CLASH!', '#fde047', 24);
               } else {
-                juice.emitFloatingText(midX, midY - 16, 'CLASH!', '#ffffff', 14);
+                juice.emitFloatingText(midX, midY - 16, 'CLASH!', '#ffffff', 15);
               }
               juice.emitSparks(midX, midY, isCrit ? 28 : 16, '#fef08a', '#f97316', 5.5);
               juice.emitRing(midX, midY, isCrit ? 78 : 50, isCrit ? '#fb7185' : '#fef08a', 4);
@@ -797,10 +814,13 @@ export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, bot
               alpha: 1,
               color: uid === p1Uid ? '#fbbf24' : '#38bdf8',
             });
-            juice.addTrauma(0.85);
-            juice.triggerHitStop(85);
-            juice.triggerFlash('#ef4444', 0.35);
-            juice.emitFloatingText(sp.x, sp.y - 12, 'RING OUT!!', '#fde047', 26, '#7f1d1d', 1.1);
+            juice.addTrauma(0.9);
+            juice.pulseZoom(1.07);
+            juice.triggerSpeedLines('#ef4444', 0.95);
+            juice.triggerHitStop(88);
+            juice.triggerFlash('#ef4444', 0.38);
+            juice.emitFireball(sp.x, sp.y, 1.25);
+            juice.emitFloatingText(sp.x, sp.y - 12, 'RING OUT!!', '#fde047', 28, '#7f1d1d', 1.15);
             juice.emitExplosion(sp.x, sp.y, 50);
             soundService.playGoal();
 
@@ -834,6 +854,11 @@ export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, bot
 
         ctx.save();
         ctx.scale(scale, scale);
+        if (juice.zoom > 1.001) {
+          ctx.translate(W / 2, H / 2);
+          ctx.scale(juice.zoom, juice.zoom);
+          ctx.translate(-W / 2, -H / 2);
+        }
 
         // Blazing Crimson Championship Colosseum Crowd Backdrop
         const voidGrad = ctx.createRadialGradient(ARENA_CX, ARENA_CY, curR * 0.6, ARENA_CX, ARENA_CY, 310);
@@ -1046,17 +1071,19 @@ export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, bot
           );
         }
 
-        // Clash Shockwaves
+        // Clash Shockwaves & Additive VFX + Speedlines/Flash
         shockwavesRef.current.forEach((sw) => {
           ctx.save();
           ctx.globalAlpha = Math.max(0, sw.alpha);
           ctx.strokeStyle = sw.color;
-          ctx.lineWidth = 3;
+          ctx.lineWidth = 3.5;
           ctx.beginPath();
           ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
           ctx.stroke();
           ctx.restore();
         });
+        juice.renderParticles(ctx, 1.0);
+        juice.renderFlash(ctx, W, H);
 
         // Analog Pointer Drag Reticle Overlay
         if (pointerStickRef.current.active) {
@@ -1150,7 +1177,7 @@ export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, bot
           className="w-full h-full block cursor-grab active:cursor-grabbing"
         />
 
-        {gameState?.roundWinner && (
+        {gameState?.roundWinner && room.status === 'playing' && (
           <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-sm flex flex-col items-center justify-center animate-in fade-in duration-200 pointer-events-none">
             <div className="px-6 py-3 rounded-2xl bg-slate-900 border border-white/15 shadow-2xl text-center">
               <div className="text-[10px] font-black uppercase tracking-[0.25em] text-rose-400">KO • Ring Out</div>

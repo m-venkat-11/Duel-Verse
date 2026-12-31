@@ -203,6 +203,44 @@ export const ConnectFourView: React.FC<ConnectFourViewProps> = ({
             })
           )}
         </div>
+
+        {/* Winning 4-in-a-Row Laser Beam */}
+        {gameState.winningCoords && gameState.winningCoords.length >= 2 && (() => {
+          const sorted = [...gameState.winningCoords].sort((a, b) => (a[1] - b[1]) || (a[0] - b[0]));
+          const first = sorted[0];
+          const last = sorted[sorted.length - 1];
+          const x1 = (first[1] + 0.5) * (100 / COLS);
+          const y1 = (first[0] + 0.5) * (100 / ROWS);
+          const x2 = (last[1] + 0.5) * (100 / COLS);
+          const y2 = (last[0] + 0.5) * (100 / ROWS);
+          return (
+            <svg
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              className="pointer-events-none absolute inset-2.5 w-[calc(100%-1.25rem)] h-[calc(100%-1.25rem)] z-30 animate-fade-in"
+            >
+              <line
+                x1={x1}
+                y1={y1}
+                x2={x2}
+                y2={y2}
+                stroke="#34d399"
+                strokeWidth="2.8"
+                strokeLinecap="round"
+                style={{ filter: 'drop-shadow(0 0 5px #10b981)' }}
+              />
+              <line
+                x1={x1}
+                y1={y1}
+                x2={x2}
+                y2={y2}
+                stroke="#ffffff"
+                strokeWidth="1.1"
+                strokeLinecap="round"
+              />
+            </svg>
+          );
+        })()}
       </div>
 
       <p className="text-[11px] text-slate-400 font-medium">

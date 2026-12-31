@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ArrowRight,
   X,
   Bot,
   Play,
   Search,
-  Users
+  Users,
+  Sparkles,
+  Flame
 } from 'lucide-react';
 import { GAMES_CATALOG, type GameCategory, type GameMetadata } from '../config/games';
 import { GameCard } from './GameCard';
@@ -23,6 +25,8 @@ interface HomeViewProps {
   onOpenProfile: () => void;
 }
 
+const SPOTLIGHT_IDS = ['tankduel', 'sumospin', 'luckydice', 'knifemaster', 'slapduel'];
+
 export const HomeView: React.FC<HomeViewProps> = ({
   onCreateRoom,
   onJoinRoom
@@ -33,8 +37,20 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const [roomCodeInput, setRoomCodeInput] = useState<string>('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [pickedGame, setPickedGame] = useState<GameMetadata | null>(null);
+  const [spotlightIdx, setSpotlightIdx] = useState<number>(0);
 
   const isFiltering = selectedCategory !== 'all' || searchQuery.trim().length > 0;
+
+  const spotlightGames = SPOTLIGHT_IDS.map((id) => GAMES_CATALOG.find((g) => g.id === id)!).filter(Boolean);
+  const activeSpotlight = spotlightGames[spotlightIdx % spotlightGames.length] || GAMES_CATALOG[0];
+
+  // Live arcade carousel cycling every 4.5s on Home
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setSpotlightIdx((prev) => (prev + 1) % SPOTLIGHT_IDS.length);
+    }, 4500);
+    return () => window.clearInterval(id);
+  }, []);
 
   const filteredGames = GAMES_CATALOG.filter((g) => {
     const matchesCat = selectedCategory === 'all' || g.category === selectedCategory;
@@ -45,11 +61,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
       g.tagline.toLowerCase().includes(q);
     return matchesCat && matchesSearch;
   });
-
-  const featuredHeroGames = [
-    GAMES_CATALOG.find((g) => g.id === 'tankduel')!,
-    GAMES_CATALOG.find((g) => g.id === 'luckydice')!
-  ].filter(Boolean);
 
   const featuredSideGames = [
     GAMES_CATALOG.find((g) => g.id === 'sumospin')!,
@@ -107,11 +118,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
   ];
 
   return (
-    <div className="w-full max-w-7xl mx-auto flex flex-col gap-6 sm:gap-7 pb-10">
-      {/* 1. COMPACT QUICK-START BAR (Zero Clutter, CrazyGames Feel) */}
+    <div className="w-full max-w-7xl mx-auto flex flex-col gap-6 pb-10">
+      {/* 1. COMPACT QUICK-START BAR */}
       <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-black font-['Outfit'] text-white tracking-tight">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-[11px] font-bold mb-1.5">
+            <Flame className="w-3.5 h-3.5 fill-current animate-pulse" />
+            <span>17 Instant Arcade Games • Zero Downloads</span>
+          </div>
+          <h1 className="text-2xl sm:text-4xl font-black font-['Outfit'] text-white tracking-tight">
             Play Instant Games
           </h1>
           <p className="text-sm text-slate-400 mt-0.5">
@@ -124,7 +139,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             type="button"
             onClick={() => {
               soundService.playClick();
-              onCreateRoom('tankduel', 3, true);
+              onCreateRoom(activeSpotlight.id, 3, true);
             }}
             className="btn-arcade btn-arcade-cyan px-5 py-2.5 min-h-[44px] text-sm font-black"
           >
@@ -150,7 +165,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       {showJoinBox && (
         <form
           onSubmit={handleJoinSubmit}
-          className="console-bezel rounded-2xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 max-w-xl"
+          className="console-bezel rounded-2xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 max-w-xl animate-slide-up"
         >
           <input
             type="text"
@@ -227,18 +242,78 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </section>
 
-      {/* 3. CRAZYGAMES-STYLE BENTO FEATURED ROW (Only on All Games view) */}
+      {/* 3. ANIMATED SPOTLIGHT BENTO ROW (Auto-Rotating Interactive Showcase) */}
       {!isFiltering && (
         <section className="flex flex-col gap-3">
-          <h2 className="text-base sm:text-lg font-black font-['Outfit'] text-white tracking-tight">
-            Featured Games
-          </h2>
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
-              {featuredHeroGames.slice(0, 1).map((g) => (
-                <GameCard key={g.id} game={g} onSelect={handleCardTap} variant="hero" />
+          <div className="flex items-center justify-between">
+            <h2 className="text-base sm:text-lg font-black font-['Outfit'] text-white tracking-tight flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
+              <span>Featured Spotlight</span>
+            </h2>
+            <div className="flex items-center gap-1.5">
+              {spotlightGames.map((sg, idx) => (
+                <button
+                  key={sg.id}
+                  type="button"
+                  onClick={() => setSpotlightIdx(idx)}
+                  aria-label={`Preview ${sg.title}`}
+                  className={`h-2 rounded-full transition-all cursor-pointer ${
+                    idx === spotlightIdx % spotlightGames.length
+                      ? 'w-7 bg-cyan-400'
+                      : 'w-2 bg-slate-700 hover:bg-slate-500'
+                  }`}
+                />
               ))}
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            {/* Animated Spotlight Hero Banner */}
+            <div className="lg:col-span-6 relative rounded-2xl overflow-hidden border border-white/15 shadow-2xl group min-h-[240px]">
+              <GameArtwork gameId={activeSpotlight.id} fill showBadge={false} className="rounded-none" />
+              <div
+                className="absolute inset-0 pointer-events-none transition-all duration-500"
+                style={{
+                  background: `radial-gradient(circle at 80% 25%, ${activeSpotlight.accentColor}40, transparent 55%), linear-gradient(to top, rgba(7,11,20,0.96) 15%, rgba(7,11,20,0.4) 60%, transparent 100%)`
+                }}
+              />
+
+              <div className="absolute top-3.5 left-3.5 flex items-center gap-2">
+                <span className="px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black uppercase tracking-wider shadow animate-pulse">
+                  Live Arena
+                </span>
+                <span className="px-3 py-1 rounded-full bg-black/75 backdrop-blur-md border border-white/15 text-white text-[10px] font-bold">
+                  {activeSpotlight.difficulty}
+                </span>
+              </div>
+
+              <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="font-['Outfit'] font-black text-2xl sm:text-3xl text-white leading-tight drop-shadow-md">
+                    {activeSpotlight.title}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-200 mt-1 line-clamp-2 max-w-md">
+                    {activeSpotlight.howToPlay}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundService.playClick();
+                      onCreateRoom(activeSpotlight.id, 3, true);
+                    }}
+                    className="btn-arcade btn-arcade-cyan px-4 py-2.5 min-h-[42px] text-xs sm:text-sm font-black shadow-xl"
+                  >
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>Play Now</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* 2x2 Featured Quick Cards */}
             <div className="lg:col-span-6 grid grid-cols-2 gap-3 sm:gap-4">
               {featuredSideGames.map((g) => (
                 <GameCard key={g.id} game={g} onSelect={handleCardTap} variant="compact" />
@@ -248,7 +323,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </section>
       )}
 
-      {/* 4. FULL RESPONSIVE GAME CATALOG (2-col mobile → 3-col tablet → 4-col desktop) */}
+      {/* 4. FULL RESPONSIVE GAME CATALOG */}
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <h2 className="text-base sm:text-lg font-black font-['Outfit'] text-white tracking-tight">
@@ -303,7 +378,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="console-bezel max-w-sm w-full p-5 sm:p-6 rounded-3xl border border-white/15 shadow-2xl flex flex-col gap-4 relative"
+            className="console-bezel max-w-sm w-full p-5 sm:p-6 rounded-3xl border border-white/15 shadow-2xl flex flex-col gap-4 relative animate-slam-in"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -335,7 +410,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   setPickedGame(null);
                   onCreateRoom(id, 3, true);
                 }}
-                className="w-full py-3.5 px-4 rounded-2xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-['Outfit'] font-black text-base flex items-center justify-center gap-2 shadow-lg transition active:scale-95 cursor-pointer"
+                className="w-full py-3.5 px-4 rounded-2xl btn-arcade btn-arcade-cyan text-slate-950 font-['Outfit'] font-black text-base flex items-center justify-center gap-2 shadow-lg cursor-pointer"
               >
                 <Bot className="w-5 h-5" />
                 <span>Play vs Computer</span>
@@ -349,7 +424,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   setPickedGame(null);
                   onCreateRoom(id, 3, false);
                 }}
-                className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-rose-500 to-violet-600 hover:brightness-110 text-white font-['Outfit'] font-black text-base flex items-center justify-center gap-2 shadow-lg transition active:scale-95 cursor-pointer"
+                className="w-full py-3.5 px-4 rounded-2xl btn-arcade btn-arcade-rose text-white font-['Outfit'] font-black text-base flex items-center justify-center gap-2 shadow-lg cursor-pointer"
               >
                 <Play className="w-4 h-4 fill-current" />
                 <span>Invite a Friend</span>

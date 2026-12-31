@@ -78,37 +78,51 @@ export const MemoryMatchView: React.FC<MemoryMatchViewProps> = ({
           const isOpPeeking = !isFlipped && opFlips.includes(idx);
           const isMatched = card.isMatched;
           const matchedByPlayer = card.matchedBy === playerUid;
+          const revealed = isMatched || isFlipped;
 
           return (
             <button
-              key={card.id || idx}
+              key={`${card.id ?? 'c'}-${idx}`}
               onClick={() => handleCardClick(idx)}
               disabled={isMatched || isFlipped || myFlips.length >= 2}
-              className={`
-                rounded-2xl aspect-square flex items-center justify-center text-3xl sm:text-4xl select-none transition-all duration-200 relative overflow-hidden touch-manipulation shadow-md
-                ${isMatched
-                  ? matchedByPlayer
-                    ? 'bg-amber-500/20 border-2 border-amber-400 shadow-md shadow-amber-500/20 scale-95'
-                    : 'bg-rose-500/20 border-2 border-rose-400 opacity-50 scale-95'
-                  : isFlipped
-                  ? 'bg-gradient-to-br from-violet-600 to-indigo-800 border-2 border-cyan-400 shadow-xl shadow-violet-500/40 scale-105 z-10'
-                  : isOpPeeking
-                  ? 'bg-cyan-950/70 border-2 border-dashed border-cyan-400 shadow-lg shadow-cyan-500/30 animate-pulse'
-                  : 'bg-slate-800/90 hover:bg-slate-700/90 border-2 border-slate-700 active:scale-95 cursor-pointer shadow-inner'
-                }
-              `}
+              style={{ perspective: '900px' }}
+              className={`rounded-2xl aspect-square select-none touch-manipulation transition-transform duration-200 relative ${
+                isMatched ? 'scale-95' : isFlipped ? 'scale-105 z-10' : 'hover:scale-[1.03] active:scale-95 cursor-pointer'
+              }`}
             >
-              {isMatched || isFlipped ? (
-                <span className={isMatched || isFlipped ? 'animate-pop-in' : ''}>{card.icon}</span>
-              ) : isOpPeeking ? (
-                <span className="text-cyan-300 text-2xl animate-bounce">👁️</span>
-              ) : (
-                <span className="text-slate-600 text-2xl">🛡️</span>
-              )}
-              {/* Shine on flipped */}
-              {isFlipped && !isMatched && (
-                <div className="absolute top-0 left-0 w-full h-1/2 bg-white/15 rounded-t-xl" />
-              )}
+              <div className={`flip-inner relative w-full h-full rounded-2xl ${revealed ? 'is-flipped' : ''}`}>
+                {/* Card Back (Unflipped) */}
+                <div
+                  className={`flip-face absolute inset-0 rounded-2xl flex items-center justify-center overflow-hidden shadow-inner ${
+                    isOpPeeking
+                      ? 'bg-cyan-950/80 border-2 border-dashed border-cyan-400 shadow-lg shadow-cyan-500/30 animate-pulse'
+                      : 'bg-slate-800/95 hover:bg-slate-700/95 border-2 border-slate-700'
+                  }`}
+                >
+                  <div className="absolute inset-0 bg-gradient-to-br from-white/5 via-transparent to-black/30 pointer-events-none" />
+                  {isOpPeeking ? (
+                    <span className="text-cyan-300 text-2xl animate-bounce">👁️</span>
+                  ) : (
+                    <span className="text-slate-500 text-2xl drop-shadow">🛡️</span>
+                  )}
+                </div>
+
+                {/* Card Front (Revealed) */}
+                <div
+                  className={`flip-face flip-face-back absolute inset-0 rounded-2xl flex items-center justify-center text-3xl sm:text-4xl overflow-hidden ${
+                    isMatched
+                      ? matchedByPlayer
+                        ? 'bg-amber-500/25 border-2 border-amber-400 shadow-lg shadow-amber-500/25'
+                        : 'bg-rose-500/20 border-2 border-rose-400 opacity-65'
+                      : 'bg-gradient-to-br from-violet-600 to-indigo-800 border-2 border-cyan-400 shadow-xl shadow-violet-500/40'
+                  }`}
+                >
+                  <span className={isMatched ? 'drop-shadow-[0_0_12px_rgba(251,191,36,0.65)]' : ''}>
+                    {card.icon}
+                  </span>
+                  <div className="absolute top-0 left-0 w-full h-1/2 bg-white/15 rounded-t-xl pointer-events-none" />
+                </div>
+              </div>
             </button>
           );
         })}

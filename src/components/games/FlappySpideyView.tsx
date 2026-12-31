@@ -327,6 +327,9 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
         life: 0.18
       };
 
+      juice.pulseZoom(1.022);
+      juice.emitSparks(SPIDEY_X, spideyY + 12, 7, '#ffffff', '#38bdf8', 2.6);
+      juice.emitFloatingText(SPIDEY_X - 8, spideyY - 22, 'THWIP!', '#e0f2fe', 13, '#1e1b4b', 0.45);
       // Crisp web shoot audio, zero water droplets
       juice.playSound('spark');
       if (navigator.vibrate) navigator.vibrate(18);
@@ -401,7 +404,10 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
               setScore(currentScore);
               juice.playSound('goal');
               juice.addTrauma(0.18);
+              juice.pulseZoom(1.05);
+              juice.triggerFlash('#fde047', 0.16);
               juice.emitSparks(rx, ry, 20, '#facc15', '#fbbf24', 5);
+              juice.emitDebris(rx, ry, 10, '#facc15', '#92400e', 190, 140);
               juice.emitRing(rx, ry, 42, '#fde047', 3);
               juice.emitFloatingText(rx, ry - 20, '+3!', '#fef08a', 24, '#78350f', 0.85);
             }
@@ -432,7 +438,12 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
       phase = 'gameover';
       setGameStatePhase('gameover');
       juice.addTrauma(0.65);
+      juice.pulseZoom(1.09);
+      juice.triggerFlash('#ef4444', 0.35);
+      juice.triggerSpeedLines('#ef4444', 0.65);
       juice.playSound('thud');
+      juice.emitFireball(SPIDEY_X, spideyY, 1.3);
+      juice.emitDebris(SPIDEY_X, spideyY, 16, '#ef4444', '#1e293b', 240, 320);
       juice.emitSparks(SPIDEY_X, spideyY, 26, '#ef4444', '#f59e0b', 6.0);
       soundService.playFalseStart();
       if (navigator.vibrate) navigator.vibrate([60, 30, 80]);
@@ -448,6 +459,9 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
       const scaleX = canvasMgr.width / W;
       const scaleY = canvasMgr.height / H;
       ctx.scale(scaleX, scaleY);
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(juice.zoom, juice.zoom);
+      ctx.translate(-W / 2, -H / 2);
 
       // 1. Vivid Golden-Hour Sunset NYC Skyline
       const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
@@ -481,6 +495,17 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
         ctx.fill();
       }
       ctx.globalAlpha = 1;
+
+      // Drifting Sunset Clouds
+      ctx.fillStyle = 'rgba(253, 186, 116, 0.16)';
+      for (let c = 0; c < 4; c++) {
+        const cx = ((c * 140 - skylineOffset * 0.25) % (W + 160)) - 60;
+        const cy = 62 + (c % 2) * 38;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 38, 12, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + 22, cy + 3, 26, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       // 2. Distant Warm-Silhouette Skyscrapers with Golden Apartment Windows
       ctx.fillStyle = '#2a163d';
@@ -530,14 +555,24 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
         ctx.fillRect(obs.x - 3, botY, obs.width + 6, 12);
         ctx.shadowBlur = 0;
 
-        // Animated High-Voltage Electric Beam between Emitters
-        const beamGlow = Math.sin(timeElapsed * 18 + obs.topHeight) * 0.25 + 0.35;
-        ctx.strokeStyle = `rgba(56, 189, 248, ${beamGlow})`;
+        // Animated Jagged High-Voltage Lightning Arc between Emitters
+        const midX = obs.x + obs.width / 2;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 10;
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.moveTo(obs.x + obs.width / 2, obs.topHeight);
-        ctx.lineTo(obs.x + obs.width / 2, botY);
+        ctx.moveTo(midX, obs.topHeight);
+        const segs = 5;
+        for (let s = 1; s < segs; s++) {
+          const sy = obs.topHeight + ((botY - obs.topHeight) * s) / segs;
+          const sx = midX + Math.sin(timeElapsed * 28 + s * 3.1 + obs.x) * 7;
+          ctx.lineTo(sx, sy);
+        }
+        ctx.lineTo(midX, botY);
         ctx.stroke();
+        ctx.restore();
 
         // Collectible Stark Arc Reactor
         if (obs.hasReactor && !obs.reactorCollected && obs.reactorY) {
@@ -654,8 +689,9 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
       ctx.lineTo(W, H - 24);
       ctx.stroke();
 
-      // 8. Juice Particles
+      // 8. Juice Particles & Flash
       juice.renderParticles(ctx, 1.0);
+      juice.renderFlash(ctx, W, H);
 
       ctx.restore();
     };

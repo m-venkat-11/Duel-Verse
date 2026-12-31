@@ -184,8 +184,12 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
         opHandRef.current = { pose: 'hit', timer: 0.5, offsetY: 0, scale: 1, rot: 0 };
         ringEffectRef.current = { x: 240, y: 170, r: 20, alpha: 1.0, color: '#fbbf24' };
         juiceRef.current?.addTrauma(0.68);
-        juiceRef.current?.triggerFlash('#fbbf24', 0.28);
+        juiceRef.current?.pulseZoom(1.08);
+        juiceRef.current?.triggerFlash('#fbbf24', 0.3);
+        juiceRef.current?.triggerSpeedLines('#fbbf24', 0.6);
         juiceRef.current?.emitFloatingText(240, 200, 'SLAP!! +1', '#fef08a', 34, '#7c2d12');
+        juiceRef.current?.emitFireball(240, 165, 0.85);
+        juiceRef.current?.emitDebris(240, 165, 14, '#fbbf24', '#92400e', 250, 220);
         juiceRef.current?.emitExplosion(240, 165, 36);
         setStatusMsg('Clean slap! +1 point!', 900);
         onDispatchActionRef.current('SLAP_STRIKE', {
@@ -368,8 +372,12 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
             myHandRef.current = { pose: 'hit', timer: 0.5, offsetY: 0, scale: 1, rot: 0 };
             ringEffectRef.current = { x: 240, y: 310, r: 20, alpha: 1.0, color: '#f43f5e' };
             juiceRef.current?.addTrauma(0.68);
+            juiceRef.current?.pulseZoom(1.08);
             juiceRef.current?.triggerFlash('#f43f5e', 0.32);
+            juiceRef.current?.triggerSpeedLines('#f43f5e', 0.6);
             juiceRef.current?.emitFloatingText(240, 240, 'SMACK!!', '#fef08a', 34, '#7f1d1d');
+            juiceRef.current?.emitFireball(240, 315, 0.85);
+            juiceRef.current?.emitDebris(240, 315, 14, '#fda4af', '#7f1d1d', 250, 220);
             juiceRef.current?.emitExplosion(240, 315, 36);
             setStatusMsg(`${isBotPlaying ? 'Computer' : p2Nickname} slapped your hand!`, 900);
             onDispatchActionRef.current('SLAP_STRIKE', {
@@ -466,7 +474,9 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
       ctx.translate(cx, cy + anim.offsetY);
       if (!isBottom) ctx.scale(1, -1); // Top hand points down toward center
       ctx.rotate(anim.rot);
-      ctx.scale(anim.scale, anim.scale);
+      const sx = anim.pose === 'slap' ? 1.16 : anim.pose === 'windup' ? 0.9 : anim.pose === 'hit' ? 1.2 : 1;
+      const sy = anim.pose === 'slap' ? 0.86 : anim.pose === 'windup' ? 1.14 : anim.pose === 'hit' ? 0.82 : 1;
+      ctx.scale(anim.scale * sx, anim.scale * sy);
 
       const isHit = anim.pose === 'hit';
       const isWindup = anim.pose === 'windup';
@@ -658,6 +668,19 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
         ctx.fill();
       }
 
+      // Cartoon Orbiting Stun Stars when Hit or Frozen
+      if (isHit || isFrozen) {
+        for (let s = 0; s < 3; s++) {
+          const sa = timeAcc * 5.2 + (s * Math.PI * 2) / 3;
+          const stx = Math.cos(sa) * 44;
+          const sty = -44 + Math.sin(sa) * 14;
+          ctx.fillStyle = isFrozen ? '#7dd3fc' : '#fef08a';
+          ctx.font = '900 14px "Outfit", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('★', stx, sty);
+        }
+      }
+
       ctx.restore();
     };
 
@@ -686,6 +709,9 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
       const scaleX = canvasMgr.width / W;
       const scaleY = canvasMgr.height / H;
       ctx.scale(scaleX, scaleY);
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(juice.zoom, juice.zoom);
+      ctx.translate(-W / 2, -H / 2);
 
       // 1. Warm Championship Mahogany & Brass Boxing Duel Table
       const bg = ctx.createRadialGradient(W / 2, H / 2, 24, W / 2, H / 2, 340);
@@ -820,6 +846,7 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
       );
 
       juice.renderParticles(ctx, 1.0);
+      juice.renderFlash(ctx, W, H);
       ctx.restore();
     };
 

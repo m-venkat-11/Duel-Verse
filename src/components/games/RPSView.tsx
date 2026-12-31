@@ -110,21 +110,35 @@ export const RPSView: React.FC<RPSViewProps> = ({ room, playerUid, onDispatchAct
         style={{ background: 'linear-gradient(160deg, #0d081f 0%, #170d36 50%, #0a0518 100%)' }}
       >
         {/* VS / Clash Grid */}
-        <div className="grid grid-cols-2 divide-x divide-violet-500/30 min-h-[200px] relative">
+        <div className={`grid grid-cols-2 divide-x divide-violet-500/30 min-h-[200px] relative ${clashAnim ? 'animate-shake' : ''}`}>
+          {flashResult && (
+            <div
+              className="pointer-events-none absolute inset-0 animate-pulse"
+              style={{
+                background:
+                  flashResult === 'win'
+                    ? 'radial-gradient(circle at center, rgba(16,185,129,0.22), transparent 70%)'
+                    : flashResult === 'lose'
+                    ? 'radial-gradient(circle at center, rgba(244,63,94,0.22), transparent 70%)'
+                    : 'radial-gradient(circle at center, rgba(245,158,11,0.2), transparent 70%)'
+              }}
+            />
+          )}
 
           {/* Player Side */}
-          <div className="flex flex-col items-center justify-center p-5 gap-3">
+          <div className="flex flex-col items-center justify-center p-5 gap-3 relative z-10">
             <span className="text-[11px] font-black font-mono text-amber-400 tracking-widest">YOU</span>
             <div
               className={`w-28 h-28 rounded-3xl flex items-center justify-center text-6xl border-2 transition-all duration-300 ${
                 myChoice
-                  ? `border-amber-400 bg-amber-500/20 shadow-xl shadow-amber-500/50 ${clashAnim ? 'scale-125 rotate-6' : 'scale-110'}`
+                  ? `border-amber-400 bg-amber-500/20 shadow-xl shadow-amber-500/50 ${clashAnim ? 'scale-125 rotate-6 animate-slam-in' : 'scale-110'}`
                   : myCommit
                   ? 'border-amber-500/60 bg-amber-500/10 animate-pulse'
-                  : 'border-slate-700 bg-slate-900/80'
+                  : 'border-slate-700 bg-slate-900/80 animate-bounce'
               }`}
+              style={!myChoice && !myCommit ? { animationDuration: '2.2s' } : undefined}
             >
-              {myChoice ? getIcon(myChoice) : myCommit ? '🔒' : '❓'}
+              {myChoice ? getIcon(myChoice) : myCommit ? '🔒' : '✊'}
             </div>
             <span className="text-xs font-bold text-slate-300 capitalize font-mono">
               {myChoice ? myChoice : myCommit ? 'Locked In' : 'Choose below'}
@@ -132,20 +146,21 @@ export const RPSView: React.FC<RPSViewProps> = ({ room, playerUid, onDispatchAct
           </div>
 
           {/* Opponent Side */}
-          <div className="flex flex-col items-center justify-center p-5 gap-3">
+          <div className="flex flex-col items-center justify-center p-5 gap-3 relative z-10">
             <span className="text-[11px] font-black font-mono text-cyan-400 tracking-widest truncate max-w-[120px]">
               {opponent?.nickname || 'RIVAL'}
             </span>
             <div
               className={`w-28 h-28 rounded-3xl flex items-center justify-center text-6xl border-2 transition-all duration-300 ${
                 opponentChoice
-                  ? `border-cyan-400 bg-cyan-500/20 shadow-xl shadow-cyan-500/50 ${clashAnim ? 'scale-125 -rotate-6' : 'scale-110'}`
+                  ? `border-cyan-400 bg-cyan-500/20 shadow-xl shadow-cyan-500/50 ${clashAnim ? 'scale-125 -rotate-6 animate-slam-in' : 'scale-110'}`
                   : opponentCommit
                   ? 'border-cyan-500/60 bg-cyan-500/10 animate-pulse'
-                  : 'border-slate-700 bg-slate-900/80'
+                  : 'border-slate-700 bg-slate-900/80 animate-bounce'
               }`}
+              style={!opponentChoice && !opponentCommit ? { animationDuration: '2.2s', animationDelay: '0.35s' } : undefined}
             >
-              {opponentChoice ? getIcon(opponentChoice) : opponentCommit ? '🔒' : '❓'}
+              {opponentChoice ? getIcon(opponentChoice) : opponentCommit ? '🔒' : '✊'}
             </div>
             <span className="text-xs font-bold text-slate-300 capitalize font-mono">
               {opponentChoice ? opponentChoice : opponentCommit ? 'Locked In' : 'Deciding...'}
@@ -184,7 +199,7 @@ export const RPSView: React.FC<RPSViewProps> = ({ room, playerUid, onDispatchAct
               key={card.id}
               onClick={() => handleSelectChoice(card.id)}
               disabled={isDisabled}
-              className={`relative py-5 px-2 rounded-2xl flex flex-col items-center gap-2 border-2 transition-all duration-150 select-none overflow-hidden min-h-[88px] ${
+              className={`group relative py-5 px-2 rounded-2xl flex flex-col items-center gap-2 border-2 transition-all duration-150 select-none overflow-hidden min-h-[88px] ${
                 isSelected
                   ? `bg-gradient-to-b ${card.color} ${card.border} scale-105 shadow-2xl ${card.glow}`
                   : isDisabled
@@ -192,6 +207,9 @@ export const RPSView: React.FC<RPSViewProps> = ({ room, playerUid, onDispatchAct
                   : `bg-slate-800/80 border-slate-700 hover:border-violet-400 hover:bg-slate-700/80 active:scale-95 cursor-pointer shadow-lg hover:shadow-violet-500/20`
               }`}
             >
+              {!isDisabled && (
+                <div className="card-sheen pointer-events-none absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-white/25 to-transparent" />
+              )}
               <span className="text-5xl filter drop-shadow-md leading-none">{card.icon}</span>
               <span className="text-xs font-black font-mono text-white tracking-wider">{card.label}</span>
               <span className="text-[9px] font-mono text-white/50 tracking-widest">[{card.key}]</span>

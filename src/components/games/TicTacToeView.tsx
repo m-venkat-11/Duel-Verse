@@ -198,6 +198,42 @@ export const TicTacToeView: React.FC<TicTacToeViewProps> = ({
             </button>
           );
         })}
+
+        {/* Glowing Winning Strike Laser Line */}
+        {gameState.winningLine && gameState.winningLine.length >= 2 && (() => {
+          const first = gameState.winningLine[0];
+          const last = gameState.winningLine[gameState.winningLine.length - 1];
+          const x1 = (first % 3) * 33.333 + 16.666;
+          const y1 = Math.floor(first / 3) * 33.333 + 16.666;
+          const x2 = (last % 3) * 33.333 + 16.666;
+          const y2 = Math.floor(last / 3) * 33.333 + 16.666;
+          return (
+            <svg
+              viewBox="0 0 100 100"
+              className="pointer-events-none absolute inset-0 w-full h-full z-20 animate-fade-in"
+            >
+              <line
+                x1={x1}
+                y1={y1}
+                x2={x2}
+                y2={y2}
+                stroke="#10b981"
+                strokeWidth="4.2"
+                strokeLinecap="round"
+                style={{ filter: 'drop-shadow(0 0 6px #10b981)' }}
+              />
+              <line
+                x1={x1}
+                y1={y1}
+                x2={x2}
+                y2={y2}
+                stroke="#ffffff"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+            </svg>
+          );
+        })()}
       </div>
 
       <p className="text-xs text-slate-400 font-medium font-mono text-center">

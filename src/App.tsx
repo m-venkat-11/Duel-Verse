@@ -906,7 +906,7 @@ export function App() {
       )}
 
       {/* Universal Rematch & Match Results Modal */}
-      {room && (room.status === 'match_end' || room.status === 'round_end') && (
+      {room && !showSwitcherModal && (room.status === 'match_end' || room.status === 'round_end') && (
         <RematchModal
           room={room}
           playerUid={profile.uid}

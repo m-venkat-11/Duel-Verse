@@ -306,12 +306,16 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
         b.x = BALL_R + 8;
         b.vx = Math.abs(b.vx);
         soundService.playImpact(0.8);
-        juice.emitSparks(b.x, b.y, 6, '#38bdf8', '#0ea5e9', 2);
+        juice.pulseZoom(1.015);
+        juice.emitSparks(b.x, b.y, 7, '#38bdf8', '#0ea5e9', 2.4);
+        juice.emitDebris(b.x, b.y, 6, '#e0f2fe', '#0284c7', 160, 60);
       } else if (b.x >= W - BALL_R - 8) {
         b.x = W - BALL_R - 8;
         b.vx = -Math.abs(b.vx);
         soundService.playImpact(0.8);
-        juice.emitSparks(b.x, b.y, 6, '#38bdf8', '#0ea5e9', 2);
+        juice.pulseZoom(1.015);
+        juice.emitSparks(b.x, b.y, 7, '#38bdf8', '#0ea5e9', 2.4);
+        juice.emitDebris(b.x, b.y, 6, '#e0f2fe', '#0284c7', 160, 60);
       }
 
       // 2D Circular Mallet Collision Engine: Bottom Mallet (YOU)
@@ -342,9 +346,11 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
 
         soundService.playImpact(1.35);
         juice.addTrauma(0.26);
+        juice.pulseZoom(smashBonus > 2.2 ? 1.045 : 1.022);
         juice.emitRing(b.x, b.y, 38, '#38bdf8', 3);
         juice.emitSparks(b.x, b.y, 16, '#e0f2fe', '#38bdf8', 4.5);
         if (smashBonus > 2.2) {
+          juice.triggerSpeedLines('#38bdf8', 0.45);
           juice.emitFloatingText(b.x, b.y - 20, 'SMASH!', '#fef08a', 20, '#0369a1');
         }
         soundService.triggerHaptic(18);
@@ -373,6 +379,8 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
 
         soundService.playImpact(1.3);
         juice.addTrauma(0.25);
+        juice.pulseZoom(1.025);
+        juice.emitRing(b.x, b.y, 34, '#f43f5e', 2.5);
         juice.emitSparks(b.x, b.y, 14, '#f43f5e', '#be123c', 4);
       }
 
@@ -386,8 +394,12 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
           setScorerBanner(banner);
           soundService.playGoal();
           juice.addTrauma(0.55);
-          juice.triggerFlash('#38bdf8', 0.28);
+          juice.pulseZoom(1.09);
+          juice.triggerFlash('#38bdf8', 0.3);
+          juice.triggerSpeedLines('#38bdf8', 0.7);
           juice.emitFloatingText(W / 2, H * 0.36, 'GOAL!!', '#fde047', 42, '#0c4a6e');
+          juice.emitFireball(b.x, 18, 1.15);
+          juice.emitDebris(b.x, 20, 14, '#e0f2fe', '#0284c7', 220, 160);
           juice.emitExplosion(b.x, 20, 42);
 
           onDispatchActionRef.current('PONG_GOAL', { scorerUid: playerUid, actingUid: playerUid });
@@ -404,8 +416,12 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
           setScorerBanner(banner);
           soundService.playGoal();
           juice.addTrauma(0.55);
-          juice.triggerFlash('#f43f5e', 0.28);
+          juice.pulseZoom(1.09);
+          juice.triggerFlash('#f43f5e', 0.3);
+          juice.triggerSpeedLines('#f43f5e', 0.7);
           juice.emitFloatingText(W / 2, H * 0.64, 'GOAL!!', '#fda4af', 42, '#4c0519');
+          juice.emitFireball(b.x, H - 18, 1.15);
+          juice.emitDebris(b.x, H - 20, 14, '#fda4af', '#be123c', 220, 160);
           juice.emitExplosion(b.x, H - 20, 42);
 
           onDispatchActionRef.current('PONG_GOAL', { scorerUid: oppUid, actingUid: playerUid });
@@ -423,6 +439,9 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
       const scaleX = canvasMgr.width / W;
       const scaleY = canvasMgr.height / H;
       ctx.scale(scaleX, scaleY);
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(juice.zoom, juice.zoom);
+      ctx.translate(-W / 2, -H / 2);
 
       // 1. Bright Championship Frosted Olympic Ice-Hockey Rink
       const tableGrad = ctx.createRadialGradient(W / 2, H / 2, 24, W / 2, H / 2, H * 0.68);
@@ -496,7 +515,9 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
       ctx.arc(W / 2, H / 2, 7, 0, Math.PI * 2);
       ctx.fill();
 
-      // Goal Creases
+      // Goal Creases & Dynamic Flexing Hockey Nets
+      const netFlex = goalCooldown.current > 0 ? Math.sin(goalCooldown.current * Math.PI * 6) * goalCooldown.current * 14 : 0;
+
       ctx.fillStyle = 'rgba(225, 29, 72, 0.22)';
       ctx.beginPath();
       ctx.arc(W / 2, 16, 62, 0, Math.PI);
@@ -505,12 +526,32 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
       ctx.lineWidth = 2.5;
       ctx.stroke();
 
+      // Top Elastic Net Mesh
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(W / 2 - 58, 14);
+      ctx.quadraticCurveTo(W / 2, 4 - Math.abs(netFlex), W / 2 + 58, 14);
+      ctx.stroke();
+      ctx.restore();
+
       ctx.fillStyle = 'rgba(2, 132, 199, 0.22)';
       ctx.beginPath();
       ctx.arc(W / 2, H - 16, 62, Math.PI, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#0284c7';
       ctx.stroke();
+
+      // Bottom Elastic Net Mesh
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(W / 2 - 58, H - 14);
+      ctx.quadraticCurveTo(W / 2, H - 4 + Math.abs(netFlex), W / 2 + 58, H - 14);
+      ctx.stroke();
+      ctx.restore();
 
       // Center Red Line
       ctx.fillStyle = 'rgba(225, 29, 72, 0.8)';
@@ -661,6 +702,7 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
 
       ctx.restore();
       juice.renderParticles(canvasMgr.ctx, canvasMgr.width / W);
+      juice.renderFlash(canvasMgr.ctx, canvasMgr.width, canvasMgr.height);
     };
 
     const loop = new GameLoop({ update, render });

@@ -415,8 +415,11 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
             if (!die.wallHitTriggered) {
               die.wallHitTriggered = true;
               soundService.playImpact(0.85);
-              juice.addTrauma(0.12);
+              juice.addTrauma(0.14);
+              juice.pulseZoom(1.02);
+              juice.emitRing(die.wallX, die.wallY, 22, '#fbbf24', 2);
               juice.emitSparks(die.wallX, die.wallY, 12, '#ef4444', '#fbbf24', 2.8);
+              juice.emitDebris(die.wallX, die.wallY, 7, '#ef4444', '#7f1d1d', 150, 120);
               die.vrotY *= -0.7; // Rebound reverse spin
             }
 
@@ -474,15 +477,22 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
               const hitOpp = oppTgt === die.targetValue;
               if (hitMe) {
                 soundService.playGoal();
-                juice.triggerFlash('#10b981', 0.16);
+                juice.pulseZoom(1.06);
+                juice.triggerFlash('#10b981', 0.22);
+                juice.triggerSpeedLines('#10b981', 0.55);
                 juice.emitFloatingText(die.homeX, die.homeY - 34, 'MATCH!!', '#6ee7b7', 22, '#022c22');
+                juice.emitFireball(die.homeX, die.homeY, 0.85);
+                juice.emitDebris(die.homeX, die.homeY, 16, '#fbbf24', '#92400e', 230, 260);
                 juice.emitExplosion(die.homeX, die.homeY, 26);
               } else if (hitOpp) {
                 soundService.playScore();
+                juice.pulseZoom(1.03);
                 juice.emitFloatingText(die.homeX, die.homeY - 34, 'RIVAL HIT', '#7dd3fc', 16, '#082f49');
+                juice.emitDebris(die.homeX, die.homeY, 10, '#38bdf8', '#075985', 180, 220);
                 juice.emitExplosion(die.homeX, die.homeY, 16);
               } else {
                 soundService.playImpact(0.8);
+                juice.emitSmoke(die.homeX, die.homeY + 12, 4, '#cbd5e1', 18, 4);
                 juice.emitFloatingText(die.homeX, die.homeY - 30, `${die.targetValue}`, '#fef08a', 18, '#1e293b');
               }
               juice.addTrauma(hitMe ? 0.28 : 0.12);
@@ -505,6 +515,9 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
       const scaleX = canvasMgr.width / W;
       const scaleY = canvasMgr.height / H;
       ctx.scale(scaleX, scaleY);
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(juice.zoom, juice.zoom);
+      ctx.translate(-W / 2, -H / 2);
 
       // 1. Luxury Vegas VIP Casino Felt Table (Warm chandelier lighting + weave texture)
       const feltGrad = ctx.createRadialGradient(W / 2, H / 2 - 20, 28, W / 2, H / 2, 290);
@@ -611,6 +624,17 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
       ctx.arc(W / 2, 195, 150, 0, Math.PI * 2);
       ctx.fill();
 
+      // Floating VIP Casino Gold Dust Shimmer
+      const luxT = performance.now() * 0.001;
+      for (let g = 0; g < 14; g++) {
+        const gx = TABLE_LEFT + 28 + ((g * 67 + Math.sin(luxT * 0.9 + g) * 24) % (TABLE_RIGHT - TABLE_LEFT - 56));
+        const gy = TABLE_TOP + 28 + ((g * 43 + luxT * 14 + Math.cos(luxT + g) * 16) % (TABLE_BOTTOM - TABLE_TOP - 56));
+        ctx.fillStyle = `rgba(254, 240, 138, ${0.14 + 0.14 * Math.sin(luxT * 3 + g)})`;
+        ctx.beginPath();
+        ctx.arc(gx, gy, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       ctx.fillStyle = 'rgba(251, 191, 36, 0.42)';
       ctx.font = '900 12px "Outfit", sans-serif';
       ctx.textAlign = 'center';
@@ -634,16 +658,25 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
 
         // Glow ring if matched upon settling
         if (isMatchedPlayer) {
-          ctx.strokeStyle = 'rgba(16, 185, 129, 0.65)';
-          ctx.lineWidth = 2.5;
+          const ringPulse = 36 + Math.sin(luxT * 6 + idx) * 3.5;
+          const halo = ctx.createRadialGradient(home.x, home.y + 12, 8, home.x, home.y + 12, 46);
+          halo.addColorStop(0, 'rgba(16, 185, 129, 0.32)');
+          halo.addColorStop(1, 'rgba(16, 185, 129, 0)');
+          ctx.fillStyle = halo;
           ctx.beginPath();
-          ctx.arc(home.x, home.y + 12, 36, 0, Math.PI * 2);
+          ctx.arc(home.x, home.y + 12, 46, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(16, 185, 129, 0.85)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(home.x, home.y + 12, ringPulse, 0, Math.PI * 2);
           ctx.stroke();
         } else if (isMatchedBot) {
-          ctx.strokeStyle = 'rgba(6, 182, 212, 0.65)';
-          ctx.lineWidth = 2.5;
+          const ringPulse = 36 + Math.sin(luxT * 6 + idx) * 3;
+          ctx.strokeStyle = 'rgba(6, 182, 212, 0.78)';
+          ctx.lineWidth = 2.8;
           ctx.beginPath();
-          ctx.arc(home.x, home.y + 12, 36, 0, Math.PI * 2);
+          ctx.arc(home.x, home.y + 12, ringPulse, 0, Math.PI * 2);
           ctx.stroke();
         } else {
           ctx.strokeStyle = 'rgba(245, 158, 11, 0.25)';
@@ -868,6 +901,7 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
 
       ctx.restore();
       juice.renderParticles(canvasMgr.ctx, canvasMgr.width / W);
+      juice.renderFlash(canvasMgr.ctx, canvasMgr.width, canvasMgr.height);
     };
 
     const loop = new GameLoop({ update, render });
