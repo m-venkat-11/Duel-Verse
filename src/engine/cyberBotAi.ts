@@ -19,7 +19,6 @@ import type {
   CodebreakerGuess,
   GomokuState,
   LaserBoxesState,
-  MineDuelState,
   NavalShip,
   NavalShot,
   NeonCheckersState
@@ -768,16 +767,40 @@ export function getCyberBotSpeech(
         { text: 'You spotted a sneaky double threat! Well played.', mood: 'defeated' }
       ]
     },
-    mineduel: {
+    hexdrop: {
       turn: [
-        { text: 'Deduction solver mapping safe numbers vs mines...', mood: 'thinking' },
-        { text: 'Minefield radar scanning next cluster!', mood: 'confident' }
+        { text: 'Scanning largest uncracked hex cluster below...', mood: 'thinking' },
+        { text: 'Prepare for a belly-dive cut-off across Tier 1!', mood: 'confident' }
       ],
       win_round: [
-        { text: '8 MINES DEFUSED! Deduction core wins cleanly.', mood: 'confident' }
+        { text: 'LAST STUMBLER STANDING! Hex crown secured!', mood: 'confident' }
       ],
       lose_round: [
-        { text: 'Lightning-fast logic! You defused the field first.', mood: 'defeated' }
+        { text: 'Clean gap jump! Adjusting my hex island priority.', mood: 'surprised' }
+      ]
+    },
+    blockdash: {
+      turn: [
+        { text: 'Tracking incoming 3D wall waves & sweeping lasers...', mood: 'thinking' },
+        { text: 'Time to shatter a cyan ice block shortcut!', mood: 'confident' }
+      ],
+      win_round: [
+        { text: 'OUTLASTED THE GAUNTLET! All waves cleared.', mood: 'confident' }
+      ],
+      lose_round: [
+        { text: 'Caught by the plasma barrier! Tightening my jump timing.', mood: 'surprised' }
+      ]
+    },
+    tiledash: {
+      turn: [
+        { text: 'Mapping proven steel tiles toward the Golden Crown...', mood: 'thinking' },
+        { text: 'I dare you to test that next row first!', mood: 'confident' }
+      ],
+      win_round: [
+        { text: 'CROWN CLAIMED! Clean sprint across the sky bridge.', mood: 'confident' }
+      ],
+      lose_round: [
+        { text: 'Bold dive over the trap glass! Well played.', mood: 'surprised' }
       ]
     },
     rps: {
@@ -1476,74 +1499,4 @@ export function getCyberBotGomokuMove(
   }
 
   return bestMoves[Math.floor(Math.random() * bestMoves.length)] ?? candidates[0];
-}
-
-// -------------------------------------------------------------
-// 14. MINE HUNTER DUEL AI (Logical Constraint Deduction Solver)
-// -------------------------------------------------------------
-export function getCyberBotMineDuelMove(
-  state: MineDuelState,
-  difficulty: BotDifficulty = 'pro'
-): { cellIndex: number; mode: 'scan' | 'flag' } | null {
-  const N = state.size || 9;
-  const openTiles: number[] = [];
-  for (let i = 0; i < N * N; i++) {
-    if (!state.revealed[i] && state.claimedBy[i] === null) {
-      openTiles.push(i);
-    }
-  }
-  if (openTiles.length === 0) return null;
-
-  const sureMines: number[] = [];
-  const sureSafe: number[] = [];
-
-  for (let i = 0; i < N * N; i++) {
-    if (!state.revealed[i] || state.counts[i] === 0) continue;
-    const r = Math.floor(i / N);
-    const c = i % N;
-    const hiddenNeighbors: number[] = [];
-    let knownAdjMines = 0;
-
-    for (let dr = -1; dr <= 1; dr++) {
-      for (let dc = -1; dc <= 1; dc++) {
-        if (dr === 0 && dc === 0) continue;
-        const nr = r + dr;
-        const nc = c + dc;
-        if (nr < 0 || nr >= N || nc < 0 || nc >= N) continue;
-        const ni = nr * N + nc;
-        if (state.claimedBy[ni] !== null) knownAdjMines++;
-        else if (!state.revealed[ni]) hiddenNeighbors.push(ni);
-      }
-    }
-
-    const remMines = state.counts[i] - knownAdjMines;
-    if (hiddenNeighbors.length > 0) {
-      if (remMines === hiddenNeighbors.length) {
-        sureMines.push(...hiddenNeighbors);
-      } else if (remMines === 0) {
-        sureSafe.push(...hiddenNeighbors);
-      }
-    }
-  }
-
-  const detectChance = difficulty === 'master' ? 1.0 : difficulty === 'pro' ? 0.85 : 0.55;
-  if (sureMines.length > 0 && Math.random() < detectChance) {
-    return {
-      cellIndex: sureMines[Math.floor(Math.random() * sureMines.length)],
-      mode: 'flag'
-    };
-  }
-
-  if (sureSafe.length > 0 && Math.random() < detectChance) {
-    return {
-      cellIndex: sureSafe[Math.floor(Math.random() * sureSafe.length)],
-      mode: 'scan'
-    };
-  }
-
-  // Otherwise pick an open tile cleanly to reveal safe frontier
-  return {
-    cellIndex: openTiles[Math.floor(Math.random() * openTiles.length)],
-    mode: 'scan'
-  };
 }

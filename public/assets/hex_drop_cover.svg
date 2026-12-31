@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="72%">
+      <stop offset="0%" stop-color="#4c1d95"/>
+      <stop offset="55%" stop-color="#1e1b4b"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </radialGradient>
+    <linearGradient id="goldTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef9c3"/>
+      <stop offset="50%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+    <linearGradient id="cyanTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e0f2fe"/>
+      <stop offset="50%" stop-color="#06b6d4"/>
+      <stop offset="100%" stop-color="#0e7490"/>
+    </linearGradient>
+    <linearGradient id="pinkTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbcfe8"/>
+      <stop offset="50%" stop-color="#ec4899"/>
+      <stop offset="100%" stop-color="#831843"/>
+    </linearGradient>
+    <radialGradient id="beanGold" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="50%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#92400e"/>
+    </radialGradient>
+    <radialGradient id="beanCyan" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#e0f2fe"/>
+      <stop offset="50%" stop-color="#06b6d4"/>
+      <stop offset="100%" stop-color="#0e7490"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="1280" height="720" fill="url(#bg)"/>
+  <ellipse cx="640" cy="400" rx="520" ry="260" fill="none" stroke="#a855f7" stroke-opacity="0.24" stroke-width="5"/>
+
+  <!-- Bottom Magenta 6-Sided Isometric Hex Tier -->
+  <g opacity="0.86">
+    <!-- Hex helper centered at (390,545), (560,545), (730,545), (900,545) with rx=78, ry=46 -->
+    <polygon points="312,522 312,590 390,613 468,590 468,522" fill="#500724"/>
+    <polygon points="390,499 468,522 468,568 390,591 312,568 312,522" fill="url(#pinkTop)" stroke="#f9a8d4" stroke-width="3.5"/>
+
+    <polygon points="482,522 482,590 560,613 638,590 638,522" fill="#500724"/>
+    <polygon points="560,499 638,522 638,568 560,591 482,568 482,522" fill="url(#pinkTop)" stroke="#f9a8d4" stroke-width="3.5"/>
+
+    <polygon points="652,522 652,590 730,613 808,590 808,522" fill="#500724"/>
+    <polygon points="730,499 808,522 808,568 730,591 652,568 652,522" fill="url(#pinkTop)" stroke="#f9a8d4" stroke-width="3.5"/>
+
+    <polygon points="822,522 822,590 900,613 978,590 978,522" fill="#500724"/>
+    <polygon points="900,499 978,522 978,568 900,591 822,568 822,522" fill="url(#pinkTop)" stroke="#f9a8d4" stroke-width="3.5"/>
+  </g>
+
+  <!-- Middle Cyan 6-Sided Isometric Hex Tier -->
+  <g opacity="0.95">
+    <polygon points="262,360 262,434 348,460 434,434 434,360" fill="#083344"/>
+    <polygon points="348,334 434,360 434,412 348,438 262,412 262,360" fill="url(#cyanTop)" stroke="#67e8f9" stroke-width="4"/>
+
+    <polygon points="452,360 452,434 538,460 624,434 624,360" fill="#083344"/>
+    <polygon points="538,334 624,360 624,412 538,438 452,412 452,360" fill="url(#cyanTop)" stroke="#67e8f9" stroke-width="4"/>
+
+    <polygon points="642,360 642,434 728,460 814,434 814,360" fill="#083344"/>
+    <polygon points="728,334 814,360 814,412 728,438 642,412 642,360" fill="url(#cyanTop)" stroke="#67e8f9" stroke-width="4"/>
+
+    <polygon points="832,360 832,434 918,460 1004,434 1004,360" fill="#083344"/>
+    <polygon points="918,334 1004,360 1004,412 918,438 832,412 832,360" fill="url(#cyanTop)" stroke="#67e8f9" stroke-width="4"/>
+  </g>
+
+  <!-- Top Gold 6-Sided Isometric Hex Tier + Cracking Center Hex -->
+  <g>
+    <polygon points="324,185 324,268 418,296 512,268 512,185" fill="#78350f"/>
+    <polygon points="418,157 512,185 512,241 418,269 324,241 324,185" fill="url(#goldTop)" stroke="#fde047" stroke-width="4.5"/>
+
+    <g transform="rotate(8 640 232) translate(0,18)">
+      <polygon points="546,185 546,268 640,296 734,268 734,185" fill="#7f1d1d"/>
+      <polygon points="640,157 734,185 734,241 640,269 546,241 546,185" fill="#fca5a5" stroke="#ffffff" stroke-width="4.5"/>
+      <polyline points="595,190 642,216 686,238" fill="none" stroke="#7f1d1d" stroke-width="5"/>
+      <polyline points="642,216 620,248" fill="none" stroke="#7f1d1d" stroke-width="5"/>
+    </g>
+
+    <polygon points="768,185 768,268 862,296 956,268 956,185" fill="#78350f"/>
+    <polygon points="862,157 956,185 956,241 862,269 768,241 768,185" fill="url(#goldTop)" stroke="#fde047" stroke-width="4.5"/>
+  </g>
+
+  <!-- Gold Stumble Runner Diving! -->
+  <g transform="translate(455,142) rotate(-18)" filter="url(#glow)">
+    <rect x="-46" y="-68" width="92" height="122" rx="46" fill="url(#beanGold)" stroke="#ffffff" stroke-width="4"/>
+    <rect x="-26" y="-44" width="64" height="34" rx="17" fill="#090d16"/>
+    <rect x="-21" y="-39" width="54" height="24" rx="12" fill="#fed7aa"/>
+    <ellipse cx="-5" cy="-32" rx="14" ry="4.5" fill="#ffffff" opacity="0.9"/>
+    <circle cx="-54" cy="-8" r="16" fill="#f59e0b"/>
+    <circle cx="54" cy="-18" r="16" fill="#f59e0b"/>
+  </g>
+
+  <!-- Cyan Stumble Runner Leaping! -->
+  <g transform="translate(835,282) rotate(14)" filter="url(#glow)">
+    <rect x="-44" y="-64" width="88" height="116" rx="44" fill="url(#beanCyan)" stroke="#ffffff" stroke-width="4"/>
+    <rect x="-32" y="-42" width="62" height="32" rx="16" fill="#090d16"/>
+    <rect x="-27" y="-37" width="52" height="22" rx="11" fill="#7dd3fc"/>
+    <ellipse cx="-10" cy="-30" rx="13" ry="4" fill="#ffffff" opacity="0.9"/>
+    <circle cx="-52" cy="-14" r="15" fill="#06b6d4"/>
+    <circle cx="52" cy="-4" r="15" fill="#06b6d4"/>
+  </g>
+
+  <!-- Floating Golden Crown -->
+  <polygon points="605,76 625,110 645,68 665,110 685,76 678,126 612,126" fill="#fde047" stroke="#92400e" stroke-width="4" filter="url(#glow)"/>
+</svg>

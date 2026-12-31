@@ -9,7 +9,9 @@ import { createNavalStrikeInitialState } from './navalStrikeEngine';
 import { createNeonCheckersInitialState } from './neonCheckersEngine';
 import { createLaserBoxesInitialState } from './laserBoxesEngine';
 import { createGomokuInitialState } from './gomokuEngine';
-import { createMineDuelInitialState } from './mineDuelEngine';
+import { createHexDropInitialState } from './hexDropEngine';
+import { createBlockDashInitialState } from './blockDashEngine';
+import { createTileDashInitialState } from './tileDashEngine';
 import { createMemoryMatchInitialState } from './memoryMatchEngine';
 import { createNumberBlitzInitialState } from './numberBlitzEngine';
 import { createTapFrenzyInitialState } from './tapFrenzyEngine';
@@ -45,8 +47,12 @@ export function initializeGameState(gameId: string, playerUids: string[], target
       return createLaserBoxesInitialState(playerUids);
     case 'gomoku':
       return createGomokuInitialState(playerUids);
-    case 'mineduel':
-      return createMineDuelInitialState(playerUids);
+    case 'hexdrop':
+      return createHexDropInitialState(playerUids, targetScore);
+    case 'blockdash':
+      return createBlockDashInitialState(playerUids, targetScore);
+    case 'tiledash':
+      return createTileDashInitialState(playerUids, targetScore);
     case 'memorymatch':
       return createMemoryMatchInitialState(playerUids);
     case 'numberblitz':
@@ -83,7 +89,9 @@ export * from './navalStrikeEngine';
 export * from './neonCheckersEngine';
 export * from './laserBoxesEngine';
 export * from './gomokuEngine';
-export * from './mineDuelEngine';
+export * from './hexDropEngine';
+export * from './blockDashEngine';
+export * from './tileDashEngine';
 export * from './memoryMatchEngine';
 export * from './numberBlitzEngine';
 export * from './tapFrenzyEngine';

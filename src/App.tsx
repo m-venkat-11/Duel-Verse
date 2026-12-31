@@ -31,7 +31,9 @@ import { NavalStrikeView } from './components/games/NavalStrikeView';
 import { NeonCheckersView } from './components/games/NeonCheckersView';
 import { LaserBoxesView } from './components/games/LaserBoxesView';
 import { GomokuView } from './components/games/GomokuView';
-import { MineDuelView } from './components/games/MineDuelView';
+import { HexDropView } from './components/games/HexDropView';
+import { BlockDashView } from './components/games/BlockDashView';
+import { TileDashView } from './components/games/TileDashView';
 import { MemoryMatchView } from './components/games/MemoryMatchView';
 import { NumberBlitzView } from './components/games/NumberBlitzView';
 import { TapFrenzyView } from './components/games/TapFrenzyView';
@@ -55,7 +57,6 @@ import {
   getCyberBotCheckersMove,
   getCyberBotLaserBoxesMove,
   getCyberBotGomokuMove,
-  getCyberBotMineDuelMove,
   type BotDifficulty
 } from './engine/cyberBotAi';
 
@@ -478,24 +479,7 @@ export function App() {
       }
     }
 
-    // 12. Mine Hunter Duel (Constraint Deduction AI)
-    if (room.selectedGameId === 'mineduel' && gs.currentTurn === botUid && !gs.isGameOver) {
-      const move = getCyberBotMineDuelMove(gs, botDifficulty);
-      if (move) {
-        const timer = setTimeout(() => {
-          activeTransport.dispatchAction({
-            type: 'MINE_ACTION',
-            roomId: room.roomId,
-            playerUid: botUid,
-            payload: { cellIndex: move.cellIndex, mode: move.mode, actingUid: botUid },
-            timestamp: Date.now()
-          });
-        }, 620);
-        return () => clearTimeout(timer);
-      }
-    }
-
-    // Real-time physics/reflex games & Lucky Dice execute their synced AI loops inside their own view components
+    // Real-time physics/reflex/Stumble games & Lucky Dice execute their synced AI loops inside their own view components
     // so animations never get cut off by duplicate timers.
   }, [room?.status, room?.gameState, room?.selectedGameId, room?.roomId, room?.players, botDifficulty]);
 
@@ -590,7 +574,7 @@ export function App() {
           payload: { difficulty: botDifficulty },
           timestamp: Date.now()
         });
-        const needsCountdown = ['tankduel', 'slapduel', 'knifemaster', 'pong', 'tapfrenzy', 'reactionrush', 'numberblitz'].includes(gameId);
+        const needsCountdown = ['tankduel', 'slapduel', 'knifemaster', 'pong', 'tapfrenzy', 'reactionrush', 'numberblitz', 'hexdrop', 'blockdash', 'tiledash'].includes(gameId);
         if (needsCountdown) {
           await activeTransport.dispatchAction({
             type: 'COUNTDOWN_START',
@@ -918,11 +902,30 @@ export function App() {
             onDispatchAction={handleDispatchAction}
           />
         );
-      case 'mineduel':
+      case 'hexdrop':
         return (
-          <MineDuelView
+          <HexDropView
             room={room}
             playerUid={profile.uid}
+            botDifficulty={botDifficulty}
+            onDispatchAction={handleDispatchAction}
+          />
+        );
+      case 'blockdash':
+        return (
+          <BlockDashView
+            room={room}
+            playerUid={profile.uid}
+            botDifficulty={botDifficulty}
+            onDispatchAction={handleDispatchAction}
+          />
+        );
+      case 'tiledash':
+        return (
+          <TileDashView
+            room={room}
+            playerUid={profile.uid}
+            botDifficulty={botDifficulty}
             onDispatchAction={handleDispatchAction}
           />
         );

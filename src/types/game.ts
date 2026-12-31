@@ -186,29 +186,74 @@ export interface GomokuState {
   isGameOver: boolean;
 }
 
-// --- 6G. Mine Hunter Duel (Competitive 1v1 Minesweeper) ---
-export interface MineDuelState {
-  size: number;
-  totalMines: number;
-  targetToWin: number;
-  mines: boolean[];
-  counts: number[];
-  revealed: boolean[];
-  claimedBy: (string | null)[];
-  explodedBy: (string | null)[];
+// --- 6G. Hex-A-Drop (Stumble 3-Tier Falling Hex Survival) ---
+export interface HexDropPlayerSync {
+  x: number;
+  y: number;
+  layer: number;
+  z: number;
+  vz: number;
+  facing: number;
+  diving: boolean;
+  eliminated: boolean;
+  updatedAt: number;
+}
+
+export interface HexDropState {
   scores: Record<string, number>;
-  currentTurn: string;
-  p1Uid: string;
-  p2Uid: string;
-  lastEvent: {
-    cell: number;
-    mode: 'scan' | 'flag';
-    actorUid: string;
-    outcome: 'safe' | 'cascade' | 'flagged_mine' | 'false_flag' | 'triggered_mine';
-    ts: number;
-  } | null;
-  winnerUid: string | 'draw' | null;
-  isGameOver: boolean;
+  targetScore: number;
+  roundWinner: string | null;
+  roundNumber: number;
+  seed: number;
+  players: Record<string, HexDropPlayerSync>;
+  latestCracked?: { layer: number; hexIdx: number; actorUid: string; ts: number };
+  lastRoundTs: number;
+}
+
+// --- 6H. Block Dash (Stumble Escalating Wall & Laser Survival) ---
+export interface BlockDashPlayerSync {
+  x: number;
+  y: number;
+  z: number;
+  vz: number;
+  diving: boolean;
+  lives: number;
+  updatedAt: number;
+}
+
+export interface BlockDashState {
+  scores: Record<string, number>;
+  lives: Record<string, number>;
+  targetScore: number;
+  roundWinner: string | null;
+  roundNumber: number;
+  seed: number;
+  brokenBlocks: number[];
+  players: Record<string, BlockDashPlayerSync>;
+}
+
+// --- 6I. Tip-Toe Crown (Stumble Mystery Tile Bridge Race) ---
+export interface TileDashPlayerSync {
+  x: number;
+  y: number;
+  z: number;
+  vz: number;
+  diving: boolean;
+  stunnedUntil: number;
+  updatedAt: number;
+}
+
+export interface TileDashState {
+  cols: number;
+  rows: number;
+  seed: number;
+  scores: Record<string, number>;
+  targetScore: number;
+  roundWinner: string | null;
+  roundNumber: number;
+  revealedTrue: number[];
+  latestShattered?: { tileIdx: number; ts: number };
+  players: Record<string, TileDashPlayerSync>;
 }
 
 // --- 7. Memory Match Duel ---

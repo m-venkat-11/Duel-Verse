@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <linearGradient id="sky" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#090d16"/>
+      <stop offset="55%" stop-color="#312e81"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <linearGradient id="redWall" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fb7185"/>
+      <stop offset="100%" stop-color="#be123c"/>
+    </linearGradient>
+    <linearGradient id="iceWall" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#e0f2fe"/>
+      <stop offset="50%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <radialGradient id="beanGold" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="50%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#92400e"/>
+    </radialGradient>
+    <radialGradient id="beanCyan" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#e0f2fe"/>
+      <stop offset="50%" stop-color="#06b6d4"/>
+      <stop offset="100%" stop-color="#0e7490"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="1280" height="720" fill="url(#sky)"/>
+  <!-- Perspective Track -->
+  <polygon points="240,120 1040,120 1240,720 40,720" fill="#0f172a" stroke="#38bdf8" stroke-width="5"/>
+  <line x1="480" y1="120" x2="380" y2="720" stroke="#38bdf8" stroke-opacity="0.22" stroke-width="3"/>
+  <line x1="640" y1="120" x2="640" y2="720" stroke="#38bdf8" stroke-opacity="0.22" stroke-width="3"/>
+  <line x1="800" y1="120" x2="900" y2="720" stroke="#38bdf8" stroke-opacity="0.22" stroke-width="3"/>
+  <!-- 3D Extruded Red Wall + Cracked Cyan Ice Block -->
+  <g>
+    <rect x="200" y="232" width="215" height="160" rx="14" fill="#881337"/>
+    <rect x="200" y="200" width="215" height="160" rx="14" fill="url(#redWall)" stroke="#fda4af" stroke-width="4"/>
+    <rect x="440" y="232" width="205" height="160" rx="14" fill="#083344"/>
+    <rect x="440" y="200" width="205" height="160" rx="14" fill="url(#iceWall)" stroke="#bae6fd" stroke-width="4"/>
+    <polyline points="468,225 545,285 612,330" fill="none" stroke="#082f49" stroke-width="6" stroke-linecap="round"/>
+    <polyline points="545,285 520,340" fill="none" stroke="#082f49" stroke-width="5" stroke-linecap="round"/>
+    <rect x="855" y="232" width="215" height="160" rx="14" fill="#881337"/>
+    <rect x="855" y="200" width="215" height="160" rx="14" fill="url(#redWall)" stroke="#fda4af" stroke-width="4"/>
+  </g>
+  <!-- Plasma Sweeping Laser -->
+  <line x1="95" y1="490" x2="1185" y2="490" stroke="#f43f5e" stroke-width="14" filter="url(#glow)"/>
+  <line x1="95" y1="490" x2="1185" y2="490" stroke="#ffffff" stroke-width="4"/>
+  <!-- Cyan Runner Smashing Ice Block -->
+  <g transform="translate(530,360) rotate(-22)" filter="url(#glow)">
+    <rect x="-44" y="-64" width="88" height="116" rx="44" fill="url(#beanCyan)" stroke="#ffffff" stroke-width="4"/>
+    <rect x="-26" y="-42" width="60" height="32" rx="16" fill="#090d16"/>
+    <rect x="-21" y="-37" width="50" height="22" rx="11" fill="#7dd3fc"/>
+    <circle cx="-50" cy="-8" r="15" fill="#06b6d4"/>
+    <circle cx="52" cy="-22" r="15" fill="#06b6d4"/>
+  </g>
+  <!-- Gold Runner Vaulting Laser! -->
+  <g transform="translate(780,450) rotate(12)" filter="url(#glow)">
+    <rect x="-46" y="-68" width="92" height="122" rx="46" fill="url(#beanGold)" stroke="#ffffff" stroke-width="4"/>
+    <rect x="-32" y="-44" width="62" height="34" rx="17" fill="#090d16"/>
+    <rect x="-27" y="-39" width="52" height="24" rx="12" fill="#fed7aa"/>
+    <circle cx="-54" cy="-8" r="16" fill="#f59e0b"/>
+    <circle cx="54" cy="-18" r="16" fill="#f59e0b"/>
+  </g>
+  <!-- Shatter Shards -->
+  <polygon points="480,260 510,275 495,305" fill="#e0f2fe"/>
+  <polygon points="595,250 630,270 605,295" fill="#7dd3fc"/>
+  <polygon points="520,315 550,335 530,360" fill="#bae6fd"/>
+</svg>

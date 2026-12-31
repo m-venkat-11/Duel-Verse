@@ -44,10 +44,20 @@ const COVER_MAP: Record<string, { image: string; fallbackGradient: string; title
     fallbackGradient: 'from-amber-500 via-orange-500 to-emerald-500',
     title: 'Five in a Row'
   },
-  mineduel: {
-    image: '/assets/mine_hunter_cover.jpg',
-    fallbackGradient: 'from-rose-500 via-amber-500 to-cyan-500',
-    title: 'Mine Hunter Duel'
+  hexdrop: {
+    image: '/assets/hex_drop_cover.svg',
+    fallbackGradient: 'from-amber-400 via-fuchsia-600 to-cyan-500',
+    title: 'Hex-A-Drop'
+  },
+  blockdash: {
+    image: '/assets/block_dash_cover.svg',
+    fallbackGradient: 'from-cyan-500 via-indigo-600 to-rose-500',
+    title: 'Block Dash'
+  },
+  tiledash: {
+    image: '/assets/tiptoe_crown_cover.jpg',
+    fallbackGradient: 'from-emerald-500 via-teal-500 to-amber-500',
+    title: 'Tip-Toe Crown'
   },
   connectfour: {
     image: '/assets/connect_four_cover.jpg',

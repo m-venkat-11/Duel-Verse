@@ -25,7 +25,7 @@ interface HomeViewProps {
   onOpenProfile: () => void;
 }
 
-const SPOTLIGHT_IDS = ['navalstrike', 'laserboxes', 'gomoku', 'mineduel', 'neoncheckers'];
+const SPOTLIGHT_IDS = ['hexdrop', 'blockdash', 'tiledash', 'navalstrike', 'neoncheckers'];
 const LONG_STRATEGY_IDS = new Set([
   'cyberreversi',
   'codebreaker',
@@ -33,7 +33,6 @@ const LONG_STRATEGY_IDS = new Set([
   'neoncheckers',
   'laserboxes',
   'gomoku',
-  'mineduel',
   'connectfour',
   'memorymatch'
 ]);
@@ -75,9 +74,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
   });
 
   const featuredSideGames = [
-    GAMES_CATALOG.find((g) => g.id === 'laserboxes')!,
-    GAMES_CATALOG.find((g) => g.id === 'gomoku')!,
-    GAMES_CATALOG.find((g) => g.id === 'mineduel')!,
+    GAMES_CATALOG.find((g) => g.id === 'hexdrop')!,
+    GAMES_CATALOG.find((g) => g.id === 'blockdash')!,
+    GAMES_CATALOG.find((g) => g.id === 'tiledash')!,
     GAMES_CATALOG.find((g) => g.id === 'flappyspidey')!
   ].filter(Boolean);
 
@@ -136,7 +135,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <div>
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-[11px] font-bold mb-1.5">
             <Flame className="w-3.5 h-3.5 fill-current animate-pulse" />
-            <span>22 Instant Strategy & Arcade Games • Zero Downloads</span>
+            <span>24 Instant Strategy & Arcade Games • Zero Downloads</span>
           </div>
           <h1 className="text-2xl sm:text-4xl font-black font-['Outfit'] text-white tracking-tight">
             Play Instant Games

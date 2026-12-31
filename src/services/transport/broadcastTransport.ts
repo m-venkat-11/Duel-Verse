@@ -21,7 +21,9 @@ import {
 import { applyCheckersMove, createNeonCheckersInitialState } from '../../engine/neonCheckersEngine';
 import { claimLaserBoxEdge, createLaserBoxesInitialState } from '../../engine/laserBoxesEngine';
 import { placeGomokuStone, createGomokuInitialState } from '../../engine/gomokuEngine';
-import { performMineDuelAction, createMineDuelInitialState } from '../../engine/mineDuelEngine';
+import { registerHexDropRoundWin, resetHexDropRound } from '../../engine/hexDropEngine';
+import { registerBlockDashRoundWin, resetBlockDashRound } from '../../engine/blockDashEngine';
+import { registerTileDashRoundWin, resetTileDashRound } from '../../engine/tileDashEngine';
 import { registerTankKill, resetTankDuelRound } from '../../engine/tankDuelEngine';
 import { registerSlapStrike, registerFalseDodge } from '../../engine/slapDuelEngine';
 import { registerKnifeThrow, resetKnifeMasterRound } from '../../engine/knifeMasterEngine';
@@ -345,7 +347,6 @@ export class BroadcastTransport implements IRoomTransport {
       'neoncheckers',
       'laserboxes',
       'gomoku',
-      'mineduel',
       'connectfour',
       'memorymatch'
     ].includes(newGameId)
@@ -1036,34 +1037,92 @@ export class BroadcastTransport implements IRoomTransport {
         break;
       }
 
-      // --- Mine Hunter Duel ---
-      case 'MINE_ACTION': {
-        const { cellIndex, mode } = payload;
-        const res = performMineDuelAction(room.gameState, cellIndex, mode || 'scan', playerUid);
-        room.gameState = res.newState;
-        if (res.roundOver) {
-          if (res.winnerUid && res.winnerUid !== 'draw') {
-            room.scores[res.winnerUid] = (room.scores[res.winnerUid] || 0) + 1;
-            room.roundWinnerUid = res.winnerUid;
-            const targetGoal = room.maxRounds || 1;
-            if (room.scores[res.winnerUid] >= targetGoal) {
+      // --- Stumble Trilogy (Hex-A-Drop, Block Dash, Tip-Toe Crown) ---
+      case 'STUMBLE_SYNC': {
+        const { game, state: pSync } = payload;
+        if (room.gameState && room.selectedGameId === game) {
+          room.gameState = {
+            ...room.gameState,
+            players: {
+              ...(room.gameState.players || {}),
+              [playerUid]: pSync
+            }
+          };
+        }
+        break;
+      }
+
+      case 'HEXDROP_STEP': {
+        if (room.gameState && room.selectedGameId === 'hexdrop') {
+          room.gameState = {
+            ...room.gameState,
+            latestCracked: {
+              layer: payload.layer,
+              hexIdx: payload.hexIdx,
+              actorUid: playerUid,
+              ts: Date.now()
+            }
+          };
+        }
+        break;
+      }
+
+      case 'TILEDASH_REVEAL': {
+        if (room.gameState && room.selectedGameId === 'tiledash') {
+          const prev = Array.isArray(room.gameState.revealedTrue) ? room.gameState.revealedTrue : [];
+          if (!prev.includes(payload.tileIdx)) {
+            room.gameState = {
+              ...room.gameState,
+              revealedTrue: [...prev, payload.tileIdx]
+            };
+          }
+        }
+        break;
+      }
+
+      case 'STUMBLE_ROUND_WIN': {
+        const winnerUid = payload.winnerUid;
+        const targetGoal = room.maxRounds || room.gameState?.targetScore || 3;
+        if (!winnerUid) break;
+
+        let res:
+          | { newState: any; alreadyResolved: boolean; matchOver: boolean; matchWinnerUid: string | null }
+          | null = null;
+
+        if (room.selectedGameId === 'hexdrop') {
+          res = registerHexDropRoundWin(room.gameState, winnerUid, targetGoal);
+        } else if (room.selectedGameId === 'blockdash') {
+          res = registerBlockDashRoundWin(room.gameState, winnerUid, targetGoal);
+        } else if (room.selectedGameId === 'tiledash') {
+          res = registerTileDashRoundWin(room.gameState, winnerUid, targetGoal);
+        }
+
+        if (res) {
+          room.gameState = res.newState;
+          if (!res.alreadyResolved && room.players[winnerUid]) {
+            room.scores[winnerUid] = (room.scores[winnerUid] || 0) + 1;
+            room.roundWinnerUid = winnerUid;
+            if (res.matchOver || room.scores[winnerUid] >= targetGoal) {
               room.status = 'match_end';
-              room.matchWinnerUid = res.winnerUid;
+              room.matchWinnerUid = res.matchWinnerUid || winnerUid;
             } else {
+              const gId = room.selectedGameId;
               setTimeout(() => {
                 const currentRoom = this.getStoredRoom(action.roomId);
-                if (currentRoom && currentRoom.status === 'playing') {
+                if (currentRoom && currentRoom.status === 'playing' && currentRoom.selectedGameId === gId) {
                   currentRoom.currentRound += 1;
                   currentRoom.roundWinnerUid = null;
-                  currentRoom.gameState = createMineDuelInitialState(playerUids);
+                  if (gId === 'hexdrop') {
+                    currentRoom.gameState = resetHexDropRound(currentRoom.gameState, playerUids);
+                  } else if (gId === 'blockdash') {
+                    currentRoom.gameState = resetBlockDashRound(currentRoom.gameState, playerUids);
+                  } else if (gId === 'tiledash') {
+                    currentRoom.gameState = resetTileDashRound(currentRoom.gameState, playerUids);
+                  }
                   this.saveAndBroadcast(currentRoom);
                 }
-              }, 2000);
+              }, 1900);
             }
-          } else {
-            room.roundWinnerUid = 'draw';
-            room.status = 'match_end';
-            room.matchWinnerUid = 'draw';
           }
         }
         break;

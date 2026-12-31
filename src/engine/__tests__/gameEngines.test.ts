@@ -57,9 +57,19 @@ import {
   placeGomokuStone
 } from '../gomokuEngine';
 import {
-  createMineDuelInitialState,
-  performMineDuelAction
-} from '../mineDuelEngine';
+  createHexDropInitialState,
+  registerHexDropRoundWin,
+  HEX_COORDS
+} from '../hexDropEngine';
+import {
+  createBlockDashInitialState,
+  registerBlockDashRoundWin
+} from '../blockDashEngine';
+import {
+  createTileDashInitialState,
+  generateTipToeTruthGrid,
+  registerTileDashRoundWin
+} from '../tileDashEngine';
 import {
   getCyberBotTicTacToeMove,
   getCyberBotConnectFourMove,
@@ -342,8 +352,8 @@ describe('Authoritative Game Engines & CyberBot AI', () => {
     });
   });
 
-  // 8. Neon Checkers, Laser Boxes, Five in a Row & Mine Hunter Duel
-  describe('Neon Checkers, Laser Boxes, Gomoku & Mine Hunter', () => {
+  // 8. Neon Checkers, Laser Boxes, Five in a Row & Stumble Guys Trilogy
+  describe('Neon Checkers, Laser Boxes, Gomoku & Stumble Trilogy', () => {
     it('initializes Checkers 12v12 pieces and enforces diagonal captures', () => {
       const gs = createNeonCheckersInitialState(['p1', 'p2']);
       expect(gs.board.filter((p) => p?.owner === 'p1')).toHaveLength(12);
@@ -372,14 +382,27 @@ describe('Authoritative Game Engines & CyberBot AI', () => {
       expect(winRes.winnerUid).toBe('p1');
     });
 
-    it('flags deduced mines for points and bonus turns in Mine Hunter Duel', () => {
-      const ms = createMineDuelInitialState(['p1', 'p2']);
-      const mineIdx = ms.mines.findIndex((hasMine, idx) => hasMine && !ms.revealed[idx]);
-      expect(mineIdx).toBeGreaterThanOrEqual(0);
-      const res = performMineDuelAction(ms, mineIdx, 'flag', 'p1');
-      expect(res.outcome).toBe('flagged_mine');
-      expect(res.newState.scores['p1']).toBe(1);
-      expect(res.newState.currentTurn).toBe('p1');
+    it('initializes Hex-A-Drop, Block Dash, and Tip-Toe Crown with solvable grids and round scoring', () => {
+      expect(HEX_COORDS).toHaveLength(37);
+      const hd = createHexDropInitialState(['p1', 'p2'], 3);
+      const hdRes = registerHexDropRoundWin(hd, 'p1', 3);
+      expect(hdRes.newState.scores['p1']).toBe(1);
+      expect(hdRes.matchOver).toBe(false);
+
+      const bd = createBlockDashInitialState(['p1', 'p2'], 3);
+      expect(bd.lives['p1']).toBe(3);
+      const bdRes = registerBlockDashRoundWin(bd, 'p1', 3);
+      expect(bdRes.newState.scores['p1']).toBe(1);
+
+      const td = createTileDashInitialState(['p1', 'p2'], 3);
+      const truth = generateTipToeTruthGrid(td.seed, 5, 12);
+      // Every single row 0..11 must have at least one true stepping tile!
+      for (let r = 0; r < 12; r++) {
+        const rowHasSafe = Array.from({ length: 5 }, (_, c) => truth[r * 5 + c]).some(Boolean);
+        expect(rowHasSafe).toBe(true);
+      }
+      const tdRes = registerTileDashRoundWin(td, 'p2', 3);
+      expect(tdRes.newState.scores['p2']).toBe(1);
     });
   });
 });

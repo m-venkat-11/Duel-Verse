@@ -5,7 +5,7 @@ import { GameLoop } from '../../engine/core/GameLoop';
 import { CanvasManager } from '../../engine/core/CanvasManager';
 import { JuiceEngine } from '../../engine/core/JuiceEngine';
 import { soundService } from '../../services/sound';
-import { Trophy, RotateCcw } from 'lucide-react';
+import { Trophy, RotateCcw, Zap } from 'lucide-react';
 
 interface FlappySpideyViewProps {
   room: AuthoritativeRoomState<FlappySpideyState>;
@@ -14,289 +14,101 @@ interface FlappySpideyViewProps {
 }
 
 /**
- * Multi-joint Skeletal Animated Marvel Spider-Man Vector Renderer
- * Features articulated shoulder/elbow/wrist joints, bent/extending knee kinematics,
- * anatomical crimson/midnight-blue suit paneling, front/back spider emblems,
- * concentric facial webbing, and dynamic comic eye lenses.
+ * Processes the raw high-res Spider-Man sprite into a 3D cinematic cinema-grade
+ * offscreen canvas:
+ *  - Strips the frozen static web line protruding past the wrist/hand so live
+ *    physics-simulated silk webs shoot straight from his gauntlet fingers.
+ *  - Eliminates bright white cutout edge fringes on anti-aliased edges.
+ *  - Bakes a micro-honeycomb movie-suit fabric weave & directional sunset rim/shadow lighting pass.
  */
-function drawRealisticAnimatedSpiderMan(
-  ctx: CanvasRenderingContext2D,
-  vy: number,
-  isSwinging: boolean,
-  swingTimer: number,
-  time: number,
-  threatNear: boolean
-): { handWorldOffsetX: number; handWorldOffsetY: number } {
-  // Smooth kinematic posture blend from upward web-swing -> somersault -> aerodynamic dive
-  const climbFactor = Math.max(-1, Math.min(1, -vy / 5.5));
-  const kneeTuck = isSwinging ? 0.85 : Math.max(0.1, 0.35 + climbFactor * 0.4);
-  const runCycle = Math.sin(time * 7) * 0.16;
+function buildCinemaSpideySprite(img: HTMLImageElement): {
+  canvas: HTMLCanvasElement;
+  wristNormX: number;
+  wristNormY: number;
+} {
+  const cropW = 995;
+  const cropH = img.naturalHeight || 590;
+  const off = document.createElement('canvas');
+  off.width = cropW;
+  off.height = cropH;
+  const octx = off.getContext('2d');
+  if (!octx) return { canvas: off, wristNormX: 0.86, wristNormY: 0.27 };
 
-  ctx.save();
-  ctx.scale(1.18, 1.18);
+  octx.drawImage(img, 0, 0, cropW, cropH, 0, 0, cropW, cropH);
+  const imgData = octx.getImageData(0, 0, cropW, cropH);
+  const d = imgData.data;
 
-  // Back-shoulder & back-hip shadow silhouettes first
-  // 1. BACK LEG (Dark Cobalt Thigh + Crimson Calf Boot)
-  ctx.save();
-  ctx.translate(-9, 6);
-  ctx.rotate(0.45 - kneeTuck * 0.45 + runCycle * 0.5);
-  // Thigh
-  const backThighGrad = ctx.createLinearGradient(0, -4, 0, 6);
-  backThighGrad.addColorStop(0, '#1e3a8a');
-  backThighGrad.addColorStop(1, '#0f172a');
-  ctx.fillStyle = backThighGrad;
-  ctx.beginPath();
-  ctx.roundRect(-17, -4, 19, 8, 4);
-  ctx.fill();
-  // Knee hinge -> Lower Calf & Red Boot
-  ctx.save();
-  ctx.translate(-15, 0);
-  ctx.rotate(-0.65 - kneeTuck * 0.65);
-  ctx.fillStyle = '#dc2626';
-  ctx.beginPath();
-  ctx.roundRect(-16, -3.5, 17, 7, 3.5);
-  ctx.fill();
-  // Boot Foot
-  ctx.beginPath();
-  ctx.ellipse(-16, 1.5, 5, 3, -0.3, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-  ctx.restore();
+  for (let y = 0; y < cropH; y++) {
+    const ny = y / cropH;
+    for (let x = 0; x < cropW; x++) {
+      const i = (y * cropW + x) * 4;
+      const a = d[i + 3];
+      if (a < 8) continue;
 
-  // 2. BACK ARM (Swept heroically behind during web-swing)
-  ctx.save();
-  ctx.translate(-2, -6);
-  ctx.rotate(isSwinging ? 2.45 : 2.85 + runCycle * 0.3);
-  ctx.fillStyle = '#1e3a8a';
-  ctx.beginPath();
-  ctx.roundRect(0, -3.5, 15, 7, 3.5);
-  ctx.fill();
-  ctx.fillStyle = '#be123c';
-  ctx.beginPath();
-  ctx.roundRect(13, -3, 13, 6, 3);
-  ctx.fill();
-  ctx.restore();
+      let r = d[i];
+      let g = d[i + 1];
+      let b = d[i + 2];
 
-  // 3. ANATOMICAL ATHLETIC TORSO (Deep crimson chest + sculpted navy sides)
-  ctx.save();
-  ctx.rotate(-0.18 + climbFactor * 0.14);
+      // Strip the frozen original PNG web line extending past/above the palm
+      if (x > 852 && y < 185) {
+        const isSuitRed = r > 125 && r > g * 1.45 && r > b * 1.45;
+        const isDarkOutline = r < 95 && g < 95 && b < 95;
+        if (!isSuitRed && !isDarkOutline) {
+          d[i + 3] = 0;
+          continue;
+        }
+      }
 
-  const torsoGrad = ctx.createLinearGradient(-12, -14, 14, 12);
-  torsoGrad.addColorStop(0, '#ff3b5c');
-  torsoGrad.addColorStop(0.5, '#e11d48');
-  torsoGrad.addColorStop(1, '#881337');
-  ctx.fillStyle = torsoGrad;
-  ctx.beginPath();
-  ctx.moveTo(-14, 8);
-  ctx.quadraticCurveTo(-15, -6, 2, -12);
-  ctx.quadraticCurveTo(16, -11, 15, 2);
-  ctx.quadraticCurveTo(9, 12, -10, 10);
-  ctx.closePath();
-  ctx.fill();
+      // Trim white paper outline halo on silhouette edges
+      const isNearWhite = r > 228 && g > 228 && b > 228;
+      if (isNearWhite && x < 540) {
+        d[i + 3] = 0;
+        continue;
+      }
+      if (isNearWhite && a < 245) {
+        d[i + 3] = 0;
+        continue;
+      }
 
-  // Sculpted Navy Suit Side & Waist Armor Panels
-  const navyGrad = ctx.createLinearGradient(-14, -4, 4, 10);
-  navyGrad.addColorStop(0, '#2563eb');
-  navyGrad.addColorStop(1, '#1e3a8a');
-  ctx.fillStyle = navyGrad;
-  ctx.beginPath();
-  ctx.moveTo(-13, 7);
-  ctx.quadraticCurveTo(-5, 1, 5, 4);
-  ctx.lineTo(-9, 10);
-  ctx.closePath();
-  ctx.fill();
+      // Identify white eye lenses (upper head zone x: 590..665, y: 40..135) to keep them glowing crisp
+      const isEyeZone = x >= 590 && x <= 675 && y >= 35 && y <= 145 && r > 180 && g > 180 && b > 180;
 
-  // Fine Black Chest Webbing Grid
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.42)';
-  ctx.lineWidth = 0.85;
-  ctx.beginPath();
-  ctx.moveTo(-10, -2); ctx.lineTo(13, -4);
-  ctx.moveTo(-8, 3); ctx.lineTo(11, 2);
-  ctx.moveTo(-1, -11); ctx.lineTo(-2, 8);
-  ctx.moveTo(6, -10); ctx.lineTo(5, 8);
-  ctx.stroke();
+      if (!isEyeZone) {
+        // Directional 3D volumetric cinema key-light (upper-right golden dusk light, cool underside depth)
+        const nx = x / cropW;
+        const lightFactor = 0.78 + nx * 0.24 + (1 - ny) * 0.22;
 
-  // Iconic Crisp Black Chest Spider Emblem
-  ctx.fillStyle = '#090d16';
-  ctx.beginPath();
-  ctx.ellipse(4, -2, 3, 4.2, 0.15, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#090d16';
-  ctx.lineWidth = 1.25;
-  ctx.beginPath();
-  ctx.moveTo(4, -4); ctx.lineTo(-1, -9); ctx.lineTo(-4, -7);
-  ctx.moveTo(4, -3); ctx.lineTo(0, -6);
-  ctx.moveTo(5, -4); ctx.lineTo(10, -8); ctx.lineTo(13, -6);
-  ctx.moveTo(4, 0); ctx.lineTo(-1, 5); ctx.lineTo(-4, 4);
-  ctx.moveTo(5, 0); ctx.lineTo(10, 5); ctx.lineTo(13, 3);
-  ctx.stroke();
+        // Subtle micro-weave fabric relief texture across suit segments
+        const weave = ((x >> 1) + (y >> 1)) % 3 === 0 ? 0.94 : 1.03;
 
-  ctx.restore();
+        // Boost crimson & cobalt saturation with dramatic contrast
+        r = Math.min(255, Math.round(r * lightFactor * weave));
+        g = Math.min(255, Math.round(g * (lightFactor * 0.92) * weave));
+        b = Math.min(255, Math.round(b * (0.9 + (1 - nx) * 0.22) * weave));
 
-  // 4. FRONT LEG (Bent dynamic parkour swing stride!)
-  ctx.save();
-  ctx.translate(-5, 8);
-  ctx.rotate(-0.18 - kneeTuck * 0.55 - runCycle * 0.45);
-  // Sculpted Cobalt Thigh
-  const fThighGrad = ctx.createLinearGradient(0, -5, 0, 5);
-  fThighGrad.addColorStop(0, '#3b82f6');
-  fThighGrad.addColorStop(1, '#1d4ed8');
-  ctx.fillStyle = fThighGrad;
-  ctx.beginPath();
-  ctx.roundRect(-14, -4.5, 18, 9, 4.5);
-  ctx.fill();
-  // Bent Knee -> Scarlet Shin & Winged Red Boot
-  ctx.save();
-  ctx.translate(-12, 0.5);
-  ctx.rotate(-0.95 - kneeTuck * 0.72);
-  const bootGrad = ctx.createLinearGradient(-15, -4, 0, 4);
-  bootGrad.addColorStop(0, '#ff334b');
-  bootGrad.addColorStop(1, '#b91c1c');
-  ctx.fillStyle = bootGrad;
-  ctx.beginPath();
-  ctx.roundRect(-17, -4, 18, 8, 4);
-  ctx.fill();
-  // Boot highlight webbing
-  ctx.strokeStyle = 'rgba(0,0,0,0.4)';
-  ctx.lineWidth = 0.8;
-  ctx.strokeRect(-14, -2, 8, 4);
-  ctx.fillStyle = '#e11d48';
-  ctx.beginPath();
-  ctx.ellipse(-18, 1.5, 5.5, 3.2, -0.35, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-  ctx.restore();
+        // Sunset warm rim glow on upper-front edge
+        if (ny < 0.38 && nx > 0.45 && r > 140) {
+          r = Math.min(255, r + 18);
+          g = Math.min(255, g + 10);
+        }
 
-  // 5. LEAD WEB-SHOOTING ARM (Reaches straight up toward anchor during swing!)
-  const shoulderRot = isSwinging ? -0.95 + (1 - swingTimer) * 0.2 : -0.32 + climbFactor * 0.25;
-  const elbowBend = isSwinging ? -0.18 : 0.35;
-
-  // Compute approximate world hand coords relative to center for crisp web attachment!
-  const shX = 6;
-  const shY = -6;
-  const upperLen = 15;
-  const foreLen = 14;
-  const elbX = shX + Math.cos(shoulderRot) * upperLen;
-  const elbY = shY + Math.sin(shoulderRot) * upperLen;
-  const wriAngle = shoulderRot + elbowBend;
-  const handLocalX = elbX + Math.cos(wriAngle) * foreLen;
-  const handLocalY = elbY + Math.sin(wriAngle) * foreLen;
-
-  ctx.save();
-  ctx.translate(shX, shY);
-  ctx.rotate(shoulderRot);
-  // Bicep
-  ctx.fillStyle = '#e11d48';
-  ctx.beginPath();
-  ctx.roundRect(-2, -4, upperLen + 2, 8, 4);
-  ctx.fill();
-  // Forearm
-  ctx.translate(upperLen - 2, 0);
-  ctx.rotate(elbowBend);
-  const armGrad = ctx.createLinearGradient(0, -4, foreLen, 4);
-  armGrad.addColorStop(0, '#ff334b');
-  armGrad.addColorStop(1, '#dc2626');
-  ctx.fillStyle = armGrad;
-  ctx.beginPath();
-  ctx.roundRect(0, -3.5, foreLen, 7, 3.5);
-  ctx.fill();
-  // Chrome Wrist Web-Shooter Cuff
-  ctx.fillStyle = '#e2e8f0';
-  ctx.strokeStyle = '#38bdf8';
-  ctx.lineWidth = 1;
-  ctx.fillRect(foreLen - 4, -4.2, 3.5, 8.4);
-  // "THWIP" Hand Gesture
-  ctx.fillStyle = '#ff334b';
-  ctx.beginPath();
-  ctx.arc(foreLen + 2, 0, 3.8, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // 6. ICONIC SPIDER-MAN MASK & EXPRESSIVE COMIC EYES
-  ctx.save();
-  ctx.translate(14, -9);
-  ctx.rotate(-0.1 + climbFactor * 0.12);
-
-  // Subtle Crimson Glow Halo
-  const headGrad = ctx.createRadialGradient(4, -3, 2, 0, 0, 15);
-  headGrad.addColorStop(0, '#ff4d6d');
-  headGrad.addColorStop(0.65, '#e11d48');
-  headGrad.addColorStop(1, '#881337');
-  ctx.fillStyle = headGrad;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 13.5, 11.5, 0.12, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Fine Concentric & Radial Facial Webbing
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.52)';
-  ctx.lineWidth = 0.8;
-  ctx.beginPath();
-  const webCenterX = 3;
-  const webCenterY = 0;
-  for (let spoke = 0; spoke < 8; spoke++) {
-    const a = (spoke * Math.PI) / 4;
-    ctx.moveTo(webCenterX, webCenterY);
-    ctx.lineTo(webCenterX + Math.cos(a) * 12, webCenterY + Math.sin(a) * 10);
+        d[i] = r;
+        d[i + 1] = g;
+        d[i + 2] = b;
+      } else {
+        // Expressive icy specular sheen on mask lenses
+        d[i] = Math.min(255, r + 12);
+        d[i + 1] = Math.min(255, g + 14);
+        d[i + 2] = 255;
+      }
+    }
   }
-  ctx.stroke();
-  [5.5, 9.5].forEach((wr) => {
-    ctx.beginPath();
-    ctx.ellipse(webCenterX, webCenterY, wr, wr * 0.84, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  });
 
-  // Dynamic Comic White Eye Lenses (Widen on Spider-Sense threat!)
-  const eyeScale = threatNear ? 1.2 : vy > 3 ? 0.88 : 1.0;
-  ctx.save();
-  ctx.scale(eyeScale, eyeScale);
-
-  // Fore (Right) White Lens
-  ctx.fillStyle = '#090d16';
-  ctx.beginPath();
-  ctx.moveTo(1, -6.5);
-  ctx.quadraticCurveTo(9, -8.5, 12.5, -2);
-  ctx.lineTo(10, 2);
-  ctx.quadraticCurveTo(4, 1, 1, -6.5);
-  ctx.closePath();
-  ctx.fill();
-
-  const lensGrad = ctx.createLinearGradient(2, -6, 12, 2);
-  lensGrad.addColorStop(0, '#ffffff');
-  lensGrad.addColorStop(0.8, '#f1f5f9');
-  lensGrad.addColorStop(1, '#7dd3fc');
-  ctx.fillStyle = lensGrad;
-  ctx.beginPath();
-  ctx.moveTo(2.4, -5.2);
-  ctx.quadraticCurveTo(8, -6.8, 10.8, -2);
-  ctx.lineTo(8.8, 0.9);
-  ctx.quadraticCurveTo(4.8, 0.2, 2.4, -5.2);
-  ctx.closePath();
-  ctx.fill();
-
-  // Rear (Left) White Lens
-  ctx.fillStyle = '#090d16';
-  ctx.beginPath();
-  ctx.moveTo(-4.5, -7);
-  ctx.quadraticCurveTo(-1.5, -9, 0.8, -7);
-  ctx.lineTo(-1.5, -4);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = '#f8fafc';
-  ctx.beginPath();
-  ctx.moveTo(-3.6, -6.5);
-  ctx.quadraticCurveTo(-1.5, -8, 0, -6.5);
-  ctx.lineTo(-1.6, -4.6);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.restore();
-  ctx.restore(); // exit head
-
-  ctx.restore(); // exit scale(1.18)
-
+  octx.putImageData(imgData, 0, 0);
   return {
-    handWorldOffsetX: handLocalX * 1.18,
-    handWorldOffsetY: handLocalY * 1.18
+    canvas: off,
+    wristNormX: 858 / cropW,
+    wristNormY: 158 / cropH
   };
 }
 
@@ -310,6 +122,7 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
 
   const [gameStatePhase, setGameStatePhase] = useState<'ready' | 'playing' | 'gameover'>('ready');
   const [score, setScore] = useState(0);
+  const [comboUi, setComboUi] = useState(0);
   const [highScore, setHighScore] = useState(() => {
     return typeof window !== 'undefined'
       ? parseInt(localStorage.getItem('duelverse_spidey_high') || '0', 10)
@@ -325,64 +138,117 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
     if (!canvas) return;
 
     const canvasMgr = new CanvasManager(canvas);
-    const juice = new JuiceEngine(320);
+    const juice = new JuiceEngine(340);
 
-    // Ultrawide Cinematic NYC Skyline Coordinate Space!
+    // Load photorealistic Manhattan backdrop & high-res cinema Spider-Man sprite
+    let spideySprite: { canvas: HTMLCanvasElement; wristNormX: number; wristNormY: number } | null = null;
+    const rawSpideyImg = new Image();
+    rawSpideyImg.src = '/assets/spidey_real.png';
+    rawSpideyImg.onload = () => {
+      spideySprite = buildCinemaSpideySprite(rawSpideyImg);
+    };
+
+    let nycBackdrop: HTMLCanvasElement | null = null;
+    const rawNycImg = new Image();
+    rawNycImg.src = '/assets/spidey_nyc_backdrop.jpg';
+    rawNycImg.onload = () => {
+      // Build a seamless horizontal wrap-around panorama tile by cross-fading the right overlap slice onto the left edge
+      const tileW = Math.round(((rawNycImg.naturalWidth || 1280) / (rawNycImg.naturalHeight || 720)) * H);
+      const blendW = 140;
+      const panW = Math.max(320, tileW - blendW);
+      const temp = document.createElement('canvas');
+      temp.width = tileW;
+      temp.height = H;
+      const tctx = temp.getContext('2d');
+      const off = document.createElement('canvas');
+      off.width = panW;
+      off.height = H;
+      const octx = off.getContext('2d');
+      if (tctx && octx) {
+        tctx.drawImage(rawNycImg, 0, 0, tileW, H);
+        octx.drawImage(temp, 0, 0, panW, H, 0, 0, panW, H);
+        for (let sx = 0; sx < blendW; sx++) {
+          octx.globalAlpha = 1 - sx / blendW;
+          octx.drawImage(temp, panW + sx, 0, 1, H, sx, 0, 1, H);
+        }
+        octx.globalAlpha = 1;
+      }
+      nycBackdrop = off;
+    };
+
     const W = 800;
     const H = 520;
-    const SPIDEY_X = 180;
-    const HITBOX_RADIUS = 10;
-    const GRAVITY = 0.23;
-    const FLAP_FORCE = -5.6;
-    const OBSTACLE_SPEED = 2.45;
-    const OBSTACLE_GAP = 186;
+    const SPIDEY_X = 185;
+    const HITBOX_RADIUS = 11;
+    const GRAVITY = 0.22;
+    const FLAP_FORCE = -5.5;
+    const BASE_SPEED = 2.55;
+    const OBSTACLE_GAP = 184;
 
     let phase: 'ready' | 'playing' | 'gameover' = 'ready';
-    let spideyY = 255;
+    let spideyY = 250;
     let spideyVy = 0;
     let spideyAngle = 0;
     let webAnchor: { x: number; y: number; life: number; maxLife: number } | null = null;
     let currentScore = 0;
+    let reactorStreak = 0;
+    let threatSenseLevel = 0;
 
-    let obstacles: SpideyObstacle[] = [];
+    interface TowerObstacle extends SpideyObstacle {
+      seed: number;
+      grazed?: boolean;
+    }
+
+    let obstacles: TowerObstacle[] = [];
     let skylineOffset = 0;
     let timeElapsed = 0;
-    const afterimageTrail: Array<{ x: number; y: number; angle: number; alpha: number }> = [];
+    const speedRibbons: Array<{ x: number; y: number; len: number; alpha: number }> = [];
+    const choppers = [
+      { x: 520, y: 88, speed: 0.55, phase: 0 },
+      { x: 190, y: 128, speed: 0.42, phase: 2.1 }
+    ];
+
+    const getScrollSpeed = () => BASE_SPEED + Math.min(1.6, currentScore * 0.025);
 
     const spawnObstacle = (xPos: number) => {
-      const minTop = 62;
-      const maxTop = H - OBSTACLE_GAP - 84;
+      const minTop = 64;
+      const dynamicGap = Math.max(154, OBSTACLE_GAP - Math.min(26, currentScore * 0.45));
+      const maxTop = H - dynamicGap - 88;
       const topHeight = Math.floor(minTop + Math.random() * (maxTop - minTop));
-      const hasReactor = Math.random() < 0.72;
-      const reactorY = topHeight + OBSTACLE_GAP / 2;
+      const hasReactor = Math.random() < 0.78;
+      const reactorY = topHeight + dynamicGap * (0.38 + Math.random() * 0.24);
 
       obstacles.push({
         id: Math.random().toString(),
         x: xPos,
-        width: 64,
+        width: 72,
         topHeight,
-        gap: OBSTACLE_GAP,
+        gap: dynamicGap,
         passed: false,
         hasReactor,
         reactorY,
-        reactorCollected: false
+        reactorCollected: false,
+        seed: Math.floor(Math.random() * 1000)
       });
     };
 
     const resetGame = () => {
       phase = 'playing';
-      spideyY = 255;
-      spideyVy = FLAP_FORCE * 0.8;
-      spideyAngle = -0.35;
-      webAnchor = { x: SPIDEY_X + 125, y: 36, life: 0.26, maxLife: 0.26 };
+      spideyY = 250;
+      spideyVy = FLAP_FORCE * 0.85;
+      spideyAngle = -0.25;
+      webAnchor = { x: SPIDEY_X + 165, y: 24, life: 0.34, maxLife: 0.34 };
       currentScore = 0;
+      reactorStreak = 0;
+      threatSenseLevel = 0;
       setScore(0);
+      setComboUi(0);
       obstacles = [];
-      afterimageTrail.length = 0;
+      speedRibbons.length = 0;
       setGameStatePhase('playing');
-      spawnObstacle(640);
-      spawnObstacle(970);
-      spawnObstacle(1300);
+      spawnObstacle(650);
+      spawnObstacle(995);
+      spawnObstacle(1340);
       soundService.playCountdown(0);
     };
 
@@ -393,77 +259,133 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
       }
 
       spideyVy = FLAP_FORCE;
-      spideyAngle = -0.45;
+      spideyAngle = -0.28;
       webAnchor = {
-        x: SPIDEY_X + 135,
-        y: Math.max(12, spideyY - 220),
-        life: 0.28,
-        maxLife: 0.28
+        x: SPIDEY_X + 185,
+        y: Math.max(14, spideyY - 240),
+        life: 0.56,
+        maxLife: 0.56
       };
 
-      juice.pulseZoom(1.022);
-      juice.emitSparks(SPIDEY_X + 14, spideyY - 8, 9, '#ffffff', '#38bdf8', 2.8);
-      juice.emitFloatingText(SPIDEY_X - 6, spideyY - 30, 'THWIP!', '#e0f2fe', 14, '#1e1b4b', 0.45);
+      // Emit velocity slipstream wind ribbons from Spider-Man
+      for (let r = 0; r < 4; r++) {
+        speedRibbons.push({
+          x: SPIDEY_X - 24 + (Math.random() - 0.5) * 18,
+          y: spideyY + (Math.random() - 0.5) * 28,
+          len: 28 + Math.random() * 34,
+          alpha: 0.65
+        });
+      }
+
+      juice.pulseZoom(1.018);
+      juice.emitSparks(SPIDEY_X + 26, spideyY - 14, 7, '#ffffff', '#bae6fd', 2.6);
+      juice.emitFloatingText(SPIDEY_X + 6, spideyY - 34, 'THWIP!', '#f8fafc', 13, '#090d16', 0.42);
       soundService.playMove();
-      if (navigator.vibrate) navigator.vibrate(16);
+      if (navigator.vibrate) navigator.vibrate(14);
     };
 
     handleFlapRef.current = triggerFlap;
+
+    const handleCrash = () => {
+      phase = 'gameover';
+      setGameStatePhase('gameover');
+      juice.addTrauma(0.72);
+      juice.pulseZoom(1.1);
+      juice.triggerFlash('#ef4444', 0.38);
+      juice.triggerSpeedLines('#ef4444', 0.7);
+      juice.emitFireball(SPIDEY_X, spideyY, 1.4);
+      juice.emitDebris(SPIDEY_X, spideyY, 20, '#ef4444', '#1e293b', 260, 340);
+      juice.emitSparks(SPIDEY_X, spideyY, 28, '#facc15', '#ef4444', 6.5);
+      soundService.playFalseStart();
+      if (navigator.vibrate) navigator.vibrate([60, 30, 80]);
+    };
 
     const update = (dt: number) => {
       const cdt = Math.min(0.04, dt);
       juice.update(cdt);
       timeElapsed += cdt;
-      skylineOffset += phase === 'playing' ? 1.15 : 0.45;
 
-      // Update motion afterimages
-      for (let i = afterimageTrail.length - 1; i >= 0; i--) {
-        afterimageTrail[i].x -= phase === 'playing' ? OBSTACLE_SPEED : 0.6;
-        afterimageTrail[i].alpha -= cdt * 3.8;
-        if (afterimageTrail[i].alpha <= 0) afterimageTrail.splice(i, 1);
+      const curSpeed = getScrollSpeed();
+      skylineOffset += phase === 'playing' ? curSpeed * 0.42 : 0.38;
+
+      choppers.forEach((ch) => {
+        ch.x -= (phase === 'playing' ? curSpeed * 0.32 : 0.25) + ch.speed;
+        if (ch.x < -80) ch.x = W + 90;
+      });
+
+      for (let i = speedRibbons.length - 1; i >= 0; i--) {
+        speedRibbons[i].x -= curSpeed * 1.9;
+        speedRibbons[i].alpha -= cdt * 2.4;
+        if (speedRibbons[i].alpha <= 0) speedRibbons.splice(i, 1);
       }
 
       if (phase === 'ready') {
-        spideyY = 250 + Math.sin(timeElapsed * 3.6) * 14;
-        spideyAngle = Math.sin(timeElapsed * 3.6) * 0.12 - 0.1;
-        spideyVy = Math.cos(timeElapsed * 3.6) * 2.2;
+        spideyY = 248 + Math.sin(timeElapsed * 3.1) * 14;
+        spideyAngle = Math.sin(timeElapsed * 3.1) * 0.08 - 0.04;
+        spideyVy = Math.cos(timeElapsed * 3.1) * 2.0;
         return;
       }
 
       if (phase === 'playing') {
         spideyVy += GRAVITY;
         spideyY += spideyVy;
-        spideyAngle = Math.max(-0.55, Math.min(1.05, spideyVy * 0.11));
-
-        if (Math.abs(spideyVy) > 2.2 && Math.random() < 0.42) {
-          afterimageTrail.push({ x: SPIDEY_X, y: spideyY, angle: spideyAngle, alpha: 0.35 });
-        }
+        spideyAngle = Math.max(-0.34, Math.min(0.55, spideyVy * 0.072));
 
         if (webAnchor) {
-          webAnchor.x -= OBSTACLE_SPEED;
+          webAnchor.x -= curSpeed;
           webAnchor.life -= cdt;
           if (webAnchor.life <= 0) webAnchor = null;
         }
 
-        if (spideyY < 22) {
-          spideyY = 22;
+        if (spideyY < 24) {
+          spideyY = 24;
           spideyVy = 0;
         }
-        if (spideyY > H - 42) {
+        if (spideyY > H - 38) {
           handleCrash();
           return;
         }
 
+        let nearAlert = 0;
+
         for (const obs of obstacles) {
-          obs.x -= OBSTACLE_SPEED;
+          obs.x -= curSpeed;
+
+          // Spider-Sense proximity & near-miss bonus
+          const nearX = obs.x - SPIDEY_X < 130 && obs.x + obs.width > SPIDEY_X - 24;
+          if (nearX) {
+            const topClear = spideyY - obs.topHeight;
+            const botClear = obs.topHeight + obs.gap - spideyY;
+            const minClear = Math.min(topClear, botClear);
+            if (minClear < 46 && minClear > 0) {
+              nearAlert = Math.max(nearAlert, 1 - minClear / 46);
+            }
+          }
 
           if (!obs.passed && obs.x + obs.width < SPIDEY_X) {
             obs.passed = true;
-            currentScore += 1;
+            const topGapDist = Math.abs(spideyY - obs.topHeight);
+            const botGapDist = Math.abs(obs.topHeight + obs.gap - spideyY);
+            const wasCloseCall = Math.min(topGapDist, botGapDist) < 28;
+            const pts = wasCloseCall ? 2 : 1;
+            currentScore += pts;
             setScore(currentScore);
             soundService.playScore();
-            juice.addTrauma(0.1);
-            juice.emitFloatingText(SPIDEY_X + 34, spideyY - 30, '+1', '#ffffff', 20, '#1e1b4b', 0.65);
+            juice.addTrauma(wasCloseCall ? 0.16 : 0.08);
+            juice.emitFloatingText(
+              SPIDEY_X + 34,
+              spideyY - 34,
+              wasCloseCall ? 'CLOSE CALL +2!' : '+1',
+              wasCloseCall ? '#fde047' : '#ffffff',
+              wasCloseCall ? 21 : 18,
+              '#0f172a',
+              0.72
+            );
+
+            if (obs.hasReactor && !obs.reactorCollected) {
+              reactorStreak = 0;
+              setComboUi(0);
+            }
 
             if (currentScore > highScoreRef.current) {
               highScoreRef.current = currentScore;
@@ -475,22 +397,37 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
           if (obs.hasReactor && !obs.reactorCollected && obs.reactorY) {
             const rx = obs.x + obs.width / 2;
             const ry = obs.reactorY;
-            if (Math.hypot(SPIDEY_X - rx, spideyY - ry) < 38) {
+            if (Math.hypot(SPIDEY_X - rx, spideyY - ry) < 42) {
               obs.reactorCollected = true;
-              currentScore += 3;
+              reactorStreak += 1;
+              setComboUi(reactorStreak);
+              const bonus = 2 + Math.min(4, reactorStreak);
+              currentScore += bonus;
               setScore(currentScore);
+              if (currentScore > highScoreRef.current) {
+                highScoreRef.current = currentScore;
+                setHighScore(currentScore);
+                localStorage.setItem('duelverse_spidey_high', currentScore.toString());
+              }
               soundService.playGoal();
-              juice.addTrauma(0.2);
-              juice.pulseZoom(1.05);
-              juice.triggerFlash('#fde047', 0.16);
-              juice.emitSparks(rx, ry, 20, '#facc15', '#fbbf24', 5);
-              juice.emitDebris(rx, ry, 10, '#facc15', '#92400e', 190, 140);
-              juice.emitRing(rx, ry, 46, '#fde047', 3);
-              juice.emitFloatingText(rx, ry - 20, '+3!', '#fef08a', 24, '#78350f', 0.85);
+              juice.addTrauma(0.22);
+              juice.pulseZoom(1.045);
+              juice.triggerFlash('#fde047', 0.15);
+              juice.emitSparks(rx, ry, 22, '#facc15', '#38bdf8', 5.5);
+              juice.emitRing(rx, ry, 52, '#fde047', 3);
+              juice.emitFloatingText(
+                rx,
+                ry - 24,
+                reactorStreak > 1 ? `+${bonus} (${reactorStreak}x)!` : `+${bonus}!`,
+                '#fef08a',
+                22,
+                '#78350f',
+                0.88
+              );
             }
           }
 
-          const inXWindow = SPIDEY_X + HITBOX_RADIUS > obs.x && SPIDEY_X - HITBOX_RADIUS < obs.x + obs.width;
+          const inXWindow = SPIDEY_X + HITBOX_RADIUS > obs.x + 4 && SPIDEY_X - HITBOX_RADIUS < obs.x + obs.width - 4;
           if (inXWindow) {
             const hitTop = spideyY - HITBOX_RADIUS < obs.topHeight;
             const hitBottom = spideyY + HITBOX_RADIUS > obs.topHeight + obs.gap;
@@ -501,26 +438,125 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
           }
         }
 
-        obstacles = obstacles.filter((obs) => obs.x + obs.width > -80);
+        threatSenseLevel += (nearAlert - threatSenseLevel) * Math.min(1, cdt * 12);
+
+        obstacles = obstacles.filter((obs) => obs.x + obs.width > -90);
         const lastObs = obstacles[obstacles.length - 1];
         if (lastObs && lastObs.x < W - 260) {
-          spawnObstacle(lastObs.x + 330);
+          spawnObstacle(lastObs.x + 345);
         }
       }
     };
 
-    const handleCrash = () => {
-      phase = 'gameover';
-      setGameStatePhase('gameover');
-      juice.addTrauma(0.68);
-      juice.pulseZoom(1.1);
-      juice.triggerFlash('#ef4444', 0.36);
-      juice.triggerSpeedLines('#ef4444', 0.7);
-      juice.emitFireball(SPIDEY_X, spideyY, 1.35);
-      juice.emitDebris(SPIDEY_X, spideyY, 18, '#ef4444', '#1e293b', 250, 320);
-      juice.emitSparks(SPIDEY_X, spideyY, 26, '#ef4444', '#f59e0b', 6.0);
-      soundService.playFalseStart();
-      if (navigator.vibrate) navigator.vibrate([60, 30, 80]);
+    const drawSkyscraperTowerPylon = (
+      ctx: CanvasRenderingContext2D,
+      obs: TowerObstacle,
+      botY: number
+    ) => {
+      const renderBuildingSegment = (yStart: number, segH: number, isTop: boolean) => {
+        if (segH <= 0) return;
+        ctx.save();
+
+        // 3D Glass & Steel Facade Gradient
+        const faceGrad = ctx.createLinearGradient(obs.x, 0, obs.x + obs.width, 0);
+        faceGrad.addColorStop(0, '#070b14');
+        faceGrad.addColorStop(0.22, '#172338');
+        faceGrad.addColorStop(0.55, '#24344f');
+        faceGrad.addColorStop(0.85, '#111a2b');
+        faceGrad.addColorStop(1, '#05080f');
+        ctx.fillStyle = faceGrad;
+        ctx.fillRect(obs.x, yStart, obs.width, segH);
+
+        // Right-edge Sunset Golden Specular Rim Light on Building Corners
+        const rimGrad = ctx.createLinearGradient(obs.x, 0, obs.x + obs.width, 0);
+        rimGrad.addColorStop(0, 'rgba(251, 146, 60, 0.35)');
+        rimGrad.addColorStop(0.14, 'rgba(251, 146, 60, 0)');
+        rimGrad.addColorStop(0.88, 'rgba(56, 189, 248, 0)');
+        rimGrad.addColorStop(1, 'rgba(56, 189, 248, 0.28)');
+        ctx.fillStyle = rimGrad;
+        ctx.fillRect(obs.x, yStart, obs.width, segH);
+
+        // Lit High-Rise Architectural Windows Grid (Deterministic warm + cool rooms)
+        const cols = 4;
+        const winW = 10;
+        const winH = 12;
+        const startWinY = isTop ? Math.max(8, yStart + 6) : yStart + 24;
+        const endWinY = isTop ? yStart + segH - 28 : yStart + segH - 12;
+        for (let wy = startWinY; wy < endWinY; wy += 20) {
+          for (let c = 0; c < cols; c++) {
+            const hash = ((obs.seed * 31 + Math.floor(wy) * 7 + c * 13) % 17);
+            if (hash < 5) continue; // dark office room
+            const wx = obs.x + 9 + c * 14.5;
+            if (hash % 3 === 0) {
+              ctx.fillStyle = 'rgba(253, 224, 71, 0.62)';
+            } else if (hash % 2 === 0) {
+              ctx.fillStyle = 'rgba(251, 146, 60, 0.42)';
+            } else {
+              ctx.fillStyle = 'rgba(125, 211, 252, 0.38)';
+            }
+            ctx.fillRect(wx, wy, winW, winH);
+          }
+        }
+
+        // Steel Horizontal Curtain Mullion Bars
+        ctx.fillStyle = 'rgba(2, 6, 14, 0.72)';
+        for (let sy = yStart + 18; sy < yStart + segH; sy += 20) {
+          ctx.fillRect(obs.x, sy, obs.width, 2);
+        }
+
+        // Heavy Armored Conduit Rooftop / Overhang Cap with Hazard Stripes
+        const capY = isTop ? yStart + segH - 20 : yStart;
+        const capGrad = ctx.createLinearGradient(obs.x - 5, capY, obs.x + obs.width + 5, capY + 20);
+        capGrad.addColorStop(0, '#334155');
+        capGrad.addColorStop(0.5, '#1e293b');
+        capGrad.addColorStop(1, '#0f172a');
+        ctx.fillStyle = capGrad;
+        ctx.fillRect(obs.x - 5, capY, obs.width + 10, 20);
+
+        // Aviation Red Strobe Beacon Light on Corner of Tower Cap
+        const blink = Math.sin(timeElapsed * 5 + obs.seed) > 0.2;
+        ctx.fillStyle = blink ? '#ef4444' : '#7f1d1d';
+        ctx.shadowColor = '#ef4444';
+        ctx.shadowBlur = blink ? 12 : 0;
+        ctx.beginPath();
+        ctx.arc(obs.x + 6, isTop ? capY + 10 : capY + 10, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cyan Oscorp Arc Coil Emitter Strip on Gap Edge
+        const coilY = isTop ? yStart + segH - 5 : yStart;
+        ctx.fillStyle = '#38bdf8';
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 16;
+        ctx.fillRect(obs.x - 4, coilY, obs.width + 8, 5);
+        ctx.restore();
+      };
+
+      renderBuildingSegment(0, obs.topHeight, true);
+      renderBuildingSegment(botY, H - botY, false);
+
+      // Animated High-Voltage Plasma Lightning Filament Between Skyscraper Coils
+      const midX = obs.x + obs.width / 2;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.72)';
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(midX, obs.topHeight);
+      const segs = 7;
+      for (let s = 1; s < segs; s++) {
+        const sy = obs.topHeight + ((botY - obs.topHeight) * s) / segs;
+        const sx = midX + Math.sin(timeElapsed * 26 + s * 4.3 + obs.seed) * 9;
+        ctx.lineTo(sx, sy);
+      }
+      ctx.lineTo(midX, botY);
+      ctx.stroke();
+
+      // Thin Bright Core Plasma Filament
+      ctx.strokeStyle = 'rgba(240, 249, 255, 0.85)';
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+      ctx.restore();
     };
 
     const render = () => {
@@ -537,160 +573,93 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
       ctx.scale(juice.zoom, juice.zoom);
       ctx.translate(-W / 2, -H / 2);
 
-      // 1. Vivid Manhattan Golden-Hour Sunset Sky
-      const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
-      skyGrad.addColorStop(0, '#17113b');
-      skyGrad.addColorStop(0.28, '#4c1d95');
-      skyGrad.addColorStop(0.58, '#c2410c');
-      skyGrad.addColorStop(0.84, '#f59e0b');
-      skyGrad.addColorStop(1, '#fde68a');
-      ctx.fillStyle = skyGrad;
-      ctx.fillRect(0, 0, W, H);
-
-      // Glowing Sun Disk + Sunbeam Rays
-      const sunX = W * 0.76;
-      const sunY = H * 0.52;
-      const sunGrad = ctx.createRadialGradient(sunX, sunY, 14, sunX, sunY, 115);
-      sunGrad.addColorStop(0, 'rgba(255, 251, 235, 0.96)');
-      sunGrad.addColorStop(0.38, 'rgba(253, 224, 71, 0.52)');
-      sunGrad.addColorStop(1, 'rgba(251, 146, 60, 0)');
-      ctx.fillStyle = sunGrad;
-      ctx.beginPath();
-      ctx.arc(sunX, sunY, 115, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Twinkling Twilight Stars
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-      for (let st = 0; st < 26; st++) {
-        const sx = (st * 89 + 29) % W;
-        const sy = (st * 43 + 18) % 150;
-        ctx.globalAlpha = 0.6 + Math.sin(timeElapsed * 3 + st) * 0.35;
-        ctx.beginPath();
-        ctx.arc(sx, sy, st % 3 === 0 ? 1.8 : 1.1, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-
-      // Drifting Warm Sunset Clouds
-      ctx.fillStyle = 'rgba(254, 215, 170, 0.22)';
-      for (let c = 0; c < 6; c++) {
-        const cx = ((c * 175 - skylineOffset * 0.22) % (W + 200)) - 70;
-        const cy = 58 + (c % 3) * 34;
-        ctx.beginPath();
-        ctx.ellipse(cx, cy, 48, 14, 0, 0, Math.PI * 2);
-        ctx.ellipse(cx + 28, cy + 4, 34, 11, 0, 0, Math.PI * 2);
-        ctx.fill();
+      // 1. Photorealistic Seamless Looping Parallax NYC Golden-Hour Dusk Skyline Backdrop!
+      if (nycBackdrop && nycBackdrop.width > 0) {
+        const tileW = nycBackdrop.width;
+        const scrollX = (skylineOffset * 0.65) % tileW;
+        for (let tile = 0; tile <= 2; tile++) {
+          const drawX = tile * tileW - scrollX;
+          if (drawX > W + 4 || drawX + tileW < -4) continue;
+          ctx.drawImage(nycBackdrop, drawX, 0, tileW, H);
+        }
+        // Soft Cinema Atmosphere Fog Veil so foreground towers & Spider-Man pop in crisp 3D depth!
+        const fogGrad = ctx.createLinearGradient(0, 0, 0, H);
+        fogGrad.addColorStop(0, 'rgba(11, 15, 34, 0.34)');
+        fogGrad.addColorStop(0.55, 'rgba(24, 18, 42, 0.16)');
+        fogGrad.addColorStop(1, 'rgba(7, 10, 22, 0.56)');
+        ctx.fillStyle = fogGrad;
+        ctx.fillRect(0, 0, W, H);
+      } else {
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+        skyGrad.addColorStop(0, '#0f172a');
+        skyGrad.addColorStop(0.55, '#431407');
+        skyGrad.addColorStop(1, '#f59e0b');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, W, H);
       }
 
-      // 2A. Distant Iconic Skyscraper Layer (Chrysler/Empire spires + lit gold glass windows)
-      for (let i = 0; i < 12; i++) {
-        const bx = ((i * 86 - skylineOffset * 0.35) % (W + 180)) - 70;
-        const bh = 140 + ((i * 53) % 175);
-        ctx.fillStyle = '#251338';
-        ctx.fillRect(bx, H - bh - 26, 62, bh);
-        // Roof Spire on every 3rd skyscraper
-        if (i % 3 === 0) {
-          ctx.beginPath();
-          ctx.moveTo(bx + 20, H - bh - 26);
-          ctx.lineTo(bx + 31, H - bh - 56);
-          ctx.lineTo(bx + 42, H - bh - 26);
-          ctx.closePath();
-          ctx.fill();
-        }
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(253, 224, 71, 0.48)' : 'rgba(251, 146, 60, 0.34)';
-        for (let wy = H - bh - 12; wy < H - 40; wy += 20) {
-          ctx.fillRect(bx + 10, wy, 10, 9);
-          ctx.fillRect(bx + 26, wy, 10, 9);
-          ctx.fillRect(bx + 42, wy, 10, 9);
-        }
-      }
-
-      // 2B. Midground Dark Indigo Towers
-      ctx.fillStyle = '#130c29';
-      for (let i = 0; i < 10; i++) {
-        const bx = ((i * 104 - skylineOffset * 0.72) % (W + 200)) - 80;
-        const bh = 90 + ((i * 47) % 120);
-        ctx.fillRect(bx, H - bh - 26, 78, bh);
-      }
-
-      // 3. Detailed Oscorp High-Voltage Arc Pylons (Obstacles)
-      for (const obs of obstacles) {
-        const topGrad = ctx.createLinearGradient(obs.x, 0, obs.x + obs.width, 0);
-        topGrad.addColorStop(0, '#0f172a');
-        topGrad.addColorStop(0.5, '#1e293b');
-        topGrad.addColorStop(1, '#090d16');
-        ctx.fillStyle = topGrad;
-        ctx.fillRect(obs.x, 0, obs.width, obs.topHeight);
-
-        // Internal Metallic Girder Trusses
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
-        ctx.lineWidth = 1.4;
-        for (let ty = 12; ty < obs.topHeight - 16; ty += 28) {
-          ctx.beginPath();
-          ctx.moveTo(obs.x + 8, ty);
-          ctx.lineTo(obs.x + obs.width - 8, ty + 20);
-          ctx.moveTo(obs.x + obs.width - 8, ty);
-          ctx.lineTo(obs.x + 8, ty + 20);
-          ctx.stroke();
-        }
-
-        // Top Conduit Emitter Cap
-        ctx.fillStyle = '#38bdf8';
-        ctx.shadowColor = '#38bdf8';
-        ctx.shadowBlur = 14;
-        ctx.fillRect(obs.x - 4, obs.topHeight - 14, obs.width + 8, 14);
-
-        const botY = obs.topHeight + obs.gap;
-        ctx.shadowBlur = 0;
-        ctx.fillStyle = topGrad;
-        ctx.fillRect(obs.x, botY, obs.width, H - botY);
-        for (let ty = botY + 20; ty < H - 30; ty += 28) {
-          ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
-          ctx.beginPath();
-          ctx.moveTo(obs.x + 8, ty);
-          ctx.lineTo(obs.x + obs.width - 8, ty + 20);
-          ctx.moveTo(obs.x + obs.width - 8, ty);
-          ctx.lineTo(obs.x + 8, ty + 20);
-          ctx.stroke();
-        }
-
-        ctx.fillStyle = '#38bdf8';
-        ctx.shadowColor = '#38bdf8';
-        ctx.shadowBlur = 14;
-        ctx.fillRect(obs.x - 4, botY, obs.width + 8, 14);
-        ctx.shadowBlur = 0;
-
-        // Animated Jagged High-Voltage Lightning Arc
-        const midX = obs.x + obs.width / 2;
+      // 2. Patrolling NYPD / Oscorp Searchlight Helicopters in mid-air distance
+      choppers.forEach((ch) => {
         ctx.save();
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
-        ctx.shadowColor = '#38bdf8';
-        ctx.shadowBlur = 12;
-        ctx.lineWidth = 2.5;
+        ctx.translate(ch.x, ch.y + Math.sin(timeElapsed * 2.5 + ch.phase) * 4);
+        // Volumetric Searchlight Cone
+        const beamGrad = ctx.createLinearGradient(0, 0, -40, 120);
+        beamGrad.addColorStop(0, 'rgba(224, 242, 254, 0.28)');
+        beamGrad.addColorStop(1, 'rgba(224, 242, 254, 0)');
+        ctx.fillStyle = beamGrad;
         ctx.beginPath();
-        ctx.moveTo(midX, obs.topHeight);
-        const segs = 5;
-        for (let s = 1; s < segs; s++) {
-          const sy = obs.topHeight + ((botY - obs.topHeight) * s) / segs;
-          const sx = midX + Math.sin(timeElapsed * 28 + s * 3.1 + obs.x) * 8;
-          ctx.lineTo(sx, sy);
-        }
-        ctx.lineTo(midX, botY);
-        ctx.stroke();
-        ctx.restore();
+        ctx.moveTo(-4, 4);
+        ctx.lineTo(-55, 130);
+        ctx.lineTo(15, 130);
+        ctx.closePath();
+        ctx.fill();
 
-        // Collectible Stark Arc Reactor
+        // Dark Helicopter Silhouette + Rotor + Beacon
+        ctx.fillStyle = '#090d16';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 13, 5.5, -0.08, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(8, -2, 16, 2.5);
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.65)';
+        ctx.lineWidth = 1.6;
+        const rotorSpin = Math.cos(timeElapsed * 38) * 18;
+        ctx.beginPath();
+        ctx.moveTo(-rotorSpin, -7);
+        ctx.lineTo(rotorSpin, -7);
+        ctx.stroke();
+        ctx.fillStyle = Math.sin(timeElapsed * 8 + ch.phase) > 0 ? '#ef4444' : '#334155';
+        ctx.beginPath();
+        ctx.arc(22, -3, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // 3. Textured 3D Skyscraper Crane Pylons & Collectible Stark Reactors
+      for (const obs of obstacles) {
+        const botY = obs.topHeight + obs.gap;
+        drawSkyscraperTowerPylon(ctx, obs, botY);
+
         if (obs.hasReactor && !obs.reactorCollected && obs.reactorY) {
           const rx = obs.x + obs.width / 2;
           const ry = obs.reactorY;
           ctx.save();
           ctx.translate(rx, ry);
-          ctx.rotate(timeElapsed * 3.4);
 
-          ctx.strokeStyle = '#facc15';
+          // Radial Warm Aura
+          const orbGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, 26);
+          orbGlow.addColorStop(0, 'rgba(254, 240, 138, 0.92)');
+          orbGlow.addColorStop(0.5, 'rgba(56, 189, 248, 0.35)');
+          orbGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx.fillStyle = orbGlow;
+          ctx.beginPath();
+          ctx.arc(0, 0, 26, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.rotate(timeElapsed * 3.4);
+          ctx.strokeStyle = '#fde047';
           ctx.shadowColor = '#facc15';
-          ctx.shadowBlur = 16;
-          ctx.lineWidth = 3.2;
+          ctx.shadowBlur = 14;
+          ctx.lineWidth = 3;
           ctx.beginPath();
           ctx.arc(0, 0, 14, 0, Math.PI * 2);
           ctx.stroke();
@@ -703,103 +672,136 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
         }
       }
 
-      // Check Spider-Sense Threat Proximity
-      let isThreatNear = false;
-      for (const obs of obstacles) {
-        if (obs.x - SPIDEY_X < 130 && obs.x + obs.width > SPIDEY_X - 24) {
-          if (spideyY - obs.topHeight < 52 || obs.topHeight + obs.gap - spideyY < 52) {
-            isThreatNear = true;
-          }
-        }
-      }
-
-      // Motion Afterimage Silhouettes during Fast Web-Sling / Dive
-      afterimageTrail.forEach((tr) => {
+      // 4. Aerodynamic Wind Slipstream Ribbons Behind Spider-Man
+      speedRibbons.forEach((rb) => {
         ctx.save();
-        ctx.globalAlpha = tr.alpha * 0.45;
-        ctx.translate(tr.x, tr.y);
-        ctx.rotate(tr.angle);
-        ctx.fillStyle = '#e11d48';
+        ctx.strokeStyle = `rgba(226, 232, 240, ${rb.alpha * 0.55})`;
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.ellipse(0, 0, 18, 10, 0, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(rb.x, rb.y);
+        ctx.lineTo(rb.x - rb.len, rb.y + 4);
+        ctx.stroke();
         ctx.restore();
       });
 
-      // Spider-Sense Warning Aura
-      if (isThreatNear && phase === 'playing') {
-        ctx.save();
-        ctx.translate(SPIDEY_X, spideyY);
-        ctx.strokeStyle = 'rgba(245, 158, 11, 0.9)';
-        ctx.lineWidth = 2.4;
-        ctx.shadowColor = '#f59e0b';
-        ctx.shadowBlur = 14;
-        for (let a = -0.85; a <= 0.85; a += 0.42) {
-          ctx.beginPath();
-          ctx.arc(4, -22, 24, -Math.PI / 2 + a - 0.16, -Math.PI / 2 + a + 0.16);
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
+      // 5. Real Shaded High-Res Spider-Man + Precision Wrist Silk Web Anchoring!
+      const drawW = 122;
+      const drawH = (drawW * (spideySprite ? spideySprite.canvas.height : 590)) / (spideySprite ? spideySprite.canvas.width : 995);
 
-      // 4. Multi-Joint Procedural Animated Marvel Spider-Man!
-      ctx.save();
-      ctx.translate(SPIDEY_X, spideyY);
-      ctx.rotate(spideyAngle);
-      const handOffsets = drawRealisticAnimatedSpiderMan(
-        ctx,
-        spideyVy,
-        Boolean(webAnchor),
-        webAnchor ? webAnchor.life / webAnchor.maxLife : 0,
-        timeElapsed,
-        isThreatNear
-      );
-      ctx.restore();
+      // Compute exact world position of Spider-Man's web-shooting gauntlet relative to SPIDEY_X, spideyY
+      const wristLocalX = ((spideySprite?.wristNormX ?? 0.86) - 0.52) * drawW;
+      const wristLocalY = ((spideySprite?.wristNormY ?? 0.27) - 0.48) * drawH;
+      const cosA = Math.cos(spideyAngle);
+      const sinA = Math.sin(spideyAngle);
+      const handWorldX = SPIDEY_X + (cosA * wristLocalX - sinA * wristLocalY);
+      const handWorldY = spideyY + (sinA * wristLocalX + cosA * wristLocalY);
 
-      // 5. Overhead Steel Anchor + Curved Braided Silk Web Tether connected accurately to Spider-Man's Wrist!
+      // Overhead Taut Silk Web Line anchored directly from his outstretched hand to skyline point
       if (webAnchor) {
-        const cosA = Math.cos(spideyAngle);
-        const sinA = Math.sin(spideyAngle);
-        const handWorldX = SPIDEY_X + (cosA * handOffsets.handWorldOffsetX - sinA * handOffsets.handWorldOffsetY);
-        const handWorldY = spideyY + (sinA * handOffsets.handWorldOffsetX + cosA * handOffsets.handWorldOffsetY);
-
+        const webAlpha = Math.min(1, webAnchor.life / (webAnchor.maxLife * 0.35));
         ctx.save();
-        // Overhead Skyline Crane Hook / Silk Anchor Node
-        ctx.fillStyle = '#e0f2fe';
-        ctx.shadowColor = '#38bdf8';
+        ctx.globalAlpha = webAlpha;
+
+        // Overhead Steel Anchor Spark Node
+        ctx.fillStyle = '#f8fafc';
+        ctx.shadowColor = '#bae6fd';
         ctx.shadowBlur = 12;
         ctx.beginPath();
-        ctx.arc(webAnchor.x, webAnchor.y, 4.5, 0, Math.PI * 2);
+        ctx.arc(webAnchor.x, webAnchor.y, 4, 0, Math.PI * 2);
         ctx.fill();
 
-        // Twin braided taut silk web lines
+        const midWebX = (handWorldX + webAnchor.x) / 2 + 6;
+        const midWebY = (handWorldY + webAnchor.y) / 2 - 4;
+
+        // Main Taut Braided Silk Strand
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)';
         ctx.lineWidth = 2.6;
-        const midWebX = (handWorldX + webAnchor.x) / 2 + 8;
-        const midWebY = (handWorldY + webAnchor.y) / 2;
         ctx.beginPath();
         ctx.moveTo(handWorldX, handWorldY);
         ctx.quadraticCurveTo(midWebX, midWebY, webAnchor.x, webAnchor.y);
         ctx.stroke();
 
-        ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
+        // Secondary Woven Spiral Thread
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.6)';
         ctx.lineWidth = 1.1;
         ctx.beginPath();
         ctx.moveTo(handWorldX, handWorldY);
-        ctx.quadraticCurveTo(midWebX - 10, midWebY + 5, webAnchor.x, webAnchor.y);
+        ctx.quadraticCurveTo(midWebX - 8, midWebY + 5, webAnchor.x, webAnchor.y);
         ctx.stroke();
         ctx.restore();
       }
 
-      // 6. Elevated Rooftop Highway / Street Edge
-      ctx.fillStyle = '#050711';
+      // Draw Spider-Sense Crimson Halo When Close To Hazard
+      if (threatSenseLevel > 0.12 && phase === 'playing') {
+        ctx.save();
+        ctx.translate(SPIDEY_X + 6, spideyY - 12);
+        ctx.strokeStyle = `rgba(251, 146, 60, ${Math.min(0.95, threatSenseLevel)})`;
+        ctx.lineWidth = 2.5;
+        ctx.shadowColor = '#f97316';
+        ctx.shadowBlur = 14;
+        for (let a = -0.8; a <= 0.8; a += 0.4) {
+          ctx.beginPath();
+          ctx.arc(0, 0, 32 + Math.sin(timeElapsed * 22) * 3, -Math.PI / 2 + a - 0.14, -Math.PI / 2 + a + 0.14);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Draw Shaded Spider-Man Character
+      ctx.save();
+      ctx.translate(SPIDEY_X, spideyY);
+      ctx.rotate(spideyAngle);
+
+      // Dynamic Squash/Stretch during Swing Thrust vs Dive
+      const stretchX = webAnchor ? 1.04 : 1 + Math.min(0.08, Math.abs(spideyVy) * 0.012);
+      const stretchY = 2 - stretchX;
+      ctx.scale(stretchX, stretchY);
+
+      if (spideySprite) {
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+        ctx.shadowBlur = 14;
+        ctx.shadowOffsetY = 6;
+        ctx.drawImage(spideySprite.canvas, -drawW * 0.52, -drawH * 0.48, drawW, drawH);
+      } else {
+        // Fallback crisp silhouette until bitmap finishes async decode (~1 frame)
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // 6. Elevated Rooftop Bridge Guardrail Foreground
+      const bridgeGrad = ctx.createLinearGradient(0, H - 28, 0, H);
+      bridgeGrad.addColorStop(0, '#0f172a');
+      bridgeGrad.addColorStop(1, '#020617');
+      ctx.fillStyle = bridgeGrad;
       ctx.fillRect(0, H - 26, W, 26);
-      ctx.strokeStyle = '#06b6d4';
-      ctx.lineWidth = 3;
+
+      ctx.strokeStyle = 'rgba(251, 146, 60, 0.72)';
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(0, H - 26);
       ctx.lineTo(W, H - 26);
       ctx.stroke();
+
+      // Moving Streetlight Glow Nodes along the foreground ledge
+      ctx.fillStyle = '#fde047';
+      for (let lx = 0; lx < W + 120; lx += 120) {
+        const px = ((lx - skylineOffset * 3) % (W + 120) + W + 120) % (W + 120) - 60;
+        ctx.beginPath();
+        ctx.arc(px, H - 18, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Spider-Sense Red Screen Vignette on Extreme Danger
+      if (threatSenseLevel > 0.35 && phase === 'playing') {
+        const vig = ctx.createRadialGradient(W / 2, H / 2, W * 0.25, W / 2, H / 2, W * 0.65);
+        vig.addColorStop(0, 'rgba(239, 68, 68, 0)');
+        vig.addColorStop(1, `rgba(239, 68, 68, ${threatSenseLevel * 0.28})`);
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, W, H);
+      }
 
       // 7. Juice Particles & Flash
       juice.renderParticles(ctx, 1.0);
@@ -831,13 +833,19 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
   return (
     <div ref={containerRef} className="w-full max-w-5xl mx-auto flex flex-col items-center select-none gap-2.5 px-1 sm:px-3">
       {/* Top Score Strip */}
-      <div className="w-full max-w-[920px] flex items-center justify-between px-4 py-2 rounded-2xl console-bezel text-xs font-black">
+      <div className="w-full max-w-[920px] flex items-center justify-between px-4 py-2 rounded-2xl console-bezel border border-rose-500/30 text-xs font-black">
         <span className="text-rose-400 font-bold flex items-center gap-1.5">
           <span className="text-base">🕷️</span>
-          <span>FLAPPY SPIDEY</span>
+          <span>MANHATTAN WEB-SWING</span>
         </span>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3 sm:gap-5">
+          {comboUi > 1 && (
+            <div className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[11px] animate-pulse">
+              <Zap className="w-3.5 h-3.5 fill-current" />
+              <span>{comboUi}x STREAK</span>
+            </div>
+          )}
           <div className="flex items-center gap-1.5 text-amber-400">
             <Trophy className="w-4 h-4 fill-current" />
             <span className="text-xs sm:text-sm font-['Outfit'] font-black tabular-nums">{highScore}</span>
@@ -854,7 +862,7 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
         onPointerDown={() => handleFlapRef.current()}
         className="rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.9)] border-2 border-rose-500/45 cursor-pointer touch-none select-none relative bg-slate-950 mx-auto"
         style={{
-          width: 'min(100%, calc(72dvh * 800 / 520), 920px)',
+          width: 'min(100%, calc(70dvh * 800 / 520), 920px)',
           aspectRatio: '800 / 520',
           boxShadow: '0 0 55px rgba(225, 29, 72, 0.25), 0 25px 70px rgba(0, 0, 0, 0.85)'
         }}
@@ -862,16 +870,16 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
         <canvas ref={canvasRef} className="w-full h-full block" />
 
         {gameStatePhase === 'ready' && (
-          <div className="absolute inset-0 bg-black/55 backdrop-blur-[2px] flex flex-col items-center justify-center p-6 text-center pointer-events-none">
-            <span className="text-5xl animate-bounce mb-2">🕷️</span>
+          <div className="absolute inset-0 bg-black/45 backdrop-blur-[1.5px] flex flex-col items-center justify-center p-6 text-center pointer-events-none">
+            <span className="text-4xl animate-bounce mb-2">🕷️</span>
             <h2 className="text-3xl sm:text-4xl font-black font-['Outfit'] text-white drop-shadow-lg">
               FLAPPY SPIDEY
             </h2>
-            <p className="text-xs sm:text-sm text-cyan-300 font-mono mt-1 max-w-md">
-              Tap or press Space to swing on braided silk webs across Manhattan &bull; Collect Stark Reactors!
+            <p className="text-xs sm:text-sm text-amber-200 font-mono mt-1 max-w-md">
+              Swing across dusk Manhattan skyscrapers, skim plasma towers for Close-Call bonuses &amp; chain Stark Reactors!
             </p>
-            <div className="mt-5 px-6 py-2.5 rounded-full bg-rose-600 text-white font-black font-['Outfit'] text-sm tracking-wider shadow-lg shadow-rose-600/40 animate-pulse">
-              TAP OR SPACE TO SWING!
+            <div className="mt-5 px-6 py-2.5 rounded-full bg-gradient-to-r from-rose-600 to-amber-500 text-white font-black font-['Outfit'] text-sm tracking-wider shadow-lg shadow-rose-600/40 animate-pulse">
+              TAP OR SPACE TO WEB-SWING!
             </div>
           </div>
         )}
