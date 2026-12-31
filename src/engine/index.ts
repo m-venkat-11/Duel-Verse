@@ -3,14 +3,15 @@ import { createRPSInitialState } from './rpsEngine';
 import { createConnectFourInitialState } from './connectFourEngine';
 import { createReactionRushInitialState } from './reactionRushEngine';
 import { createPongInitialState } from './pongEngine';
-import { createObstacleRushInitialState } from './obstacleRushEngine';
+import { createCyberReversiInitialState } from './cyberReversiEngine';
+import { createCodebreakerInitialState } from './codebreakerEngine';
+import { createNavalStrikeInitialState } from './navalStrikeEngine';
 import { createMemoryMatchInitialState } from './memoryMatchEngine';
 import { createNumberBlitzInitialState } from './numberBlitzEngine';
 import { createTapFrenzyInitialState } from './tapFrenzyEngine';
 import { createTankDuelInitialState } from './tankDuelEngine';
 import { createSlapDuelInitialState } from './slapDuelEngine';
 import { createKnifeMasterInitialState } from './knifeMasterEngine';
-import { createSumoSpinInitialState } from './sumoSpinEngine';
 import { createFlappySpideyInitialState } from './flappySpideyEngine';
 import { createCyber2048InitialState } from './cyber2048Engine';
 import { createCyberSudokuInitialState } from './cyberSudokuEngine';
@@ -28,12 +29,16 @@ export function initializeGameState(gameId: string, playerUids: string[], target
       return createReactionRushInitialState(playerUids, targetScore);
     case 'pong':
       return createPongInitialState(playerUids, targetScore);
-    case 'obstaclerush':
-      return createObstacleRushInitialState(playerUids, targetScore);
+    case 'cyberreversi':
+      return createCyberReversiInitialState(playerUids);
+    case 'codebreaker':
+      return createCodebreakerInitialState(playerUids);
+    case 'navalstrike':
+      return createNavalStrikeInitialState(playerUids);
     case 'memorymatch':
       return createMemoryMatchInitialState(playerUids);
     case 'numberblitz':
-      return createNumberBlitzInitialState(playerUids, 45);
+      return createNumberBlitzInitialState(playerUids, 60);
     case 'tapfrenzy':
       return createTapFrenzyInitialState(playerUids, targetScore);
     case 'tankduel':
@@ -42,8 +47,6 @@ export function initializeGameState(gameId: string, playerUids: string[], target
       return createSlapDuelInitialState(playerUids, targetScore);
     case 'knifemaster':
       return createKnifeMasterInitialState(playerUids, targetScore);
-    case 'sumospin':
-      return createSumoSpinInitialState(playerUids, targetScore);
     case 'flappyspidey':
       return createFlappySpideyInitialState(playerUids, targetScore);
     case 'cyber2048':
@@ -62,14 +65,15 @@ export * from './rpsEngine';
 export * from './connectFourEngine';
 export * from './reactionRushEngine';
 export * from './pongEngine';
-export * from './obstacleRushEngine';
+export * from './cyberReversiEngine';
+export * from './codebreakerEngine';
+export * from './navalStrikeEngine';
 export * from './memoryMatchEngine';
 export * from './numberBlitzEngine';
 export * from './tapFrenzyEngine';
 export * from './tankDuelEngine';
 export * from './slapDuelEngine';
 export * from './knifeMasterEngine';
-export * from './sumoSpinEngine';
 export * from './flappySpideyEngine';
 export * from './cyber2048Engine';
 export * from './cyberSudokuEngine';

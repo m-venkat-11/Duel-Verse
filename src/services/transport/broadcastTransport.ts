@@ -9,11 +9,18 @@ import { updatePongPaddle, stepPongPhysics, resetPongServe } from '../../engine/
 import { flipMemoryCard, clearPlayerFlips } from '../../engine/memoryMatchEngine';
 import { submitBlitzAnswer, finishNumberBlitz } from '../../engine/numberBlitzEngine';
 import { registerTugTap, resetTapWarRound, resolveTapWarTimeout } from '../../engine/tapFrenzyEngine';
-import { switchRunnerLane, registerRunnerFinish, createObstacleRushInitialState } from '../../engine/obstacleRushEngine';
+import { applyReversiMove, createCyberReversiInitialState } from '../../engine/cyberReversiEngine';
+import { lockCodebreakerSecret, submitCodebreakerGuess, createCodebreakerInitialState } from '../../engine/codebreakerEngine';
+import {
+  relocateNavalShip,
+  randomizeNavalFleet,
+  confirmNavalFleetReady,
+  fireNavalShot,
+  createNavalStrikeInitialState
+} from '../../engine/navalStrikeEngine';
 import { registerTankKill, resetTankDuelRound } from '../../engine/tankDuelEngine';
 import { registerSlapStrike, registerFalseDodge } from '../../engine/slapDuelEngine';
 import { registerKnifeThrow, resetKnifeMasterRound } from '../../engine/knifeMasterEngine';
-import { registerSumoRingOut } from '../../engine/sumoSpinEngine';
 import {
   setLuckyDiceCount,
   updateLuckyDiceBet,
@@ -327,11 +334,14 @@ export class BroadcastTransport implements IRoomTransport {
     });
 
     room.selectedGameId = newGameId;
+    room.maxRounds = ['cyberreversi', 'codebreaker', 'navalstrike', 'connectfour', 'memorymatch'].includes(newGameId)
+      ? 1
+      : Math.max(room.maxRounds || 3, 3);
     room.rematchVotes = {};
     room.currentRound = 1;
     room.roundWinnerUid = null;
     room.matchWinnerUid = null;
-    room.gameState = initializeGameState(newGameId, playerUids, room.maxRounds || 3);
+    room.gameState = initializeGameState(newGameId, playerUids, room.maxRounds);
     room.status = 'playing';
 
     this.saveAndBroadcast(room);
@@ -804,47 +814,116 @@ export class BroadcastTransport implements IRoomTransport {
         break;
       }
 
-      // --- Obstacle Rush Runner ---
-      case 'RUNNER_POS': {
-        if (!room.gameState) room.gameState = {};
-        if (!room.gameState.runners) room.gameState.runners = {};
-        room.gameState.runners[playerUid] = {
-          x: payload.x,
-          y: payload.y,
-          z: payload.z ?? 0,
-          isJumping: payload.isJumping ?? false,
-          animPhase: payload.animPhase ?? 0
-        };
-        break;
-      }
-
-      case 'RUNNER_LANE': {
-        const { targetLane } = payload;
-        room.gameState = switchRunnerLane(room.gameState, playerUid, targetLane);
-        break;
-      }
-
-      case 'RUNNER_FINISH': {
-        const { winnerUid } = payload;
-        const res = registerRunnerFinish(room.gameState, winnerUid);
+      // --- Cyber Reversi (8x8 Territory Duel) ---
+      case 'REVERSI_MOVE': {
+        const { cellIndex } = payload;
+        const res = applyReversiMove(room.gameState, cellIndex, playerUid, playerUids);
         room.gameState = res.newState;
-        if (!res.alreadyFinished && winnerUid) {
-          room.scores[winnerUid] = (room.scores[winnerUid] || 0) + 1;
-          const targetWins = room.maxRounds || room.gameState?.targetWins || 3;
-          if (res.matchOver || room.scores[winnerUid] >= targetWins) {
-            room.status = 'match_end';
-            room.matchWinnerUid = winnerUid;
+        if (res.roundOver) {
+          if (res.winnerUid && res.winnerUid !== 'draw') {
+            room.scores[res.winnerUid] = (room.scores[res.winnerUid] || 0) + 1;
+            room.roundWinnerUid = res.winnerUid;
+            const targetGoal = room.maxRounds || 1;
+            if (room.scores[res.winnerUid] >= targetGoal) {
+              room.status = 'match_end';
+              room.matchWinnerUid = res.winnerUid;
+            } else {
+              setTimeout(() => {
+                const currentRoom = this.getStoredRoom(action.roomId);
+                if (currentRoom && currentRoom.status === 'playing') {
+                  currentRoom.currentRound += 1;
+                  currentRoom.roundWinnerUid = null;
+                  currentRoom.gameState = createCyberReversiInitialState(playerUids);
+                  this.saveAndBroadcast(currentRoom);
+                }
+              }, 2000);
+            }
           } else {
-            // Auto advance to next race round in 2 seconds
+            room.roundWinnerUid = 'draw';
+            room.status = 'match_end';
+            room.matchWinnerUid = 'draw';
+          }
+        }
+        break;
+      }
+
+      // --- Codebreaker Duel ---
+      case 'CODEBREAKER_LOCK': {
+        const { secretCode } = payload;
+        room.gameState = lockCodebreakerSecret(room.gameState, playerUid, secretCode, playerUids);
+        break;
+      }
+
+      case 'CODEBREAKER_GUESS': {
+        const { guessCode } = payload;
+        const res = submitCodebreakerGuess(room.gameState, playerUid, guessCode, playerUids);
+        room.gameState = res.newState;
+        if (res.roundOver) {
+          if (res.winnerUid && res.winnerUid !== 'draw') {
+            room.scores[res.winnerUid] = (room.scores[res.winnerUid] || 0) + 1;
+            room.roundWinnerUid = res.winnerUid;
+            const targetGoal = room.maxRounds || 1;
+            if (room.scores[res.winnerUid] >= targetGoal) {
+              room.status = 'match_end';
+              room.matchWinnerUid = res.winnerUid;
+            } else {
+              setTimeout(() => {
+                const currentRoom = this.getStoredRoom(action.roomId);
+                if (currentRoom && currentRoom.status === 'playing') {
+                  currentRoom.currentRound += 1;
+                  currentRoom.roundWinnerUid = null;
+                  currentRoom.gameState = createCodebreakerInitialState(playerUids);
+                  this.saveAndBroadcast(currentRoom);
+                }
+              }, 2000);
+            }
+          } else {
+            room.roundWinnerUid = 'draw';
+            room.status = 'match_end';
+            room.matchWinnerUid = 'draw';
+          }
+        }
+        break;
+      }
+
+      // --- Naval Strike ---
+      case 'NAVAL_PLACE_SHIP': {
+        const { shipId, startCell, horizontal } = payload;
+        room.gameState = relocateNavalShip(room.gameState, playerUid, shipId, startCell, horizontal);
+        break;
+      }
+
+      case 'NAVAL_RANDOMIZE': {
+        room.gameState = randomizeNavalFleet(room.gameState, playerUid);
+        break;
+      }
+
+      case 'NAVAL_READY': {
+        room.gameState = confirmNavalFleetReady(room.gameState, playerUid, playerUids);
+        break;
+      }
+
+      case 'NAVAL_FIRE': {
+        const { cell } = payload;
+        const res = fireNavalShot(room.gameState, playerUid, cell, playerUids);
+        room.gameState = res.newState;
+        if (res.roundOver && res.winnerUid) {
+          room.scores[res.winnerUid] = (room.scores[res.winnerUid] || 0) + 1;
+          room.roundWinnerUid = res.winnerUid;
+          const targetGoal = room.maxRounds || 1;
+          if (room.scores[res.winnerUid] >= targetGoal) {
+            room.status = 'match_end';
+            room.matchWinnerUid = res.winnerUid;
+          } else {
             setTimeout(() => {
               const currentRoom = this.getStoredRoom(action.roomId);
               if (currentRoom && currentRoom.status === 'playing') {
                 currentRoom.currentRound += 1;
                 currentRoom.roundWinnerUid = null;
-                currentRoom.gameState = createObstacleRushInitialState(playerUids, targetWins);
+                currentRoom.gameState = createNavalStrikeInitialState(playerUids);
                 this.saveAndBroadcast(currentRoom);
               }
-            }, 2000);
+            }, 2200);
           }
         }
         break;
@@ -953,51 +1032,7 @@ export class BroadcastTransport implements IRoomTransport {
         break;
       }
 
-      // --- Sumo Spinners Live Sync & Ring Out ---
-      case 'SUMO_SYNC': {
-        if (!room.gameState) room.gameState = {};
-        if (!room.gameState.spinners) room.gameState.spinners = {};
-        room.gameState.spinners[playerUid] = {
-          x: payload.x,
-          y: payload.y,
-          vx: payload.vx,
-          vy: payload.vy,
-          spinRpm: payload.spinRpm,
-          alive: payload.alive,
-          updatedAt: Date.now()
-        };
-        break;
-      }
 
-      case 'SUMO_RING_OUT': {
-        const { fallenUid } = payload;
-        const targetScore = room.maxRounds || room.gameState?.targetScore || 3;
-        const res = registerSumoRingOut(room.gameState, fallenUid, targetScore);
-        room.gameState = res.newState;
-
-        if (!res.alreadyResolved && res.winnerUid && room.players[res.winnerUid]) {
-          room.scores[res.winnerUid] = (room.scores[res.winnerUid] || 0) + 1;
-          if (res.matchOver || room.scores[res.winnerUid] >= targetScore) {
-            room.status = 'match_end';
-            room.matchWinnerUid = res.matchWinnerUid || res.winnerUid;
-          } else {
-            // Auto advance next sumo round in 1.8 seconds
-            setTimeout(() => {
-              const currentRoom = this.getStoredRoom(action.roomId);
-              if (currentRoom && currentRoom.status === 'playing') {
-                currentRoom.currentRound += 1;
-                currentRoom.roundWinnerUid = null;
-                currentRoom.gameState = {
-                  ...currentRoom.gameState,
-                  roundWinner: null
-                };
-                this.saveAndBroadcast(currentRoom);
-              }
-            }, 1800);
-          }
-        }
-        break;
-      }
 
       // --- Lucky Dice Clash ---
       case 'LUCKY_DICE_SET_COUNT': {

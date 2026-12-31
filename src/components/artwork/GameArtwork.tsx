@@ -14,10 +14,20 @@ const COVER_MAP: Record<string, { image: string; fallbackGradient: string; title
     fallbackGradient: 'from-amber-500 via-orange-600 to-rose-600',
     title: 'Lucky Dice Clash'
   },
-  obstaclerush: {
-    image: '/assets/obstacle_rush_cover.jpg',
-    fallbackGradient: 'from-orange-600 via-amber-500 to-rose-600',
-    title: 'Obstacle Rush'
+  cyberreversi: {
+    image: '/assets/cyber_reversi_cover.jpg',
+    fallbackGradient: 'from-amber-500 via-orange-500 to-cyan-500',
+    title: 'Cyber Reversi'
+  },
+  codebreaker: {
+    image: '/assets/codebreaker_cover.jpg',
+    fallbackGradient: 'from-violet-600 via-fuchsia-500 to-cyan-500',
+    title: 'Codebreaker Duel'
+  },
+  navalstrike: {
+    image: '/assets/naval_strike_cover.jpg',
+    fallbackGradient: 'from-cyan-600 via-blue-600 to-emerald-500',
+    title: 'Naval Strike'
   },
   connectfour: {
     image: '/assets/connect_four_cover.jpg',
@@ -74,11 +84,7 @@ const COVER_MAP: Record<string, { image: string; fallbackGradient: string; title
     fallbackGradient: 'from-cyan-600 via-teal-500 to-emerald-600',
     title: 'Knife Master'
   },
-  sumospin: {
-    image: '/assets/sumo_spinners_cover.jpg',
-    fallbackGradient: 'from-amber-600 via-orange-500 to-red-600',
-    title: 'Sumo Spinners'
-  },
+
   flappyspidey: {
     image: '/assets/flappy_spidey_cover.jpg',
     fallbackGradient: 'from-red-600 via-rose-500 to-blue-600',
@@ -103,7 +109,7 @@ export const GameArtwork: React.FC<GameArtworkProps> = ({
   fill = false
 }) => {
   const [hasError, setHasError] = useState(false);
-  const data = COVER_MAP[gameId] || COVER_MAP.obstaclerush;
+  const data = COVER_MAP[gameId] || COVER_MAP.cyberreversi;
   const isSolo =
     gameId === 'flappyspidey' ||
     gameId === 'cyber2048' ||

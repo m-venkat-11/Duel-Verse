@@ -25,7 +25,9 @@ interface HomeViewProps {
   onOpenProfile: () => void;
 }
 
-const SPOTLIGHT_IDS = ['tankduel', 'sumospin', 'luckydice', 'knifemaster', 'slapduel'];
+const SPOTLIGHT_IDS = ['cyberreversi', 'navalstrike', 'codebreaker', 'tankduel', 'luckydice'];
+const LONG_STRATEGY_IDS = new Set(['cyberreversi', 'codebreaker', 'navalstrike', 'connectfour', 'memorymatch']);
+const getDefaultRounds = (gameId: string) => (LONG_STRATEGY_IDS.has(gameId) ? 1 : 3);
 
 export const HomeView: React.FC<HomeViewProps> = ({
   onCreateRoom,
@@ -63,10 +65,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
   });
 
   const featuredSideGames = [
-    GAMES_CATALOG.find((g) => g.id === 'sumospin')!,
-    GAMES_CATALOG.find((g) => g.id === 'slapduel')!,
-    GAMES_CATALOG.find((g) => g.id === 'knifemaster')!,
-    GAMES_CATALOG.find((g) => g.id === 'obstaclerush')!
+    GAMES_CATALOG.find((g) => g.id === 'codebreaker')!,
+    GAMES_CATALOG.find((g) => g.id === 'navalstrike')!,
+    GAMES_CATALOG.find((g) => g.id === 'tankduel')!,
+    GAMES_CATALOG.find((g) => g.id === 'knifemaster')!
   ].filter(Boolean);
 
   const handleCardTap = (gameId: string) => {
@@ -124,7 +126,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <div>
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-[11px] font-bold mb-1.5">
             <Flame className="w-3.5 h-3.5 fill-current animate-pulse" />
-            <span>17 Instant Arcade Games • Zero Downloads</span>
+            <span>18 Instant Strategy & Arcade Games • Zero Downloads</span>
           </div>
           <h1 className="text-2xl sm:text-4xl font-black font-['Outfit'] text-white tracking-tight">
             Play Instant Games
@@ -139,7 +141,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             type="button"
             onClick={() => {
               soundService.playClick();
-              onCreateRoom(activeSpotlight.id, 3, true);
+              onCreateRoom(activeSpotlight.id, getDefaultRounds(activeSpotlight.id), true);
             }}
             className="btn-arcade btn-arcade-cyan px-5 py-2.5 min-h-[44px] text-sm font-black"
           >
@@ -302,7 +304,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     type="button"
                     onClick={() => {
                       soundService.playClick();
-                      onCreateRoom(activeSpotlight.id, 3, true);
+                      onCreateRoom(activeSpotlight.id, getDefaultRounds(activeSpotlight.id), true);
                     }}
                     className="btn-arcade btn-arcade-cyan px-4 py-2.5 min-h-[42px] text-xs sm:text-sm font-black shadow-xl"
                   >
@@ -408,7 +410,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   soundService.playClick();
                   const id = pickedGame.id;
                   setPickedGame(null);
-                  onCreateRoom(id, 3, true);
+                  onCreateRoom(id, getDefaultRounds(id), true);
                 }}
                 className="w-full py-3.5 px-4 rounded-2xl btn-arcade btn-arcade-cyan text-slate-950 font-['Outfit'] font-black text-base flex items-center justify-center gap-2 shadow-lg cursor-pointer"
               >
@@ -422,7 +424,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   soundService.playClick();
                   const id = pickedGame.id;
                   setPickedGame(null);
-                  onCreateRoom(id, 3, false);
+                  onCreateRoom(id, getDefaultRounds(id), false);
                 }}
                 className="w-full py-3.5 px-4 rounded-2xl btn-arcade btn-arcade-rose text-white font-['Outfit'] font-black text-base flex items-center justify-center gap-2 shadow-lg cursor-pointer"
               >

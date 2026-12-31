@@ -25,14 +25,15 @@ import { RPSView } from './components/games/RPSView';
 import { ConnectFourView } from './components/games/ConnectFourView';
 import { ReactionRushView } from './components/games/ReactionRushView';
 import { PongView } from './components/games/PongView';
-import { ObstacleRushView } from './components/games/ObstacleRushView';
+import { CyberReversiView } from './components/games/CyberReversiView';
+import { CodebreakerView } from './components/games/CodebreakerView';
+import { NavalStrikeView } from './components/games/NavalStrikeView';
 import { MemoryMatchView } from './components/games/MemoryMatchView';
 import { NumberBlitzView } from './components/games/NumberBlitzView';
 import { TapFrenzyView } from './components/games/TapFrenzyView';
 import { TankDuelView } from './components/games/TankDuelView';
 import { SlapDuelView } from './components/games/SlapDuelView';
 import { KnifeMasterView } from './components/games/KnifeMasterView';
-import { SumoSpinView } from './components/games/SumoSpinView';
 import { FlappySpideyView } from './components/games/FlappySpideyView';
 import { Cyber2048View } from './components/games/Cyber2048View';
 import { CyberSudokuView } from './components/games/CyberSudokuView';
@@ -44,6 +45,9 @@ import {
   getCyberBotReactionDelay,
   getCyberBotMathAnswer,
   getMemoryBotConfig,
+  getCyberBotReversiMove,
+  getCyberBotCodebreakerGuess,
+  getCyberBotNavalMove,
   type BotDifficulty
 } from './engine/cyberBotAi';
 
@@ -376,9 +380,96 @@ export function App() {
       }
     }
 
+    // 7. Cyber Reversi (Alpha-Beta Minimax Strategy)
+    if (room.selectedGameId === 'cyberreversi' && gs.currentTurn === botUid && !gs.isGameOver) {
+      const move = getCyberBotReversiMove(gs.board, botUid, profile.uid, botDifficulty);
+      if (move !== -1) {
+        const timer = setTimeout(() => {
+          activeTransport.dispatchAction({
+            type: 'REVERSI_MOVE',
+            roomId: room.roomId,
+            playerUid: botUid,
+            payload: { cellIndex: move, actingUid: botUid },
+            timestamp: Date.now()
+          });
+        }, 380);
+        return () => clearTimeout(timer);
+      }
+    }
+
+    // 8. Naval Strike (Probability Heatmap + Axis Chase Torpedoes)
+    if (room.selectedGameId === 'navalstrike' && gs.phase === 'combat' && gs.currentTurn === botUid && !gs.winnerUid) {
+      const targetCell = getCyberBotNavalMove(
+        gs.fleets?.[profile.uid] || [],
+        gs.shots?.[botUid] || [],
+        botDifficulty,
+        gs.gridSize || 8
+      );
+      if (targetCell !== -1) {
+        const timer = setTimeout(() => {
+          activeTransport.dispatchAction({
+            type: 'NAVAL_FIRE',
+            roomId: room.roomId,
+            playerUid: botUid,
+            payload: { cell: targetCell, actingUid: botUid },
+            timestamp: Date.now()
+          });
+        }, 680);
+        return () => clearTimeout(timer);
+      }
+    }
+
     // Real-time physics/reflex games & Lucky Dice execute their synced AI loops inside their own view components
     // so animations never get cut off by duplicate timers.
   }, [room?.status, room?.gameState, room?.selectedGameId, room?.roomId, room?.players, botDifficulty]);
+
+  // Dedicated timer for simultaneous Codebreaker Duel so human guesses never reset the bot clock
+  useEffect(() => {
+    if (
+      !room ||
+      room.status !== 'playing' ||
+      room.selectedGameId !== 'codebreaker' ||
+      !room.players['bot_rival'] ||
+      !room.gameState
+    ) {
+      return;
+    }
+    const botUid = 'bot_rival';
+    const gs = room.gameState;
+    if (gs.phase !== 'cracking' || gs.exhausted?.[botUid] || gs.winnerUid) return;
+
+    const botHist = gs.guesses?.[botUid] || [];
+    const probeDelay =
+      botHist.length === 0
+        ? 2400
+        : botDifficulty === 'master'
+        ? 3600
+        : botDifficulty === 'pro'
+        ? 4600
+        : 6000;
+
+    const timer = setTimeout(() => {
+      const nextGuess = getCyberBotCodebreakerGuess(botHist, botDifficulty, gs.codeLength || 4, 6);
+      activeTransport.dispatchAction({
+        type: 'CODEBREAKER_GUESS',
+        roomId: room.roomId,
+        playerUid: botUid,
+        payload: { guessCode: nextGuess, actingUid: botUid },
+        timestamp: Date.now()
+      });
+    }, probeDelay);
+    return () => clearTimeout(timer);
+  }, [
+    room?.status,
+    room?.selectedGameId,
+    room?.roomId,
+    room?.players,
+    room?.gameState?.phase,
+    room?.gameState?.guesses?.bot_rival?.length,
+    room?.gameState?.exhausted?.bot_rival,
+    room?.gameState?.winnerUid,
+    botDifficulty
+  ]);
 
   // Create Room Flow (Supports withBot for instant practice launch)
   const handleCreateRoom = async (gameId: string, maxRounds: number = 3, withBot: boolean = false) => {
@@ -423,7 +514,7 @@ export function App() {
           payload: { difficulty: botDifficulty },
           timestamp: Date.now()
         });
-        const needsCountdown = ['tankduel', 'sumospin', 'slapduel', 'knifemaster', 'obstaclerush', 'pong', 'tapfrenzy', 'reactionrush', 'numberblitz'].includes(gameId);
+        const needsCountdown = ['tankduel', 'slapduel', 'knifemaster', 'pong', 'tapfrenzy', 'reactionrush', 'numberblitz'].includes(gameId);
         if (needsCountdown) {
           await activeTransport.dispatchAction({
             type: 'COUNTDOWN_START',
@@ -703,12 +794,27 @@ export function App() {
             onDispatchAction={handleDispatchAction}
           />
         );
-      case 'obstaclerush':
+      case 'cyberreversi':
         return (
-          <ObstacleRushView
+          <CyberReversiView
             room={room}
             playerUid={profile.uid}
-            botDifficulty={botDifficulty}
+            onDispatchAction={handleDispatchAction}
+          />
+        );
+      case 'codebreaker':
+        return (
+          <CodebreakerView
+            room={room}
+            playerUid={profile.uid}
+            onDispatchAction={handleDispatchAction}
+          />
+        );
+      case 'navalstrike':
+        return (
+          <NavalStrikeView
+            room={room}
+            playerUid={profile.uid}
             onDispatchAction={handleDispatchAction}
           />
         );
@@ -764,15 +870,7 @@ export function App() {
             onDispatchAction={handleDispatchAction}
           />
         );
-      case 'sumospin':
-        return (
-          <SumoSpinView
-            room={room}
-            playerUid={profile.uid}
-            botDifficulty={botDifficulty}
-            onDispatchAction={handleDispatchAction}
-          />
-        );
+
       case 'flappyspidey':
         return (
           <FlappySpideyView

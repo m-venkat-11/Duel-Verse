@@ -2,6 +2,10 @@
 // Supports 3 unified difficulty tiers: 'casual' | 'pro' | 'master'
 // (with automatic normalization from legacy 'easy' | 'medium' | 'hard')
 
+import { getFlippedDiscsForMove, getReversiValidMoves } from './cyberReversiEngine';
+import { evaluateCodeGuess, generateRandomCipher } from './codebreakerEngine';
+import type { CodebreakerGuess, NavalShip, NavalShot } from '../types/game';
+
 export type BotDifficulty = 'casual' | 'pro' | 'master';
 
 export interface BotSpeech {
@@ -639,18 +643,6 @@ export function getCyberBotSpeech(
         { text: 'Hull breached! Adapting evasion vectors...', mood: 'surprised' }
       ]
     },
-    sumospin: {
-      turn: [
-        { text: 'Boosting turbine RPM toward edge knockout...', mood: 'confident' },
-        { text: 'Shrinking hazard perimeter locked!', mood: 'thinking' }
-      ],
-      win_round: [
-        { text: 'RING OUT! Maximum knockback torque delivered.', mood: 'confident' }
-      ],
-      lose_round: [
-        { text: 'Out-angled on the Dohyo rim! Rematch ready.', mood: 'defeated' }
-      ]
-    },
     slapduel: {
       turn: [
         { text: 'Micro-twitch sensors calibrating for fake-outs...', mood: 'thinking' },
@@ -685,15 +677,40 @@ export function getCyberBotSpeech(
         { text: 'What CPS speed! Overwhelmed by pure adrenaline.', mood: 'defeated' }
       ]
     },
-    obstaclerush: {
+    cyberreversi: {
       turn: [
-        { text: 'Scanning laser gates, bumpers & turbo pads...', mood: 'thinking' }
+        { text: 'Scanning corner stability & mobility traps across 64 squares...', mood: 'thinking' },
+        { text: 'Every disc you flip opens a diagonal counter-flank.', mood: 'confident' }
       ],
       win_round: [
-        { text: 'Crossed the finish arch at max velocity!', mood: 'confident' }
+        { text: 'Board parity secured. Corner lock complete!', mood: 'confident' }
       ],
       lose_round: [
-        { text: 'You hit the turbo lines cleanly! Nice run.', mood: 'defeated' }
+        { text: 'Masterful endgame squeeze! Territory conceded.', mood: 'defeated' }
+      ]
+    },
+    codebreaker: {
+      turn: [
+        { text: 'Eliminating inconsistent cipher permutations across 1,296 codes...', mood: 'thinking' },
+        { text: 'Narrowing entropy down to your last 4 gems!', mood: 'confident' }
+      ],
+      win_round: [
+        { text: 'VAULT DECRYPTED! Logical deduction complete.', mood: 'confident' }
+      ],
+      lose_round: [
+        { text: 'You cracked my cipher first! Brilliant logic.', mood: 'defeated' }
+      ]
+    },
+    navalstrike: {
+      turn: [
+        { text: 'Computing ship-length probability heatmap over enemy waters...', mood: 'thinking' },
+        { text: 'Sonar locked. Preparing precision torpedo salvo!', mood: 'confident' }
+      ],
+      win_round: [
+        { text: 'ALL HOSTILE VESSELS SUNK! Naval supremacy confirmed.', mood: 'confident' }
+      ],
+      lose_round: [
+        { text: 'Mayday! You pinpointed my fleet before I scanned yours.', mood: 'defeated' }
       ]
     },
     rps: {
@@ -737,4 +754,347 @@ export function getCyberBotSpeech(
   const gameQuotes = quotes[gameId] || quotes.generic;
   const eventQuotes = gameQuotes[event] || gameQuotes.turn || quotes.generic.turn;
   return eventQuotes[Math.floor(Math.random() * eventQuotes.length)];
+}
+
+// -------------------------------------------------------------
+// 8. CYBER REVERSI AI (Positional Weights + Alpha-Beta Minimax)
+// -------------------------------------------------------------
+const REVERSI_WEIGHTS = [
+  120, -25,  22,  10,  10,  22, -25, 120,
+  -25, -45,  -4,  -2,  -2,  -4, -45, -25,
+   22,  -4,  12,   4,   4,  12,  -4,  22,
+   10,  -2,   4,   2,   2,   4,  -2,  10,
+   10,  -2,   4,   2,   2,   4,  -2,  10,
+   22,  -4,  12,   4,   4,  12,  -4,  22,
+  -25, -45,  -4,  -2,  -2,  -4, -45, -25,
+  120, -25,  22,  10,  10,  22, -25, 120
+];
+
+function evaluateReversiBoard(board: (string | null)[], botUid: string, humanUid: string): number {
+  let posScore = 0;
+  let botCount = 0;
+  let humanCount = 0;
+  let emptyCount = 0;
+
+  for (let i = 0; i < 64; i++) {
+    const cell = board[i];
+    if (cell === botUid) {
+      botCount++;
+      posScore += REVERSI_WEIGHTS[i];
+    } else if (cell === humanUid) {
+      humanCount++;
+      posScore -= REVERSI_WEIGHTS[i];
+    } else {
+      emptyCount++;
+    }
+  }
+
+  // Re-value X/C squares positively if their adjacent corner is already owned
+  const cornerNeighbors: [number, number[]][] = [
+    [0, [1, 8, 9]],
+    [7, [6, 14, 15]],
+    [56, [48, 49, 57]],
+    [63, [54, 55, 62]]
+  ];
+  for (const [corner, adj] of cornerNeighbors) {
+    if (board[corner] === botUid) {
+      for (const a of adj) if (board[a] === botUid) posScore += 35;
+    } else if (board[corner] === humanUid) {
+      for (const a of adj) if (board[a] === humanUid) posScore -= 35;
+    }
+  }
+
+  if (emptyCount === 0) {
+    if (botCount > humanCount) return 10000 + (botCount - humanCount);
+    if (humanCount > botCount) return -10000 - (humanCount - botCount);
+    return 0;
+  }
+
+  const botMobility = getReversiValidMoves(board, botUid).length;
+  const humanMobility = getReversiValidMoves(board, humanUid).length;
+  const endgameFactor = emptyCount <= 12 ? (botCount - humanCount) * 8 : (botCount - humanCount) * 0.5;
+
+  return posScore + (botMobility - humanMobility) * 14 + endgameFactor;
+}
+
+function alphabetaReversi(
+  board: (string | null)[],
+  depth: number,
+  alpha: number,
+  beta: number,
+  maximizingBot: boolean,
+  botUid: string,
+  humanUid: string
+): number {
+  const actor = maximizingBot ? botUid : humanUid;
+  const moves = getReversiValidMoves(board, actor);
+  const otherMoves = getReversiValidMoves(board, maximizingBot ? humanUid : botUid);
+
+  if (depth <= 0 || (moves.length === 0 && otherMoves.length === 0)) {
+    return evaluateReversiBoard(board, botUid, humanUid);
+  }
+
+  if (moves.length === 0) {
+    return alphabetaReversi(board, depth - 1, alpha, beta, !maximizingBot, botUid, humanUid);
+  }
+
+  const ordered = [...moves].sort((a, b) => REVERSI_WEIGHTS[b] - REVERSI_WEIGHTS[a]);
+
+  if (maximizingBot) {
+    let best = -Infinity;
+    for (const move of ordered) {
+      const next = [...board];
+      const flipped = getFlippedDiscsForMove(board, move, botUid);
+      next[move] = botUid;
+      for (const f of flipped) next[f] = botUid;
+      const val = alphabetaReversi(next, depth - 1, alpha, beta, false, botUid, humanUid);
+      if (val > best) best = val;
+      if (best > alpha) alpha = best;
+      if (beta <= alpha) break;
+    }
+    return best;
+  } else {
+    let best = Infinity;
+    for (const move of ordered) {
+      const next = [...board];
+      const flipped = getFlippedDiscsForMove(board, move, humanUid);
+      next[move] = humanUid;
+      for (const f of flipped) next[f] = humanUid;
+      const val = alphabetaReversi(next, depth - 1, alpha, beta, true, botUid, humanUid);
+      if (val < best) best = val;
+      if (best < beta) beta = best;
+      if (beta <= alpha) break;
+    }
+    return best;
+  }
+}
+
+export function getCyberBotReversiMove(
+  board: (string | null)[],
+  botUid: string,
+  humanUid: string,
+  difficulty: BotDifficulty = 'pro'
+): number {
+  const validMoves = getReversiValidMoves(board, botUid);
+  if (validMoves.length === 0) return -1;
+
+  if (difficulty === 'casual' && Math.random() < 0.45) {
+    return validMoves[Math.floor(Math.random() * validMoves.length)];
+  }
+
+  const emptyCount = board.filter((c) => c === null).length;
+  const depth = difficulty === 'casual' ? 1 : difficulty === 'pro' ? 3 : emptyCount <= 10 ? 5 : 4;
+
+  const ordered = [...validMoves].sort((a, b) => REVERSI_WEIGHTS[b] - REVERSI_WEIGHTS[a]);
+  let bestScore = -Infinity;
+  let bestMoves: number[] = [];
+
+  for (const move of ordered) {
+    const next = [...board];
+    const flipped = getFlippedDiscsForMove(board, move, botUid);
+    next[move] = botUid;
+    for (const f of flipped) next[f] = botUid;
+
+    const score = alphabetaReversi(next, depth - 1, -Infinity, Infinity, false, botUid, humanUid);
+    if (score > bestScore) {
+      bestScore = score;
+      bestMoves = [move];
+    } else if (score === bestScore) {
+      bestMoves.push(move);
+    }
+  }
+
+  return bestMoves[Math.floor(Math.random() * bestMoves.length)] ?? ordered[0];
+}
+
+// -------------------------------------------------------------
+// 9. CODEBREAKER DUEL AI (1,296-Tuple Constraint Entropy Solver)
+// -------------------------------------------------------------
+export function getCyberBotCodebreakerGuess(
+  history: CodebreakerGuess[],
+  difficulty: BotDifficulty = 'pro',
+  codeLength: number = 4,
+  numColors: number = 6
+): number[] {
+  if (history.length === 0) {
+    if (difficulty === 'master') return [0, 0, 1, 1];
+    if (difficulty === 'pro') return [0, 1, 2, 3];
+    return generateRandomCipher(codeLength, numColors);
+  }
+
+  if (difficulty === 'casual' && Math.random() < 0.35) {
+    return generateRandomCipher(codeLength, numColors);
+  }
+
+  // Generate consistent candidate set from 6^4 = 1,296 codes
+  const consistent: number[][] = [];
+  const total = Math.pow(numColors, codeLength);
+  for (let n = 0; n < total; n++) {
+    const cand: number[] = [];
+    let rem = n;
+    for (let i = 0; i < codeLength; i++) {
+      cand.push(rem % numColors);
+      rem = Math.floor(rem / numColors);
+    }
+    let ok = true;
+    for (const h of history) {
+      const ev = evaluateCodeGuess(cand, h.code);
+      if (ev.exact !== h.exact || ev.near !== h.near) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) consistent.push(cand);
+  }
+
+  if (consistent.length === 0) return generateRandomCipher(codeLength, numColors);
+  if (consistent.length === 1 || difficulty !== 'master') {
+    return consistent[Math.floor(Math.random() * consistent.length)];
+  }
+
+  // Master: pick candidate among consistent pool minimizing worst-case remaining partition size
+  const poolSample = consistent.length > 80 ? consistent.slice(0, 80) : consistent;
+  let bestCand = poolSample[0];
+  let bestWorstBucket = Infinity;
+
+  for (const probe of poolSample) {
+    const buckets: Record<string, number> = {};
+    let worst = 0;
+    for (const truth of poolSample) {
+      const { exact, near } = evaluateCodeGuess(truth, probe);
+      const key = `${exact}:${near}`;
+      const cnt = (buckets[key] || 0) + 1;
+      buckets[key] = cnt;
+      if (cnt > worst) worst = cnt;
+    }
+    if (worst < bestWorstBucket) {
+      bestWorstBucket = worst;
+      bestCand = probe;
+    }
+  }
+
+  return bestCand;
+}
+
+// -------------------------------------------------------------
+// 10. NAVAL STRIKE AI (Target Axis Chase + Probability Heatmap)
+// -------------------------------------------------------------
+export function getCyberBotNavalMove(
+  humanFleet: NavalShip[],
+  botShots: NavalShot[],
+  difficulty: BotDifficulty = 'pro',
+  gridSize: number = 8
+): number {
+  const shotSet = new Set(botShots.map((s) => s.cell));
+  const available: number[] = [];
+  for (let i = 0; i < gridSize * gridSize; i++) {
+    if (!shotSet.has(i)) available.push(i);
+  }
+  if (available.length === 0) return -1;
+
+  // Identify damaged-but-unsunk ship hits to pursue cleanly
+  const activeHits = botShots
+    .filter((s) => s.result === 'hit')
+    .map((s) => s.cell)
+    .filter((cell) => !humanFleet.some((ship) => ship.sunk && ship.cells.includes(cell)));
+
+  const shouldTarget = activeHits.length > 0 && (difficulty !== 'casual' || Math.random() < 0.75);
+
+  if (shouldTarget) {
+    const hitSet = new Set(activeHits);
+    const priorityTargets: number[] = [];
+
+    // Prefer extending collinear pairs along ship axis
+    for (const c of activeHits) {
+      const r = Math.floor(c / gridSize);
+      const col = c % gridSize;
+      if (col + 1 < gridSize && hitSet.has(c + 1)) {
+        if (col + 2 < gridSize && !shotSet.has(c + 2)) priorityTargets.push(c + 2);
+        if (col - 1 >= 0 && !shotSet.has(c - 1)) priorityTargets.push(c - 1);
+      }
+      if (r + 1 < gridSize && hitSet.has(c + gridSize)) {
+        if (r + 2 < gridSize && !shotSet.has(c + 2 * gridSize)) priorityTargets.push(c + 2 * gridSize);
+        if (r - 1 >= 0 && !shotSet.has(c - gridSize)) priorityTargets.push(c - gridSize);
+      }
+    }
+
+    if (priorityTargets.length > 0) {
+      return priorityTargets[Math.floor(Math.random() * priorityTargets.length)];
+    }
+
+    const adjTargets: number[] = [];
+    for (const c of activeHits) {
+      const r = Math.floor(c / gridSize);
+      const col = c % gridSize;
+      const neighbors = [
+        r > 0 ? (r - 1) * gridSize + col : -1,
+        r + 1 < gridSize ? (r + 1) * gridSize + col : -1,
+        col > 0 ? r * gridSize + (col - 1) : -1,
+        col + 1 < gridSize ? r * gridSize + (col + 1) : -1
+      ];
+      for (const n of neighbors) {
+        if (n >= 0 && !shotSet.has(n)) adjTargets.push(n);
+      }
+    }
+    if (adjTargets.length > 0) {
+      return adjTargets[Math.floor(Math.random() * adjTargets.length)];
+    }
+  }
+
+  if (difficulty === 'casual') {
+    return available[Math.floor(Math.random() * available.length)];
+  }
+
+  // Pro uses checkerboard parity; Master computes full surviving-fleet placement heatmap
+  if (difficulty === 'pro') {
+    const parity = available.filter((idx) => (Math.floor(idx / gridSize) + (idx % gridSize)) % 2 === 0);
+    const pool = parity.length > 0 ? parity : available;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  const blocked = new Set(
+    botShots
+      .filter((s) => s.result === 'miss' || humanFleet.some((ship) => ship.sunk && ship.cells.includes(s.cell)))
+      .map((s) => s.cell)
+  );
+  const survivingLengths = humanFleet.filter((s) => !s.sunk).map((s) => s.length);
+  const heatmap = Array(gridSize * gridSize).fill(0);
+
+  for (const len of survivingLengths) {
+    for (let r = 0; r < gridSize; r++) {
+      for (let c = 0; c <= gridSize - len; c++) {
+        let valid = true;
+        for (let k = 0; k < len; k++) {
+          if (blocked.has(r * gridSize + c + k)) { valid = false; break; }
+        }
+        if (valid) {
+          for (let k = 0; k < len; k++) heatmap[r * gridSize + c + k] += 1;
+        }
+      }
+    }
+    for (let c = 0; c < gridSize; c++) {
+      for (let r = 0; r <= gridSize - len; r++) {
+        let valid = true;
+        for (let k = 0; k < len; k++) {
+          if (blocked.has((r + k) * gridSize + c)) { valid = false; break; }
+        }
+        if (valid) {
+          for (let k = 0; k < len; k++) heatmap[(r + k) * gridSize + c] += 1;
+        }
+      }
+    }
+  }
+
+  let bestScore = -1;
+  let bestCells: number[] = [];
+  for (const idx of available) {
+    if (heatmap[idx] > bestScore) {
+      bestScore = heatmap[idx];
+      bestCells = [idx];
+    } else if (heatmap[idx] === bestScore) {
+      bestCells.push(idx);
+    }
+  }
+
+  return bestCells[Math.floor(Math.random() * bestCells.length)] ?? available[0];
 }

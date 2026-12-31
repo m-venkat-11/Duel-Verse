@@ -59,35 +59,72 @@ export interface PongState {
   scorerUid: string | null;
 }
 
-// --- 6. Obstacle Rush ---
-export interface ObstaclePlayer {
-  uid: string;
-  x: number;       // 0..1000
-  y: number;       // track progress 0..3000
-  vx: number;
-  vy: number;
-  checkpoint: number;
-  isGrounded: boolean;
-  isStunned: boolean;
-  stunUntil: number;
-  finishTime: number | null;
+// --- 6. Cyber Reversi (8x8 Strategic Territory Duel) ---
+export interface CyberReversiState {
+  board: (string | null)[]; // 64 squares (8x8)
+  currentTurn: string;
+  colors: Record<string, 'amber' | 'cyan'>;
+  counts: Record<string, number>;
+  validMoves: number[];
+  lastMove: number | null;
+  lastFlipped: number[];
+  passedTurnNotice: string | null;
+  moveCount: number;
+  winnerUid: string | 'draw' | null;
+  isGameOver: boolean;
 }
 
-export interface MovingHazard {
+// --- 6B. Codebreaker Duel (1v1 Deductive Cipher Race) ---
+export interface CodebreakerGuess {
+  code: number[];
+  exact: number;
+  near: number;
+  timestamp: number;
+}
+
+export interface CodebreakerState {
+  codeLength: number;
+  maxAttempts: number;
+  phase: 'setup' | 'cracking' | 'finished';
+  secrets: Record<string, number[]>; // secret code owned by each player (for opponent to crack)
+  locked: Record<string, boolean>;
+  guesses: Record<string, CodebreakerGuess[]>;
+  exhausted: Record<string, boolean>;
+  winnerUid: string | 'draw' | null;
+  lastEvent: { uid: string; kind: 'hit' | 'crack' | 'miss'; timestamp: number } | null;
+}
+
+// --- 6C. Naval Strike (8x8 Sonar Fleet Deduction Duel) ---
+export interface NavalShip {
   id: string;
-  type: 'rotator' | 'oscillator' | 'moving_platform';
-  trackY: number;
-  periodMs: number;
-  width: number;
-  height: number;
+  name: string;
+  length: number;
+  cells: number[]; // indices 0..63
+  hits: number[];
+  sunk: boolean;
 }
 
-export interface ObstacleRushState {
-  courseSeed: number;
-  startTime: number;
-  players: Record<string, ObstaclePlayer>;
-  hazards: MovingHazard[];
-  finishOrder: string[];
+export interface NavalShot {
+  cell: number;
+  result: 'hit' | 'miss' | 'sunk';
+  shipId?: string;
+}
+
+export interface NavalStrikeState {
+  gridSize: number;
+  phase: 'deploy' | 'combat' | 'finished';
+  fleets: Record<string, NavalShip[]>;
+  ready: Record<string, boolean>;
+  shots: Record<string, NavalShot[]>; // shots fired BY uid
+  currentTurn: string;
+  lastShotInfo: {
+    shooterUid: string;
+    cell: number;
+    result: 'hit' | 'miss' | 'sunk';
+    shipName?: string;
+    timestamp: number;
+  } | null;
+  winnerUid: string | null;
 }
 
 // --- 7. Memory Match Duel ---

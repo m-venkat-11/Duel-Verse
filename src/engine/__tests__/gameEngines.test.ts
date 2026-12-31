@@ -31,9 +31,26 @@ import {
   rollLuckyDice
 } from '../luckyDiceEngine';
 import {
+  createCyberReversiInitialState,
+  applyReversiMove
+} from '../cyberReversiEngine';
+import {
+  createCodebreakerInitialState,
+  evaluateCodeGuess,
+  lockCodebreakerSecret,
+  submitCodebreakerGuess
+} from '../codebreakerEngine';
+import {
+  createNavalStrikeInitialState,
+  fireNavalShot
+} from '../navalStrikeEngine';
+import {
   getCyberBotTicTacToeMove,
   getCyberBotConnectFourMove,
   getCyberBotRPSChoice,
+  getCyberBotReversiMove,
+  getCyberBotCodebreakerGuess,
+  getCyberBotNavalMove,
   normalizeBotDifficulty
 } from '../cyberBotAi';
 
@@ -257,6 +274,54 @@ describe('Authoritative Game Engines & CyberBot AI', () => {
       const samples = Array.from({ length: 30 }, () => getCyberBotRPSChoice(history, 'master'));
       const paperCount = samples.filter((c) => c === 'paper').length;
       expect(paperCount).toBeGreaterThan(15);
+    });
+  });
+
+  // 7. Longer Cognitive Flagship Games
+  describe('Cyber Reversi, Codebreaker Duel & Naval Strike', () => {
+    it('flips flanked discs cleanly in Cyber Reversi', () => {
+      const state = createCyberReversiInitialState(['p1', 'p2']);
+      expect(state.counts['p1']).toBe(2);
+      expect(state.validMoves).toContain(19);
+      const res = applyReversiMove(state, 19, 'p1', ['p1', 'p2']);
+      expect(res.flippedCount).toBe(1);
+      expect(res.newState.counts['p1']).toBe(4);
+      expect(res.newState.counts['p2']).toBe(1);
+      expect(res.newState.currentTurn).toBe('p2');
+      const botMove = getCyberBotReversiMove(res.newState.board, 'p2', 'p1', 'master');
+      expect(res.newState.validMoves).toContain(botMove);
+    });
+
+    it('evaluates Codebreaker pins and allows Master bot to crack code via deduction', () => {
+      expect(evaluateCodeGuess([0, 1, 2, 2], [0, 2, 5, 1])).toEqual({ exact: 1, near: 2 });
+      let gs = createCodebreakerInitialState(['p1', 'bot_rival']);
+      gs = lockCodebreakerSecret(gs, 'p1', [2, 4, 1, 5], ['p1', 'bot_rival']);
+      expect(gs.phase).toBe('cracking');
+
+      let cracked = false;
+      for (let step = 0; step < 8; step++) {
+        const probe = getCyberBotCodebreakerGuess(gs.guesses['bot_rival'], 'master', 4, 6);
+        const res = submitCodebreakerGuess(gs, 'bot_rival', probe, ['p1', 'bot_rival']);
+        gs = res.newState;
+        if (res.cracked) {
+          cracked = true;
+          break;
+        }
+      }
+      expect(cracked).toBe(true);
+    });
+
+    it('awards bonus shot on Naval Strike hit and targets damaged hulls cleanly', () => {
+      let gs = createNavalStrikeInitialState(['p1', 'bot_rival']);
+      gs = { ...gs, ready: { p1: true, bot_rival: true }, phase: 'combat' };
+      const botCell = gs.fleets['bot_rival'][0].cells[0];
+      const hitRes = fireNavalShot(gs, 'p1', botCell, ['p1', 'bot_rival']);
+      expect(hitRes.result).toBe('hit');
+      expect(hitRes.newState.currentTurn).toBe('p1');
+
+      const botChoice = getCyberBotNavalMove(gs.fleets['p1'], [], 'master', 8);
+      expect(botChoice).toBeGreaterThanOrEqual(0);
+      expect(botChoice).toBeLessThan(64);
     });
   });
 });

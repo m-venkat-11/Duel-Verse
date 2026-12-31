@@ -29,13 +29,14 @@ const BOT_LABELS: Record<BotDifficulty, string> = {
 
 // Unique atmospheric background world per game so every game feels like its own real title!
 const WORLD_THEMES: Record<string, string> = {
+  cyberreversi: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(245, 158, 11, 0.25), rgba(10, 14, 24, 0.97) 74%)',
+  codebreaker: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(139, 92, 246, 0.28), rgba(10, 9, 24, 0.97) 74%)',
+  navalstrike: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(6, 182, 212, 0.28), rgba(4, 15, 28, 0.97) 74%)',
   tankduel: 'radial-gradient(ellipse 90% 65% at 50% 45%, rgba(180, 83, 9, 0.28), rgba(28, 18, 10, 0.96) 72%)',
-  sumospin: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(185, 28, 28, 0.30), rgba(18, 8, 14, 0.97) 72%)',
   knifemaster: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(153, 27, 27, 0.28), rgba(20, 10, 12, 0.97) 74%)',
   slapduel: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(217, 119, 6, 0.26), rgba(20, 12, 24, 0.97) 72%)',
   luckydice: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(5, 150, 105, 0.28), rgba(3, 22, 16, 0.97) 74%)',
   pong: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(14, 165, 233, 0.28), rgba(4, 14, 24, 0.97) 72%)',
-  obstaclerush: 'radial-gradient(ellipse 90% 65% at 50% 35%, rgba(56, 189, 248, 0.35), rgba(12, 29, 54, 0.96) 74%)',
   flappyspidey: 'radial-gradient(ellipse 90% 65% at 50% 40%, rgba(249, 115, 22, 0.28), rgba(23, 14, 42, 0.97) 72%)',
   connectfour: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(37, 99, 235, 0.28), rgba(7, 14, 34, 0.97) 74%)',
   tapfrenzy: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(234, 179, 8, 0.24), rgba(20, 12, 24, 0.97) 74%)',
@@ -277,8 +278,10 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
       )}
 
       {/* FULL-SCREEN, UNINTERRUPTED GAME ARENA */}
-      <div className="w-full max-w-[1400px] flex-1 flex flex-col items-center justify-center min-h-0 py-1 sm:py-2">
-        {children}
+      <div className="w-full max-w-[1400px] flex-1 flex flex-col items-center justify-start py-2 sm:py-3">
+        <div className="w-full my-auto flex flex-col items-center">
+          {children}
+        </div>
       </div>
 
       {/* TINY FLOATING REACTION PILL (Zero chunky website footer!) */}
