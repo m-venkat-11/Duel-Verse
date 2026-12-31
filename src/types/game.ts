@@ -147,24 +147,67 @@ export interface NeonCheckersState {
   isGameOver: boolean;
 }
 
-// --- 6E. Prism Mancala (6+1 Crystal Pit Sowing Tactics) ---
-export interface MancalaState {
-  pits: number[]; // indices 0..5 = P1, 6 = P1 Store, 7..12 = P2, 13 = P2 Store
+// --- 6E. Laser Boxes (Dots & Boxes 5x5 Territory Circuit) ---
+export interface LaserBoxesState {
+  rows: number;
+  cols: number;
+  hEdges: (string | null)[];
+  vEdges: (string | null)[];
+  boxes: (string | null)[];
+  scores: Record<string, number>;
+  colors: Record<string, 'amber' | 'cyan'>;
   currentTurn: string;
   p1Uid: string;
   p2Uid: string;
-  lastSowing: {
+  lastMove: {
+    kind: 'h' | 'v';
+    index: number;
     actorUid: string;
-    fromPit: number;
-    path: number[];
-    captured: number;
-    bonusTurn: boolean;
+    capturedBoxes: number[];
     ts: number;
   } | null;
   bonusTurn: boolean;
-  capturedGems: number;
+  winnerUid: string | 'draw' | null;
+  isGameOver: boolean;
+}
+
+// --- 6F. Five in a Row (11x11 Gomoku) ---
+export interface GomokuState {
+  size: number;
+  board: (string | null)[];
+  currentTurn: string;
+  p1Uid: string;
+  p2Uid: string;
+  colors: Record<string, 'amber' | 'cyan'>;
+  lastMove: number | null;
+  winningLine: number[] | null;
   moveCount: number;
-  winnerUid: string | null;
+  winnerUid: string | 'draw' | null;
+  isGameOver: boolean;
+}
+
+// --- 6G. Mine Hunter Duel (Competitive 1v1 Minesweeper) ---
+export interface MineDuelState {
+  size: number;
+  totalMines: number;
+  targetToWin: number;
+  mines: boolean[];
+  counts: number[];
+  revealed: boolean[];
+  claimedBy: (string | null)[];
+  explodedBy: (string | null)[];
+  scores: Record<string, number>;
+  currentTurn: string;
+  p1Uid: string;
+  p2Uid: string;
+  lastEvent: {
+    cell: number;
+    mode: 'scan' | 'flag';
+    actorUid: string;
+    outcome: 'safe' | 'cascade' | 'flagged_mine' | 'false_flag' | 'triggered_mine';
+    ts: number;
+  } | null;
+  winnerUid: string | 'draw' | null;
   isGameOver: boolean;
 }
 

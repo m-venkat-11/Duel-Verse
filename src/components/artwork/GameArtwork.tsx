@@ -34,10 +34,20 @@ const COVER_MAP: Record<string, { image: string; fallbackGradient: string; title
     fallbackGradient: 'from-amber-500 via-orange-500 to-cyan-500',
     title: 'Neon Checkers'
   },
-  mancala: {
-    image: '/assets/prism_mancala_cover.jpg',
-    fallbackGradient: 'from-purple-600 via-amber-500 to-cyan-500',
-    title: 'Prism Mancala'
+  laserboxes: {
+    image: '/assets/laser_boxes_cover.jpg',
+    fallbackGradient: 'from-cyan-500 via-teal-500 to-amber-500',
+    title: 'Laser Boxes'
+  },
+  gomoku: {
+    image: '/assets/gomoku_five_cover.jpg',
+    fallbackGradient: 'from-amber-500 via-orange-500 to-emerald-500',
+    title: 'Five in a Row'
+  },
+  mineduel: {
+    image: '/assets/mine_hunter_cover.jpg',
+    fallbackGradient: 'from-rose-500 via-amber-500 to-cyan-500',
+    title: 'Mine Hunter Duel'
   },
   connectfour: {
     image: '/assets/connect_four_cover.jpg',

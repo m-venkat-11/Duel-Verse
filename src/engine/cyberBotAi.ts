@@ -5,8 +5,25 @@
 import { getFlippedDiscsForMove, getReversiValidMoves } from './cyberReversiEngine';
 import { evaluateCodeGuess, generateRandomCipher } from './codebreakerEngine';
 import { applyCheckersMove, getLegalCheckersMoves } from './neonCheckersEngine';
-import { getMancalaValidPits, sowMancalaPit, P1_STORE, P2_STORE } from './mancalaEngine';
-import type { CodebreakerGuess, MancalaState, NavalShip, NavalShot, NeonCheckersState } from '../types/game';
+import {
+  BOX_COLS,
+  BOX_ROWS,
+  claimLaserBoxEdge,
+  countBoxesCompletedByEdge,
+  getBoxEdgeCount,
+  NUM_H_EDGES,
+  NUM_V_EDGES
+} from './laserBoxesEngine';
+import { checkGomokuWinner } from './gomokuEngine';
+import type {
+  CodebreakerGuess,
+  GomokuState,
+  LaserBoxesState,
+  MineDuelState,
+  NavalShip,
+  NavalShot,
+  NeonCheckersState
+} from '../types/game';
 
 export type BotDifficulty = 'casual' | 'pro' | 'master';
 
@@ -727,16 +744,40 @@ export function getCyberBotSpeech(
         { text: 'Sharp diagonal chain! Well played.', mood: 'defeated' }
       ]
     },
-    mancala: {
+    laserboxes: {
       turn: [
-        { text: 'Searching bonus-turn sowing chains & cross captures...', mood: 'thinking' },
-        { text: 'Computing crystal counts counter-clockwise!', mood: 'confident' }
+        { text: 'Scanning box edge chains to avoid opening double-cross traps...', mood: 'thinking' },
+        { text: 'One more edge completes a reactor core!', mood: 'confident' }
       ],
       win_round: [
-        { text: 'GOLDEN POT OVERFLOW! Store majority secured.', mood: 'confident' }
+        { text: 'TERRITORY CIRCUIT LOCKED! Grid majority secured.', mood: 'confident' }
       ],
       lose_round: [
-        { text: 'Great extra-turn sequence! Respect.', mood: 'defeated' }
+        { text: 'Brilliantly chained the endgame capture! Respect.', mood: 'defeated' }
+      ]
+    },
+    gomoku: {
+      turn: [
+        { text: 'Evaluating live-four and double-three diagonals...', mood: 'thinking' },
+        { text: 'Guard that open line before it connects 5!', mood: 'confident' }
+      ],
+      win_round: [
+        { text: 'FIVE IN A ROW! Clean alignment victory.', mood: 'confident' }
+      ],
+      lose_round: [
+        { text: 'You spotted a sneaky double threat! Well played.', mood: 'defeated' }
+      ]
+    },
+    mineduel: {
+      turn: [
+        { text: 'Deduction solver mapping safe numbers vs mines...', mood: 'thinking' },
+        { text: 'Minefield radar scanning next cluster!', mood: 'confident' }
+      ],
+      win_round: [
+        { text: '8 MINES DEFUSED! Deduction core wins cleanly.', mood: 'confident' }
+      ],
+      lose_round: [
+        { text: 'Lightning-fast logic! You defused the field first.', mood: 'defeated' }
       ]
     },
     rps: {
@@ -1223,91 +1264,286 @@ export function getCyberBotCheckersMove(
 }
 
 // -------------------------------------------------------------
-// 12. PRISM MANCALA AI (Bonus-Turn & Capture Minimax)
+// 12. LASER BOXES AI (Chain-Aware Dots & Boxes Strategy)
 // -------------------------------------------------------------
-function evaluateMancalaState(state: MancalaState, botUid: string): number {
-  const botIsP1 = botUid === state.p1Uid;
-  const botStore = state.pits[botIsP1 ? P1_STORE : P2_STORE] || 0;
-  const humanStore = state.pits[botIsP1 ? P2_STORE : P1_STORE] || 0;
-  const botSide = (botIsP1 ? state.pits.slice(0, 6) : state.pits.slice(7, 13)).reduce((a, b) => a + b, 0);
-  const humanSide = (botIsP1 ? state.pits.slice(7, 13) : state.pits.slice(0, 6)).reduce((a, b) => a + b, 0);
-
-  if (state.isGameOver) {
-    if (botStore > humanStore) return 5000 + (botStore - humanStore);
-    if (humanStore > botStore) return -5000 - (humanStore - botStore);
-    return 0;
-  }
-
-  return (botStore - humanStore) * 12 + (botSide - humanSide) * 2;
-}
-
-function alphabetaMancala(
-  state: MancalaState,
-  depth: number,
-  alpha: number,
-  beta: number,
-  botUid: string
-): number {
-  if (depth <= 0 || state.isGameOver) {
-    return evaluateMancalaState(state, botUid);
-  }
-
-  const actor = state.currentTurn;
-  const maximizing = actor === botUid;
-  const validPits = getMancalaValidPits(state.pits, actor, state.p1Uid);
-  if (validPits.length === 0) {
-    return evaluateMancalaState(state, botUid);
-  }
-
-  if (maximizing) {
-    let best = -Infinity;
-    for (const pit of validPits) {
-      const next = sowMancalaPit(state, pit, actor).newState;
-      const val = alphabetaMancala(next, depth - 1, alpha, beta, botUid);
-      if (val > best) best = val;
-      if (best > alpha) alpha = best;
-      if (beta <= alpha) break;
-    }
-    return best;
+function opensThreeSidedBox(
+  hEdges: (string | null)[],
+  vEdges: (string | null)[],
+  kind: 'h' | 'v',
+  index: number
+): boolean {
+  if (kind === 'h') {
+    const r = Math.floor(index / BOX_COLS);
+    const c = index % BOX_COLS;
+    if (r > 0 && getBoxEdgeCount(hEdges, vEdges, r - 1, c) === 2) return true;
+    if (r < BOX_ROWS && getBoxEdgeCount(hEdges, vEdges, r, c) === 2) return true;
   } else {
-    let best = Infinity;
-    for (const pit of validPits) {
-      const next = sowMancalaPit(state, pit, actor).newState;
-      const val = alphabetaMancala(next, depth - 1, alpha, beta, botUid);
-      if (val < best) best = val;
-      if (best < beta) beta = best;
-      if (beta <= alpha) break;
-    }
-    return best;
+    const r = Math.floor(index / (BOX_COLS + 1));
+    const c = index % (BOX_COLS + 1);
+    if (c > 0 && getBoxEdgeCount(hEdges, vEdges, r, c - 1) === 2) return true;
+    if (c < BOX_COLS && getBoxEdgeCount(hEdges, vEdges, r, c) === 2) return true;
   }
+  return false;
 }
 
-export function getCyberBotMancalaMove(
-  state: MancalaState,
+export function getCyberBotLaserBoxesMove(
+  state: LaserBoxesState,
   botUid: string,
   difficulty: BotDifficulty = 'pro'
-): number {
-  const validPits = getMancalaValidPits(state.pits, botUid, state.p1Uid);
-  if (validPits.length === 0) return -1;
+): { kind: 'h' | 'v'; index: number } | null {
+  const candidates: { kind: 'h' | 'v'; index: number; cap: number; risky: boolean }[] = [];
 
-  if (difficulty === 'casual' && Math.random() < 0.45) {
-    return validPits[Math.floor(Math.random() * validPits.length)];
+  for (let i = 0; i < NUM_H_EDGES; i++) {
+    if (state.hEdges[i] === null) {
+      candidates.push({
+        kind: 'h',
+        index: i,
+        cap: countBoxesCompletedByEdge(state.hEdges, state.vEdges, 'h', i),
+        risky: opensThreeSidedBox(state.hEdges, state.vEdges, 'h', i)
+      });
+    }
   }
-
-  const depth = difficulty === 'casual' ? 2 : difficulty === 'pro' ? 4 : 6;
-  let bestScore = -Infinity;
-  let bestPits: number[] = [];
-
-  for (const pit of validPits) {
-    const next = sowMancalaPit(state, pit, botUid).newState;
-    const score = alphabetaMancala(next, depth - 1, -Infinity, Infinity, botUid);
-    if (score > bestScore) {
-      bestScore = score;
-      bestPits = [pit];
-    } else if (score === bestScore) {
-      bestPits.push(pit);
+  for (let i = 0; i < NUM_V_EDGES; i++) {
+    if (state.vEdges[i] === null) {
+      candidates.push({
+        kind: 'v',
+        index: i,
+        cap: countBoxesCompletedByEdge(state.hEdges, state.vEdges, 'v', i),
+        risky: opensThreeSidedBox(state.hEdges, state.vEdges, 'v', i)
+      });
     }
   }
 
-  return bestPits[Math.floor(Math.random() * bestPits.length)] ?? validPits[0];
+  if (candidates.length === 0) return null;
+
+  const scoring = candidates.filter((c) => c.cap > 0);
+  if (scoring.length > 0 && (difficulty !== 'casual' || Math.random() < 0.72)) {
+    scoring.sort((a, b) => b.cap - a.cap);
+    return { kind: scoring[0].kind, index: scoring[0].index };
+  }
+
+  const safe = candidates.filter((c) => !c.risky);
+  if (safe.length > 0 && (difficulty !== 'casual' || Math.random() < 0.55)) {
+    const pick = safe[Math.floor(Math.random() * safe.length)];
+    return { kind: pick.kind, index: pick.index };
+  }
+
+  // On Master when forced to open a 3-sided box, simulate opponent's greedy capture cascade and pick smallest sacrifice
+  if (difficulty === 'master' && candidates.length > 1) {
+    let bestEdge = candidates[0];
+    let minConceded = Infinity;
+    for (const c of candidates.slice(0, 16)) {
+      let sim = claimLaserBoxEdge(state, c.kind, c.index, botUid).newState;
+      let conceded = 0;
+      while (!sim.isGameOver && sim.currentTurn !== botUid) {
+        let grabbed = false;
+        for (let hi = 0; hi < NUM_H_EDGES && !grabbed; hi++) {
+          if (sim.hEdges[hi] === null && countBoxesCompletedByEdge(sim.hEdges, sim.vEdges, 'h', hi) > 0) {
+            const res = claimLaserBoxEdge(sim, 'h', hi, sim.currentTurn);
+            sim = res.newState;
+            conceded += res.capturedBoxes.length;
+            grabbed = true;
+          }
+        }
+        for (let vi = 0; vi < NUM_V_EDGES && !grabbed; vi++) {
+          if (sim.vEdges[vi] === null && countBoxesCompletedByEdge(sim.hEdges, sim.vEdges, 'v', vi) > 0) {
+            const res = claimLaserBoxEdge(sim, 'v', vi, sim.currentTurn);
+            sim = res.newState;
+            conceded += res.capturedBoxes.length;
+            grabbed = true;
+          }
+        }
+        if (!grabbed) break;
+      }
+      if (conceded < minConceded) {
+        minConceded = conceded;
+        bestEdge = c;
+      }
+    }
+    return { kind: bestEdge.kind, index: bestEdge.index };
+  }
+
+  const fallback = candidates[Math.floor(Math.random() * candidates.length)];
+  return { kind: fallback.kind, index: fallback.index };
+}
+
+// -------------------------------------------------------------
+// 13. FIVE IN A ROW (GOMOKU 11x11) AI (Pattern & Fork Threat Solver)
+// -------------------------------------------------------------
+function scoreGomokuCell(board: (string | null)[], N: number, idx: number, uid: string): number {
+  const r0 = Math.floor(idx / N);
+  const c0 = idx % N;
+  const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
+  let total = 0;
+
+  for (const [dr, dc] of dirs) {
+    let count = 1;
+    let openEnds = 0;
+
+    for (const sign of [1, -1]) {
+      let step = 1;
+      while (step < 5) {
+        const nr = r0 + dr * step * sign;
+        const nc = c0 + dc * step * sign;
+        if (nr < 0 || nr >= N || nc < 0 || nc >= N) break;
+        const val = board[nr * N + nc];
+        if (val === uid) {
+          count++;
+          step++;
+        } else {
+          if (val === null) openEnds++;
+          break;
+        }
+      }
+    }
+
+    if (count >= 5) total += 100000;
+    else if (count === 4 && openEnds === 2) total += 15000;
+    else if (count === 4 && openEnds === 1) total += 2400;
+    else if (count === 3 && openEnds === 2) total += 1800;
+    else if (count === 3 && openEnds === 1) total += 220;
+    else if (count === 2 && openEnds === 2) total += 160;
+    else total += count * 12 + openEnds * 4;
+  }
+
+  return total;
+}
+
+export function getCyberBotGomokuMove(
+  state: GomokuState,
+  botUid: string,
+  humanUid: string,
+  difficulty: BotDifficulty = 'pro'
+): number {
+  const N = state.size || 11;
+  const board = state.board;
+  const center = Math.floor(N / 2) * N + Math.floor(N / 2);
+  if (state.moveCount === 0 && board[center] === null) return center;
+
+  const candidates: number[] = [];
+  for (let i = 0; i < N * N; i++) {
+    if (board[i] !== null) continue;
+    const r = Math.floor(i / N);
+    const c = i % N;
+    let nearStone = false;
+    for (let dr = -2; dr <= 2 && !nearStone; dr++) {
+      for (let dc = -2; dc <= 2; dc++) {
+        const nr = r + dr;
+        const nc = c + dc;
+        if (nr >= 0 && nr < N && nc >= 0 && nc < N && board[nr * N + nc] !== null) {
+          nearStone = true;
+          break;
+        }
+      }
+    }
+    if (nearStone) candidates.push(i);
+  }
+
+  if (candidates.length === 0) return board.findIndex((c) => c === null);
+
+  if (difficulty === 'casual' && Math.random() < 0.35) {
+    return candidates[Math.floor(Math.random() * candidates.length)];
+  }
+
+  // Direct win check
+  for (const idx of candidates) {
+    const test = [...board];
+    test[idx] = botUid;
+    if (checkGomokuWinner(test, N).winnerUid === botUid) return idx;
+  }
+  // Direct block check
+  for (const idx of candidates) {
+    const test = [...board];
+    test[idx] = humanUid;
+    if (checkGomokuWinner(test, N).winnerUid === humanUid) return idx;
+  }
+
+  let bestScore = -Infinity;
+  let bestMoves: number[] = [];
+
+  for (const idx of candidates) {
+    const attack = scoreGomokuCell(board, N, idx, botUid);
+    const defense = scoreGomokuCell(board, N, idx, humanUid) * (difficulty === 'master' ? 0.96 : 0.88);
+    const distCenter = Math.abs(Math.floor(idx / N) - N / 2) + Math.abs((idx % N) - N / 2);
+    const score = attack + defense - distCenter * 2 + (difficulty === 'casual' ? Math.random() * 60 : 0);
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestMoves = [idx];
+    } else if (score === bestScore) {
+      bestMoves.push(idx);
+    }
+  }
+
+  return bestMoves[Math.floor(Math.random() * bestMoves.length)] ?? candidates[0];
+}
+
+// -------------------------------------------------------------
+// 14. MINE HUNTER DUEL AI (Logical Constraint Deduction Solver)
+// -------------------------------------------------------------
+export function getCyberBotMineDuelMove(
+  state: MineDuelState,
+  difficulty: BotDifficulty = 'pro'
+): { cellIndex: number; mode: 'scan' | 'flag' } | null {
+  const N = state.size || 9;
+  const openTiles: number[] = [];
+  for (let i = 0; i < N * N; i++) {
+    if (!state.revealed[i] && state.claimedBy[i] === null) {
+      openTiles.push(i);
+    }
+  }
+  if (openTiles.length === 0) return null;
+
+  const sureMines: number[] = [];
+  const sureSafe: number[] = [];
+
+  for (let i = 0; i < N * N; i++) {
+    if (!state.revealed[i] || state.counts[i] === 0) continue;
+    const r = Math.floor(i / N);
+    const c = i % N;
+    const hiddenNeighbors: number[] = [];
+    let knownAdjMines = 0;
+
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const nr = r + dr;
+        const nc = c + dc;
+        if (nr < 0 || nr >= N || nc < 0 || nc >= N) continue;
+        const ni = nr * N + nc;
+        if (state.claimedBy[ni] !== null) knownAdjMines++;
+        else if (!state.revealed[ni]) hiddenNeighbors.push(ni);
+      }
+    }
+
+    const remMines = state.counts[i] - knownAdjMines;
+    if (hiddenNeighbors.length > 0) {
+      if (remMines === hiddenNeighbors.length) {
+        sureMines.push(...hiddenNeighbors);
+      } else if (remMines === 0) {
+        sureSafe.push(...hiddenNeighbors);
+      }
+    }
+  }
+
+  const detectChance = difficulty === 'master' ? 1.0 : difficulty === 'pro' ? 0.85 : 0.55;
+  if (sureMines.length > 0 && Math.random() < detectChance) {
+    return {
+      cellIndex: sureMines[Math.floor(Math.random() * sureMines.length)],
+      mode: 'flag'
+    };
+  }
+
+  if (sureSafe.length > 0 && Math.random() < detectChance) {
+    return {
+      cellIndex: sureSafe[Math.floor(Math.random() * sureSafe.length)],
+      mode: 'scan'
+    };
+  }
+
+  // Otherwise pick an open tile cleanly to reveal safe frontier
+  return {
+    cellIndex: openTiles[Math.floor(Math.random() * openTiles.length)],
+    mode: 'scan'
+  };
 }

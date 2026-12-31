@@ -1,12 +1,14 @@
 import type { NavalShip, NavalShot, NavalStrikeState } from '../types/game';
 
-export const NAVAL_GRID_SIZE = 8;
+export const NAVAL_GRID_SIZE = 10;
 
 export const FLEET_TEMPLATES = [
-  { id: 'dreadnought', name: 'Dreadnought', length: 4 },
+  { id: 'carrier', name: 'Aircraft Carrier', length: 5 },
+  { id: 'battleship', name: 'Battleship', length: 4 },
   { id: 'cruiser', name: 'Cruiser', length: 3 },
-  { id: 'destroyer', name: 'Destroyer', length: 2 },
-  { id: 'submarine', name: 'Submarine', length: 2 }
+  { id: 'corvette', name: 'Corvette', length: 3 },
+  { id: 'submarine', name: 'Submarine', length: 3 },
+  { id: 'patrol', name: 'Patrol Boat', length: 2 }
 ];
 
 export function canPlaceShipAt(

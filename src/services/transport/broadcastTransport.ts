@@ -19,7 +19,9 @@ import {
   createNavalStrikeInitialState
 } from '../../engine/navalStrikeEngine';
 import { applyCheckersMove, createNeonCheckersInitialState } from '../../engine/neonCheckersEngine';
-import { sowMancalaPit, createMancalaInitialState } from '../../engine/mancalaEngine';
+import { claimLaserBoxEdge, createLaserBoxesInitialState } from '../../engine/laserBoxesEngine';
+import { placeGomokuStone, createGomokuInitialState } from '../../engine/gomokuEngine';
+import { performMineDuelAction, createMineDuelInitialState } from '../../engine/mineDuelEngine';
 import { registerTankKill, resetTankDuelRound } from '../../engine/tankDuelEngine';
 import { registerSlapStrike, registerFalseDodge } from '../../engine/slapDuelEngine';
 import { registerKnifeThrow, resetKnifeMasterRound } from '../../engine/knifeMasterEngine';
@@ -336,7 +338,17 @@ export class BroadcastTransport implements IRoomTransport {
     });
 
     room.selectedGameId = newGameId;
-    room.maxRounds = ['cyberreversi', 'codebreaker', 'navalstrike', 'neoncheckers', 'mancala', 'connectfour', 'memorymatch'].includes(newGameId)
+    room.maxRounds = [
+      'cyberreversi',
+      'codebreaker',
+      'navalstrike',
+      'neoncheckers',
+      'laserboxes',
+      'gomoku',
+      'mineduel',
+      'connectfour',
+      'memorymatch'
+    ].includes(newGameId)
       ? 1
       : Math.max(room.maxRounds || 3, 3);
     room.rematchVotes = {};
@@ -958,10 +970,10 @@ export class BroadcastTransport implements IRoomTransport {
         break;
       }
 
-      // --- Prism Mancala ---
-      case 'MANCALA_SOW': {
-        const { pitIndex } = payload;
-        const res = sowMancalaPit(room.gameState, pitIndex, playerUid);
+      // --- Laser Boxes (Dots & Boxes) ---
+      case 'BOXES_CLAIM_EDGE': {
+        const { kind, index } = payload;
+        const res = claimLaserBoxEdge(room.gameState, kind, index, playerUid);
         room.gameState = res.newState;
         if (res.roundOver) {
           if (res.winnerUid && res.winnerUid !== 'draw') {
@@ -977,7 +989,73 @@ export class BroadcastTransport implements IRoomTransport {
                 if (currentRoom && currentRoom.status === 'playing') {
                   currentRoom.currentRound += 1;
                   currentRoom.roundWinnerUid = null;
-                  currentRoom.gameState = createMancalaInitialState(playerUids);
+                  currentRoom.gameState = createLaserBoxesInitialState(playerUids);
+                  this.saveAndBroadcast(currentRoom);
+                }
+              }, 2000);
+            }
+          } else {
+            room.roundWinnerUid = 'draw';
+            room.status = 'match_end';
+            room.matchWinnerUid = 'draw';
+          }
+        }
+        break;
+      }
+
+      // --- Five in a Row (Gomoku 11x11) ---
+      case 'GOMOKU_PLACE': {
+        const { cellIndex } = payload;
+        const res = placeGomokuStone(room.gameState, cellIndex, playerUid);
+        room.gameState = res.newState;
+        if (res.roundOver) {
+          if (res.winnerUid && res.winnerUid !== 'draw') {
+            room.scores[res.winnerUid] = (room.scores[res.winnerUid] || 0) + 1;
+            room.roundWinnerUid = res.winnerUid;
+            const targetGoal = room.maxRounds || 1;
+            if (room.scores[res.winnerUid] >= targetGoal) {
+              room.status = 'match_end';
+              room.matchWinnerUid = res.winnerUid;
+            } else {
+              setTimeout(() => {
+                const currentRoom = this.getStoredRoom(action.roomId);
+                if (currentRoom && currentRoom.status === 'playing') {
+                  currentRoom.currentRound += 1;
+                  currentRoom.roundWinnerUid = null;
+                  currentRoom.gameState = createGomokuInitialState(playerUids);
+                  this.saveAndBroadcast(currentRoom);
+                }
+              }, 2000);
+            }
+          } else {
+            room.roundWinnerUid = 'draw';
+            room.status = 'match_end';
+            room.matchWinnerUid = 'draw';
+          }
+        }
+        break;
+      }
+
+      // --- Mine Hunter Duel ---
+      case 'MINE_ACTION': {
+        const { cellIndex, mode } = payload;
+        const res = performMineDuelAction(room.gameState, cellIndex, mode || 'scan', playerUid);
+        room.gameState = res.newState;
+        if (res.roundOver) {
+          if (res.winnerUid && res.winnerUid !== 'draw') {
+            room.scores[res.winnerUid] = (room.scores[res.winnerUid] || 0) + 1;
+            room.roundWinnerUid = res.winnerUid;
+            const targetGoal = room.maxRounds || 1;
+            if (room.scores[res.winnerUid] >= targetGoal) {
+              room.status = 'match_end';
+              room.matchWinnerUid = res.winnerUid;
+            } else {
+              setTimeout(() => {
+                const currentRoom = this.getStoredRoom(action.roomId);
+                if (currentRoom && currentRoom.status === 'playing') {
+                  currentRoom.currentRound += 1;
+                  currentRoom.roundWinnerUid = null;
+                  currentRoom.gameState = createMineDuelInitialState(playerUids);
                   this.saveAndBroadcast(currentRoom);
                 }
               }, 2000);

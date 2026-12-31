@@ -29,7 +29,9 @@ import { CyberReversiView } from './components/games/CyberReversiView';
 import { CodebreakerView } from './components/games/CodebreakerView';
 import { NavalStrikeView } from './components/games/NavalStrikeView';
 import { NeonCheckersView } from './components/games/NeonCheckersView';
-import { MancalaView } from './components/games/MancalaView';
+import { LaserBoxesView } from './components/games/LaserBoxesView';
+import { GomokuView } from './components/games/GomokuView';
+import { MineDuelView } from './components/games/MineDuelView';
 import { MemoryMatchView } from './components/games/MemoryMatchView';
 import { NumberBlitzView } from './components/games/NumberBlitzView';
 import { TapFrenzyView } from './components/games/TapFrenzyView';
@@ -51,7 +53,9 @@ import {
   getCyberBotCodebreakerGuess,
   getCyberBotNavalMove,
   getCyberBotCheckersMove,
-  getCyberBotMancalaMove,
+  getCyberBotLaserBoxesMove,
+  getCyberBotGomokuMove,
+  getCyberBotMineDuelMove,
   type BotDifficulty
 } from './engine/cyberBotAi';
 
@@ -440,16 +444,50 @@ export function App() {
       }
     }
 
-    // 10. Prism Mancala (Extra-Turn & Capture Minimax)
-    if (room.selectedGameId === 'mancala' && gs.currentTurn === botUid && !gs.isGameOver) {
-      const pitIndex = getCyberBotMancalaMove(gs, botUid, botDifficulty);
-      if (pitIndex !== -1) {
+    // 10. Laser Boxes (Dots & Boxes AI)
+    if (room.selectedGameId === 'laserboxes' && gs.currentTurn === botUid && !gs.isGameOver) {
+      const edge = getCyberBotLaserBoxesMove(gs, botUid, botDifficulty);
+      if (edge) {
         const timer = setTimeout(() => {
           activeTransport.dispatchAction({
-            type: 'MANCALA_SOW',
+            type: 'BOXES_CLAIM_EDGE',
             roomId: room.roomId,
             playerUid: botUid,
-            payload: { pitIndex, actingUid: botUid },
+            payload: { kind: edge.kind, index: edge.index, actingUid: botUid },
+            timestamp: Date.now()
+          });
+        }, 520);
+        return () => clearTimeout(timer);
+      }
+    }
+
+    // 11. Five in a Row (Gomoku 11x11 Pattern AI)
+    if (room.selectedGameId === 'gomoku' && gs.currentTurn === botUid && !gs.isGameOver) {
+      const cell = getCyberBotGomokuMove(gs, botUid, profile.uid, botDifficulty);
+      if (cell !== -1) {
+        const timer = setTimeout(() => {
+          activeTransport.dispatchAction({
+            type: 'GOMOKU_PLACE',
+            roomId: room.roomId,
+            playerUid: botUid,
+            payload: { cellIndex: cell, actingUid: botUid },
+            timestamp: Date.now()
+          });
+        }, 540);
+        return () => clearTimeout(timer);
+      }
+    }
+
+    // 12. Mine Hunter Duel (Constraint Deduction AI)
+    if (room.selectedGameId === 'mineduel' && gs.currentTurn === botUid && !gs.isGameOver) {
+      const move = getCyberBotMineDuelMove(gs, botDifficulty);
+      if (move) {
+        const timer = setTimeout(() => {
+          activeTransport.dispatchAction({
+            type: 'MINE_ACTION',
+            roomId: room.roomId,
+            playerUid: botUid,
+            payload: { cellIndex: move.cellIndex, mode: move.mode, actingUid: botUid },
             timestamp: Date.now()
           });
         }, 620);
@@ -864,9 +902,25 @@ export function App() {
             onDispatchAction={handleDispatchAction}
           />
         );
-      case 'mancala':
+      case 'laserboxes':
         return (
-          <MancalaView
+          <LaserBoxesView
+            room={room}
+            playerUid={profile.uid}
+            onDispatchAction={handleDispatchAction}
+          />
+        );
+      case 'gomoku':
+        return (
+          <GomokuView
+            room={room}
+            playerUid={profile.uid}
+            onDispatchAction={handleDispatchAction}
+          />
+        );
+      case 'mineduel':
+        return (
+          <MineDuelView
             room={room}
             playerUid={profile.uid}
             onDispatchAction={handleDispatchAction}

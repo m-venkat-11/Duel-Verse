@@ -49,9 +49,17 @@ import {
   applyCheckersMove
 } from '../neonCheckersEngine';
 import {
-  createMancalaInitialState,
-  sowMancalaPit
-} from '../mancalaEngine';
+  createLaserBoxesInitialState,
+  claimLaserBoxEdge
+} from '../laserBoxesEngine';
+import {
+  createGomokuInitialState,
+  placeGomokuStone
+} from '../gomokuEngine';
+import {
+  createMineDuelInitialState,
+  performMineDuelAction
+} from '../mineDuelEngine';
 import {
   getCyberBotTicTacToeMove,
   getCyberBotConnectFourMove,
@@ -327,31 +335,51 @@ describe('Authoritative Game Engines & CyberBot AI', () => {
       expect(hitRes.result).toBe('hit');
       expect(hitRes.newState.currentTurn).toBe('p1');
 
-      const botChoice = getCyberBotNavalMove(gs.fleets['p1'], [], 'master', 8);
+      const botChoice = getCyberBotNavalMove(gs.fleets['p1'], [], 'master', gs.gridSize);
       expect(botChoice).toBeGreaterThanOrEqual(0);
-      expect(botChoice).toBeLessThan(64);
+      expect(botChoice).toBeLessThan(gs.gridSize * gs.gridSize);
+      expect(gs.fleets['p1']).toHaveLength(6);
     });
   });
 
-  // 8. Neon Checkers & Prism Mancala
-  describe('Neon Checkers & Prism Mancala', () => {
+  // 8. Neon Checkers, Laser Boxes, Five in a Row & Mine Hunter Duel
+  describe('Neon Checkers, Laser Boxes, Gomoku & Mine Hunter', () => {
     it('initializes Checkers 12v12 pieces and enforces diagonal captures', () => {
       const gs = createNeonCheckersInitialState(['p1', 'p2']);
       expect(gs.board.filter((p) => p?.owner === 'p1')).toHaveLength(12);
       expect(gs.board.filter((p) => p?.owner === 'p2')).toHaveLength(12);
-      // P1 row 5 col 0 (idx 40) -> steps forward to row 4 col 1 (idx 33)
       const res = applyCheckersMove(gs, 40, 33, 'p1');
       expect(res.newState.board[33]?.owner).toBe('p1');
       expect(res.newState.currentTurn).toBe('p2');
     });
 
-    it('awards bonus turn when Mancala final stone lands in own store and captures across empty pit', () => {
-      const gs = createMancalaInitialState(['p1', 'p2']);
-      // Pit 2 has 4 stones -> lands at pit 6 (P1 Store) -> Bonus Turn!
-      const bonusRes = sowMancalaPit(gs, 2, 'p1');
-      expect(bonusRes.bonusTurn).toBe(true);
-      expect(bonusRes.newState.currentTurn).toBe('p1');
-      expect(bonusRes.newState.pits[6]).toBe(1);
+    it('captures boxes cleanly in Laser Boxes and detects 5-in-a-row in Gomoku', () => {
+      let lb = createLaserBoxesInitialState(['p1', 'bot_rival']);
+      lb = claimLaserBoxEdge(lb, 'h', 0, 'p1').newState;
+      lb = claimLaserBoxEdge(lb, 'h', 5, 'bot_rival').newState;
+      lb = claimLaserBoxEdge(lb, 'v', 0, 'p1').newState;
+      const fin = claimLaserBoxEdge(lb, 'v', 1, 'bot_rival');
+      expect(fin.capturedBoxes).toContain(0);
+      expect(fin.bonusTurn).toBe(true);
+
+      let gm = createGomokuInitialState(['p1', 'p2']);
+      for (let i = 0; i < 4; i++) {
+        gm = placeGomokuStone(gm, i, 'p1').newState;
+        gm = placeGomokuStone(gm, 20 + i, 'p2').newState;
+      }
+      const winRes = placeGomokuStone(gm, 4, 'p1');
+      expect(winRes.roundOver).toBe(true);
+      expect(winRes.winnerUid).toBe('p1');
+    });
+
+    it('flags deduced mines for points and bonus turns in Mine Hunter Duel', () => {
+      const ms = createMineDuelInitialState(['p1', 'p2']);
+      const mineIdx = ms.mines.findIndex((hasMine, idx) => hasMine && !ms.revealed[idx]);
+      expect(mineIdx).toBeGreaterThanOrEqual(0);
+      const res = performMineDuelAction(ms, mineIdx, 'flag', 'p1');
+      expect(res.outcome).toBe('flagged_mine');
+      expect(res.newState.scores['p1']).toBe(1);
+      expect(res.newState.currentTurn).toBe('p1');
     });
   });
 });

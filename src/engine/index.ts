@@ -7,7 +7,9 @@ import { createCyberReversiInitialState } from './cyberReversiEngine';
 import { createCodebreakerInitialState } from './codebreakerEngine';
 import { createNavalStrikeInitialState } from './navalStrikeEngine';
 import { createNeonCheckersInitialState } from './neonCheckersEngine';
-import { createMancalaInitialState } from './mancalaEngine';
+import { createLaserBoxesInitialState } from './laserBoxesEngine';
+import { createGomokuInitialState } from './gomokuEngine';
+import { createMineDuelInitialState } from './mineDuelEngine';
 import { createMemoryMatchInitialState } from './memoryMatchEngine';
 import { createNumberBlitzInitialState } from './numberBlitzEngine';
 import { createTapFrenzyInitialState } from './tapFrenzyEngine';
@@ -39,8 +41,12 @@ export function initializeGameState(gameId: string, playerUids: string[], target
       return createNavalStrikeInitialState(playerUids);
     case 'neoncheckers':
       return createNeonCheckersInitialState(playerUids);
-    case 'mancala':
-      return createMancalaInitialState(playerUids);
+    case 'laserboxes':
+      return createLaserBoxesInitialState(playerUids);
+    case 'gomoku':
+      return createGomokuInitialState(playerUids);
+    case 'mineduel':
+      return createMineDuelInitialState(playerUids);
     case 'memorymatch':
       return createMemoryMatchInitialState(playerUids);
     case 'numberblitz':
@@ -75,7 +81,9 @@ export * from './cyberReversiEngine';
 export * from './codebreakerEngine';
 export * from './navalStrikeEngine';
 export * from './neonCheckersEngine';
-export * from './mancalaEngine';
+export * from './laserBoxesEngine';
+export * from './gomokuEngine';
+export * from './mineDuelEngine';
 export * from './memoryMatchEngine';
 export * from './numberBlitzEngine';
 export * from './tapFrenzyEngine';
