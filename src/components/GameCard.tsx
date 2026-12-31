@@ -70,9 +70,12 @@ export const GameCard: React.FC<GameCardProps> = ({
         soundService.playClick();
         onSelect(game.id);
       }}
-      className={`group arcade-cartridge w-full text-left rounded-2xl overflow-hidden flex flex-col cursor-pointer ${
+      className={`group arcade-cartridge w-full text-left rounded-2xl overflow-hidden flex flex-col cursor-pointer transition-all duration-200 hover:-translate-y-1.5 ${
         isSelected ? 'ring-2 ring-cyan-400 border-cyan-400' : ''
       }`}
+      style={{
+        boxShadow: isSelected ? `0 12px 30px -8px ${game.accentColor}66` : undefined
+      }}
     >
       {/* Full-bleed 16:9 Artwork */}
       <div className="relative w-full">

@@ -27,6 +27,27 @@ const BOT_LABELS: Record<BotDifficulty, string> = {
   master: 'Hard'
 };
 
+// Unique atmospheric background world per game so every game feels like its own real title!
+const WORLD_THEMES: Record<string, string> = {
+  tankduel: 'radial-gradient(ellipse 90% 65% at 50% 45%, rgba(180, 83, 9, 0.28), rgba(28, 18, 10, 0.96) 72%)',
+  sumospin: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(185, 28, 28, 0.30), rgba(18, 8, 14, 0.97) 72%)',
+  knifemaster: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(153, 27, 27, 0.28), rgba(20, 10, 12, 0.97) 74%)',
+  slapduel: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(217, 119, 6, 0.26), rgba(20, 12, 24, 0.97) 72%)',
+  luckydice: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(5, 150, 105, 0.28), rgba(3, 22, 16, 0.97) 74%)',
+  pong: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(14, 165, 233, 0.28), rgba(4, 14, 24, 0.97) 72%)',
+  obstaclerush: 'radial-gradient(ellipse 90% 65% at 50% 35%, rgba(56, 189, 248, 0.35), rgba(12, 29, 54, 0.96) 74%)',
+  flappyspidey: 'radial-gradient(ellipse 90% 65% at 50% 40%, rgba(249, 115, 22, 0.28), rgba(23, 14, 42, 0.97) 72%)',
+  connectfour: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(37, 99, 235, 0.28), rgba(7, 14, 34, 0.97) 74%)',
+  tapfrenzy: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(234, 179, 8, 0.24), rgba(20, 12, 24, 0.97) 74%)',
+  reactionrush: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(16, 185, 129, 0.24), rgba(6, 18, 18, 0.97) 74%)',
+  rps: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(168, 85, 247, 0.28), rgba(16, 9, 28, 0.97) 74%)',
+  memorymatch: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(139, 92, 246, 0.26), rgba(12, 10, 28, 0.97) 74%)',
+  numberblitz: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(6, 182, 212, 0.26), rgba(6, 18, 28, 0.97) 74%)',
+  tictactoe: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(236, 72, 153, 0.22), rgba(16, 10, 28, 0.97) 74%)',
+  cyber2048: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(124, 58, 237, 0.25), rgba(12, 10, 26, 0.97) 74%)',
+  cybersudoku: 'radial-gradient(ellipse 85% 65% at 50% 45%, rgba(14, 165, 233, 0.22), rgba(7, 16, 30, 0.97) 74%)'
+};
+
 export const ArenaStage: React.FC<ArenaStageProps> = ({
   room,
   playerUid,
@@ -79,86 +100,84 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
     setTimeout(() => setActiveTaunt(null), 1600);
   };
 
+  const worldBg = WORLD_THEMES[game.id] || WORLD_THEMES.tankduel;
+
   return (
-    <div className="w-full max-w-[1380px] mx-auto min-h-[calc(100dvh-1.25rem)] flex flex-col items-center justify-between gap-2.5 px-1 sm:px-2">
-      {/* PAPERGAMES-INSPIRED SYMMETRICAL TOP HUD BAR (Zero overlap down to 320px) */}
-      <div className="w-full console-bezel rounded-2xl px-3 sm:px-4 py-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 shrink-0">
-        {/* Left: Back Button + Optional Room Code */}
-        <div className="flex items-center gap-2 shrink-0 order-1">
+    <div
+      className="fixed inset-0 z-30 flex flex-col items-center justify-between overflow-y-auto overflow-x-hidden px-2 sm:px-4 py-2 sm:py-3"
+      style={{ background: worldBg }}
+    >
+      {/* SLIM FLOATING IN-GAME HUD (Zero dashboard feel!) */}
+      <div className="w-full max-w-[1400px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 shrink-0 z-20">
+        {/* Left: Minimal Exit + Room Code */}
+        <div className="flex items-center gap-1.5 shrink-0 order-1">
           <button
             type="button"
             onClick={() => {
               soundService.playClick();
               onLeaveRoom();
             }}
-            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-white font-['Outfit'] font-bold text-xs active:scale-95 transition cursor-pointer"
-            title="Back to Games"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/55 hover:bg-black/75 backdrop-blur-md border border-white/15 text-white font-['Outfit'] font-bold text-xs active:scale-95 transition cursor-pointer shadow-lg"
+            title="Exit to Games"
           >
-            <ArrowLeft className="w-3.5 h-3.5 text-slate-300 stroke-[2.5]" />
-            <span className="hidden min-[400px]:inline sm:inline">Games</span>
+            <ArrowLeft className="w-3.5 h-3.5 stroke-[2.8]" />
+            <span className="hidden min-[400px]:inline">Exit</span>
           </button>
 
           {!isSolo && !isBotPlaying && (
             <button
               type="button"
               onClick={handleCopyCode}
-              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900 border border-white/10 hover:border-cyan-400 text-[11px] font-mono font-bold text-cyan-300 transition cursor-pointer"
+              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-cyan-400/35 hover:border-cyan-300 text-[11px] font-mono font-bold text-cyan-200 transition cursor-pointer shadow-lg"
               title="Copy room code"
             >
               <span>{room.roomId}</span>
-              {copiedCode ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3 text-slate-400" />}
+              {copiedCode ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3 text-slate-300" />}
             </button>
           )}
         </div>
 
-        {/* Center: Clean Matchup Scoreboard OR Solo Title */}
+        {/* Center: Floating Esports VS Scoreboard Pill */}
         {isSolo ? (
-          <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl led-well border border-violet-500/30 order-2">
-            <span className="font-['Outfit'] font-black text-xs sm:text-sm text-white">{game.title}</span>
-            <span className="text-[10px] font-bold text-violet-300 px-2 py-0.5 rounded-full bg-violet-500/20">
-              Solo
+          <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 shadow-lg order-2">
+            <span className="font-['Outfit'] font-black text-xs sm:text-sm text-white tracking-wide">
+              {game.title}
             </span>
           </div>
         ) : (
-          <div className="flex items-center gap-1.5 sm:gap-3 px-2.5 sm:px-4 py-1.5 rounded-xl led-well border border-white/10 order-2 shrink-0">
-            {/* Player 1 */}
-            <div className="flex items-center gap-1 sm:gap-1.5">
+          <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-1.5 rounded-full bg-black/60 backdrop-blur-md border border-white/15 shadow-xl order-2 shrink-0">
+            <div className="flex items-center gap-1.5">
               <span className="text-base sm:text-lg leading-none">{p1?.avatarId || '👤'}</span>
               <span className="hidden md:inline text-xs font-['Outfit'] font-black text-amber-300 max-w-[85px] truncate">
-                {p1?.uid === playerUid ? 'You' : p1?.nickname || 'Player 1'}
+                {p1?.uid === playerUid ? 'YOU' : p1?.nickname || 'P1'}
               </span>
-              <span className="min-w-[24px] sm:min-w-[28px] text-center px-1.5 sm:px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-300 font-['Outfit'] font-black text-sm sm:text-base leading-none tabular-nums">
+              <span className="min-w-[26px] text-center px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 font-['Outfit'] font-black text-sm leading-tight tabular-nums shadow">
                 {p1Score}
               </span>
             </div>
 
-            {/* Center Round Info */}
-            <div className="flex flex-col items-center px-1 sm:px-2 text-center shrink-0">
-              <span className="text-[10px] sm:text-[11px] font-bold text-slate-200 leading-none">
+            <div className="px-1.5 text-center shrink-0">
+              <span className="text-[11px] font-['Outfit'] font-black text-white/80 tracking-wider">
                 R{room.currentRound}/{room.maxRounds}
-              </span>
-              <span className="hidden sm:block text-[10px] font-semibold text-slate-400 truncate max-w-[120px] mt-0.5">
-                {game.title}
               </span>
             </div>
 
-            {/* Player 2 */}
-            <div className="flex items-center gap-1 sm:gap-1.5">
-              <span className="min-w-[24px] sm:min-w-[28px] text-center px-1.5 sm:px-2 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 font-['Outfit'] font-black text-sm sm:text-base leading-none tabular-nums">
+            <div className="flex items-center gap-1.5">
+              <span className="min-w-[26px] text-center px-2 py-0.5 rounded-full bg-cyan-400 text-slate-950 font-['Outfit'] font-black text-sm leading-tight tabular-nums shadow">
                 {p2Score}
               </span>
               <span className="hidden md:inline text-xs font-['Outfit'] font-black text-cyan-300 max-w-[85px] truncate">
-                {p2?.uid === playerUid ? 'You' : isBotPlaying ? 'Computer' : p2?.nickname || 'Friend'}
+                {p2?.uid === playerUid ? 'YOU' : isBotPlaying ? 'BOT' : p2?.nickname || 'P2'}
               </span>
               <span className="text-base sm:text-lg leading-none">{p2?.avatarId || '🤖'}</span>
             </div>
           </div>
         )}
 
-        {/* Right: Desktop Bot Difficulty Pills, QR, Sound */}
+        {/* Right: Difficulty + Mute + Quick Reactions (Desktop) */}
         <div className="flex items-center gap-1.5 shrink-0 order-3">
           {!isSolo && isBotPlaying && (
-            <div className="hidden sm:flex items-center gap-1 p-1 rounded-xl bg-slate-950 border border-white/10">
+            <div className="hidden sm:flex items-center gap-0.5 p-0.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 shadow-lg">
               {(['casual', 'pro', 'master'] as BotDifficulty[]).map((diff) => (
                 <button
                   key={diff}
@@ -167,15 +186,14 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
                     soundService.playClick();
                     onSetBotDifficulty(diff);
                   }}
-                  title={`Computer Skill: ${BOT_LABELS[diff]}`}
-                  className={`px-2 py-1 rounded-lg text-[10px] font-bold transition cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-full text-[10px] font-['Outfit'] font-black transition cursor-pointer ${
                     botDifficulty === diff
                       ? diff === 'master'
-                        ? 'bg-rose-500 text-white'
+                        ? 'bg-rose-500 text-white shadow'
                         : diff === 'pro'
-                        ? 'bg-amber-400 text-slate-950'
-                        : 'bg-emerald-400 text-slate-950'
-                      : 'text-slate-400 hover:text-white'
+                        ? 'bg-amber-400 text-slate-950 shadow'
+                        : 'bg-emerald-400 text-slate-950 shadow'
+                      : 'text-slate-300 hover:text-white'
                   }`}
                 >
                   {BOT_LABELS[diff]}
@@ -188,7 +206,7 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
             <button
               type="button"
               onClick={onShowQR}
-              className="w-8 h-8 rounded-xl bg-slate-900 border border-white/10 hover:border-cyan-400 text-cyan-300 flex items-center justify-center transition cursor-pointer"
+              className="w-8 h-8 rounded-full bg-black/55 border border-white/15 hover:border-cyan-400 text-cyan-300 flex items-center justify-center transition cursor-pointer shadow-lg"
               title="Show QR Code"
             >
               <QrCode className="w-4 h-4" />
@@ -199,7 +217,7 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
             <button
               type="button"
               onClick={onOpenTestWindow}
-              className="hidden md:flex w-8 h-8 rounded-xl bg-slate-900 border border-white/10 hover:border-cyan-400 text-cyan-300 items-center justify-center transition cursor-pointer"
+              className="hidden md:flex w-8 h-8 rounded-full bg-black/55 border border-white/15 hover:border-cyan-400 text-cyan-300 items-center justify-center transition cursor-pointer shadow-lg"
               title="Open 2nd Test Window"
             >
               <ExternalLink className="w-3.5 h-3.5" />
@@ -209,10 +227,10 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
           <button
             type="button"
             onClick={onToggleMute}
-            className={`w-8 h-8 rounded-xl border flex items-center justify-center transition cursor-pointer ${
+            className={`w-8 h-8 rounded-full backdrop-blur-md border flex items-center justify-center transition cursor-pointer shadow-lg ${
               isMuted
-                ? 'bg-rose-500/20 border-rose-500/40 text-rose-300'
-                : 'bg-slate-900 border-white/10 text-slate-200 hover:border-white/30'
+                ? 'bg-rose-500/80 border-rose-300 text-white'
+                : 'bg-black/55 border-white/15 text-white hover:bg-black/75'
             }`}
             title={isMuted ? 'Turn Sound On' : 'Mute Sound'}
           >
@@ -220,11 +238,10 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
           </button>
         </div>
 
-        {/* Mobile-only clean second row for Computer skill (prevents overlap at 390px) */}
+        {/* Mobile-only ultra-slim skill bar */}
         {!isSolo && isBotPlaying && (
-          <div className="flex sm:hidden w-full order-4 items-center justify-center gap-2 pt-1.5 border-t border-white/[0.06]">
-            <span className="text-[11px] font-semibold text-slate-400">Computer:</span>
-            <div className="flex items-center gap-1 p-0.5 rounded-xl bg-slate-950 border border-white/10">
+          <div className="flex sm:hidden w-full order-4 items-center justify-center gap-1.5">
+            <div className="flex items-center gap-0.5 p-0.5 rounded-full bg-black/55 border border-white/15">
               {(['casual', 'pro', 'master'] as BotDifficulty[]).map((diff) => (
                 <button
                   key={diff}
@@ -233,14 +250,14 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
                     soundService.playClick();
                     onSetBotDifficulty(diff);
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition cursor-pointer ${
+                  className={`px-3 py-1 rounded-full text-[10px] font-['Outfit'] font-black transition cursor-pointer ${
                     botDifficulty === diff
                       ? diff === 'master'
                         ? 'bg-rose-500 text-white'
                         : diff === 'pro'
                         ? 'bg-amber-400 text-slate-950'
                         : 'bg-emerald-400 text-slate-950'
-                      : 'text-slate-400 hover:text-white'
+                      : 'text-slate-300'
                   }`}
                 >
                   {BOT_LABELS[diff]}
@@ -251,46 +268,40 @@ export const ArenaStage: React.FC<ArenaStageProps> = ({
         )}
       </div>
 
-      {/* Incoming Reaction Banner */}
+      {/* Incoming Reaction Pop */}
       {incomingOppEmote && (
-        <div className="px-4 py-1.5 rounded-full bg-cyan-950/90 border border-cyan-400/60 text-cyan-200 text-xs font-bold shadow-lg animate-bounce shrink-0">
-          {p2?.uid === playerUid ? p1?.nickname : isBotPlaying ? 'Computer' : p2?.nickname}:{' '}
-          <span className="text-base ml-1">{incomingOppEmote}</span>
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-40 px-4 py-1.5 rounded-full bg-black/80 border border-cyan-400/70 text-white text-sm font-black shadow-2xl animate-bounce pointer-events-none">
+          {p2?.uid === playerUid ? p1?.nickname : isBotPlaying ? 'BOT' : p2?.nickname}{' '}
+          <span className="text-lg ml-1">{incomingOppEmote}</span>
         </div>
       )}
 
-      {/* CENTERED, FULL-FOCUS GAME STAGE (Commands full laptop viewport!) */}
-      <div className="w-full flex-1 flex flex-col items-center justify-center min-h-0">
+      {/* FULL-SCREEN, UNINTERRUPTED GAME ARENA */}
+      <div className="w-full max-w-[1400px] flex-1 flex flex-col items-center justify-center min-h-0 py-1 sm:py-2">
         {children}
       </div>
 
-      {/* COMPACT BOTTOM BAR (Tip + Reactions) */}
-      <div className="w-full max-w-5xl console-bezel rounded-2xl px-4 py-2 flex flex-wrap items-center justify-between gap-2.5 text-xs shrink-0">
-        <p className="text-xs text-slate-300 font-medium flex-1 min-w-[200px] leading-snug">
-          <span className="font-bold text-amber-300">How to play: </span>
-          {game.howToPlay}
-        </p>
-
-        {!isSolo && (
-          <div className="flex items-center gap-1.5 shrink-0">
-            {activeTaunt && (
-              <span className="text-[11px] font-bold text-amber-300 mr-1 animate-pulse">
-                Sent!
-              </span>
-            )}
-            {['🔥', '😎', '👍', '😂', '💥'].map((emoji) => (
-              <button
-                key={emoji}
-                type="button"
-                onClick={() => handleSendEmote(emoji)}
-                className="w-8 h-8 rounded-lg bg-slate-900 hover:bg-slate-800 border border-white/10 flex items-center justify-center text-sm hover:scale-110 active:scale-95 transition cursor-pointer"
-              >
-                {emoji}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+      {/* TINY FLOATING REACTION PILL (Zero chunky website footer!) */}
+      {!isSolo && (
+        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/45 backdrop-blur-md border border-white/10 shrink-0 shadow-lg">
+          {activeTaunt && (
+            <span className="text-[11px] font-bold text-amber-300 px-1.5 animate-pulse">
+              {activeTaunt}
+            </span>
+          )}
+          {['🔥', '😎', '👍', '😂', '💥'].map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              onClick={() => handleSendEmote(emoji)}
+              className="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center text-sm hover:scale-125 active:scale-95 transition cursor-pointer"
+              aria-label={`Send ${emoji}`}
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

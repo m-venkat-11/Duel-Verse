@@ -810,14 +810,23 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
         for (const [uid, tank] of Object.entries(tanks)) {
           if (!tank.alive) continue;
           if (Math.hypot(pu.x - tank.x, pu.y - tank.y) < TANK_RADIUS + 15) {
-            if (pu.type === 'rapid') tank.rapidTimer = 5.5;
-            else if (pu.type === 'shield') tank.armorShield = true;
-            else if (pu.type === 'triple') tank.tripleShots += 4;
-            else if (pu.type === 'turbo') tank.turboTimer = 5.5;
+            if (pu.type === 'rapid') {
+              tank.rapidTimer = 5.5;
+              juice.emitFloatingText(pu.x, pu.y - 16, 'RAPID FIRE!', '#fbbf24', 16);
+            } else if (pu.type === 'shield') {
+              tank.armorShield = true;
+              juice.emitFloatingText(pu.x, pu.y - 16, 'SHIELD ON!', '#38bdf8', 16);
+            } else if (pu.type === 'triple') {
+              tank.tripleShots += 4;
+              juice.emitFloatingText(pu.x, pu.y - 16, 'TRIPLE SHOT!', '#fb7185', 16);
+            } else if (pu.type === 'turbo') {
+              tank.turboTimer = 5.5;
+              juice.emitFloatingText(pu.x, pu.y - 16, 'TURBO BOOST!', '#34d399', 16);
+            }
 
             powerUps.splice(pi, 1);
-            juice.emitSparks(pu.x, pu.y, 14, '#a855f7', '#ffffff', 4);
-            rings.push({ x: pu.x, y: pu.y, r: 5, maxR: 38, color: '#a855f7', alpha: 0.9 });
+            juice.emitSparks(pu.x, pu.y, 16, '#fef08a', '#f59e0b', 4.5);
+            juice.emitRing(pu.x, pu.y, 44, '#fef08a', 3.5);
             if (uid === playerUid) soundService.playScore();
             else soundService.playClick();
             break;
@@ -864,8 +873,8 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
 
           if (bounced) {
             b.bounces++;
-            juice.emitSparks(b.x, b.y, 7, '#22d3ee', '#ffffff', 3);
-            soundService.playImpact(0.75);
+            juice.emitSparks(b.x, b.y, 8, '#fde047', '#ffffff', 3.4);
+            soundService.playSynth('ricochet');
           }
 
           // Obstacles & Destructible Crates
@@ -908,8 +917,11 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
 
               obs.flash = 1.0;
               b.bounces++;
-              juice.emitSparks(b.x, b.y, 8, '#f59e0b', '#ffffff', 3);
-              soundService.playImpact(0.8);
+              juice.emitSparks(b.x, b.y, 9, '#f59e0b', '#ffffff', 3.4);
+              if (b.bounces === 1) {
+                juice.emitFloatingText(b.x, b.y - 12, 'RICOCHET!', '#fde047', 12, '#451a03', 0.55);
+              }
+              soundService.playSynth('ricochet');
               break;
             }
           }
@@ -934,7 +946,8 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
                 tank.armorShield = false;
                 tank.hitFlash = 1;
                 rings.push({ x: tank.x, y: tank.y, r: TANK_RADIUS, maxR: 52, color: '#38bdf8', alpha: 0.9 });
-                juice.emitSparks(b.x, b.y, 16, '#38bdf8', '#ffffff', 4);
+                juice.emitSparks(b.x, b.y, 18, '#38bdf8', '#ffffff', 4.5);
+                juice.emitFloatingText(tank.x, tank.y - 26, 'BLOCKED!', '#7dd3fc', 16, '#082f49');
                 soundService.playClick();
                 break;
               }
@@ -954,10 +967,12 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
               if (tank.hp > 0) {
                 scorchMarks.push({ x: tank.x, y: tank.y, r: 16, alpha: 0.55 });
                 rings.push({ x: b.x, y: b.y, r: 6, maxR: 42, color: '#fb7185', alpha: 0.9 });
-                juice.addTrauma(0.38);
-                juice.triggerHitStop(28);
-                juice.emitSparks(b.x, b.y, 20, '#f97316', '#fef08a', 5);
-                soundService.playImpact(1.0);
+                juice.addTrauma(0.42);
+                juice.triggerHitStop(32);
+                juice.triggerFlash('#f97316', 0.16);
+                juice.emitFloatingText(tank.x, tank.y - 28, '-1 HP!', '#fecaca', 18, '#7f1d1d');
+                juice.emitSparks(b.x, b.y, 22, '#f97316', '#fef08a', 5.2);
+                soundService.playCannon();
               } else {
                 tank.alive = false;
                 isRoundOver = true;
@@ -967,11 +982,13 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
                 const victorName = victorUid === p1Uid ? p1Nickname : p2Nickname;
                 roundWinnerNameRef.current = victorName;
 
-                scorchMarks.push({ x: tank.x, y: tank.y, r: 34, alpha: 0.9 });
-                juice.addTrauma(0.9);
-                juice.triggerHitStop(68);
-                juice.emitExplosion(tank.x, tank.y, 90);
-                rings.push({ x: tank.x, y: tank.y, r: 10, maxR: 110, color: '#fbbf24', alpha: 1.0 });
+                scorchMarks.push({ x: tank.x, y: tank.y, r: 36, alpha: 0.92 });
+                juice.addTrauma(0.95);
+                juice.triggerHitStop(78);
+                juice.triggerFlash('#fde047', 0.35);
+                juice.emitFloatingText(tank.x, tank.y - 24, 'BOOM!!', '#fef08a', 30, '#7c2d12', 1.1);
+                juice.emitExplosion(tank.x, tank.y, 95);
+                rings.push({ x: tank.x, y: tank.y, r: 10, maxR: 120, color: '#fbbf24', alpha: 1.0 });
                 soundService.playGoal();
 
                 if (isHost) {
@@ -1090,59 +1107,69 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
       const scaleY = canvasMgr.height / H;
       ctx.scale(scaleX, scaleY);
 
-      // 1. Tactical Armored Arena Floor (Riveted steel plates, subtle ambient lighting, corner hazards)
-      const floorGrad = ctx.createRadialGradient(W / 2, H / 2, 30, W / 2, H / 2, W * 0.72);
-      floorGrad.addColorStop(0, '#1a2740');
-      floorGrad.addColorStop(0.55, '#0f172a');
-      floorGrad.addColorStop(1, '#060a14');
-      ctx.fillStyle = floorGrad;
+      // 1. Sun-Drenched Desert Canyon Outpost Battlefield
+      const sandGrad = ctx.createRadialGradient(W * 0.42, H * 0.38, 40, W / 2, H / 2, W * 0.78);
+      sandGrad.addColorStop(0, '#d8b482');
+      sandGrad.addColorStop(0.55, '#c19660');
+      sandGrad.addColorStop(1, '#8d663a');
+      ctx.fillStyle = sandGrad;
       ctx.fillRect(0, 0, W, H);
 
-      // Alternating armor deck plate tiles
-      for (let tx = 0; tx < W; tx += 64) {
-        for (let ty = 0; ty < H; ty += 64) {
-          if (((tx / 64) + (ty / 64)) % 2 === 0) {
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.018)';
-            ctx.fillRect(tx, ty, 64, 64);
-          }
-          // Subtle panel seam & corner bolt rivets
-          ctx.strokeStyle = 'rgba(56, 189, 248, 0.07)';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(tx, ty, 64, 64);
-          ctx.fillStyle = 'rgba(148, 163, 184, 0.14)';
-          ctx.fillRect(tx + 4, ty + 4, 2, 2);
-          ctx.fillRect(tx + 58, ty + 4, 2, 2);
-          ctx.fillRect(tx + 4, ty + 58, 2, 2);
-          ctx.fillRect(tx + 58, ty + 58, 2, 2);
-        }
+      // Subtle windswept dune contour bands
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 243, 214, 0.18)';
+      ctx.lineWidth = 10;
+      for (let dy = 38; dy < H; dy += 86) {
+        ctx.beginPath();
+        ctx.moveTo(0, dy);
+        ctx.bezierCurveTo(W * 0.25, dy - 18, W * 0.7, dy + 22, W, dy - 8);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(92, 58, 25, 0.12)';
+      ctx.lineWidth = 6;
+      for (let dy = 52; dy < H; dy += 86) {
+        ctx.beginPath();
+        ctx.moveTo(0, dy);
+        ctx.bezierCurveTo(W * 0.25, dy - 18, W * 0.7, dy + 22, W, dy - 8);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Desert pebbles & dry scrub patches for environmental richness
+      for (let p = 0; p < 28; p++) {
+        const px = ((p * 173 + 41) % (W - 60)) + 30;
+        const py = ((p * 97 + 29) % (H - 60)) + 30;
+        ctx.fillStyle = p % 3 === 0 ? 'rgba(101, 67, 33, 0.25)' : 'rgba(255, 236, 198, 0.22)';
+        ctx.beginPath();
+        ctx.ellipse(px, py, 3 + (p % 4), 2 + (p % 3), (p * 0.7) % Math.PI, 0, Math.PI * 2);
+        ctx.fill();
       }
 
-      // Painted center tactical arena emblem
+      // Tactical dashed outpost combat zone line & spawn helipads
       ctx.save();
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.1)';
+      ctx.strokeStyle = 'rgba(69, 41, 16, 0.22)';
       ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(W / 2, H / 2, 68, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([8, 6]);
+      ctx.setLineDash([10, 8]);
       ctx.beginPath();
       ctx.moveTo(W / 2, 16);
       ctx.lineTo(W / 2, H - 16);
       ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(W / 2, H / 2, 66, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
 
-      // Subtle corner spawn pads (Amber P1 / Cyan P2)
-      const p1Pad = ctx.createRadialGradient(72, 240, 8, 72, 240, 56);
-      p1Pad.addColorStop(0, 'rgba(245, 158, 11, 0.14)');
-      p1Pad.addColorStop(1, 'rgba(245, 158, 11, 0)');
-      ctx.fillStyle = p1Pad;
-      ctx.fillRect(0, 170, 140, 140);
-
-      const p2Pad = ctx.createRadialGradient(568, 240, 8, 568, 240, 56);
-      p2Pad.addColorStop(0, 'rgba(6, 182, 212, 0.14)');
-      p2Pad.addColorStop(1, 'rgba(6, 182, 212, 0)');
-      ctx.fillStyle = p2Pad;
-      ctx.fillRect(500, 170, 140, 140);
+      // Painted Team Spawn Circles (Amber P1 / Teal P2)
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.45)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(72, 240, 34, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(6, 182, 212, 0.45)';
+      ctx.beginPath();
+      ctx.arc(568, 240, 34, 0, Math.PI * 2);
+      ctx.stroke();
 
       // Blast Scorch Craters & Treads
       for (const sm of scorchMarks) {
@@ -1166,13 +1193,13 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
         ctx.restore();
       }
 
-      // Arena Neon Perimeter
-      ctx.strokeStyle = 'rgba(6, 182, 212, 0.85)';
-      ctx.lineWidth = 4;
-      ctx.shadowColor = '#06b6d4';
-      ctx.shadowBlur = 16;
-      ctx.strokeRect(6, 6, W - 12, H - 12);
-      ctx.shadowBlur = 0;
+      // Canyon Timber/Stone Perimeter Wall
+      ctx.strokeStyle = '#5c3416';
+      ctx.lineWidth = 14;
+      ctx.strokeRect(4, 4, W - 8, H - 8);
+      ctx.strokeStyle = '#d97706';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(10, 10, W - 20, H - 20);
 
       // 2. Beveled 3D Obstacles & Detailed Timber Ammo Crates
       for (const obs of obstacles) {
@@ -1426,10 +1453,14 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
           ctx.strokeRect(barX + seg * 12.5, barY, 10.5, 4);
         }
 
-        ctx.fillStyle = uid === playerUid ? '#ffffff' : tank.turretColor;
-        ctx.font = 'bold 10px monospace';
+        const labelText = uid === playerUid ? 'YOU' : uid === p1Uid ? p1Nickname.slice(0, 8) : p2Nickname.slice(0, 8);
+        ctx.font = 'bold 11px "Outfit", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(uid === playerUid ? 'YOU' : uid === p1Uid ? p1Nickname.slice(0, 8) : p2Nickname.slice(0, 8), tank.x, barY - 4);
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = '#0f172a';
+        ctx.strokeText(labelText, tank.x, barY - 5);
+        ctx.fillStyle = uid === playerUid ? '#ffffff' : tank.turretColor;
+        ctx.fillText(labelText, tank.x, barY - 5);
       }
 
       // Desktop Mouse Crosshair Reticle
@@ -1468,7 +1499,8 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
         ctx.restore();
       }
 
-      juice.renderParticles(ctx, 1.0);
+      juice.renderParticles(canvasMgr.ctx, 1.0);
+      juice.renderFlash(canvasMgr.ctx, W, H);
 
       const curWinner = roundWinnerNameRef.current;
       if (curWinner) {
@@ -1526,10 +1558,10 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
         </div>
       </div>
 
-      {/* Tank Duel Arena Canvas — HUGE 4:3 battlefield on laptop, crisp on phone! */}
+      {/* Tank Duel Arena Canvas — HUGE 4:3 Desert Canyon Battlefield */}
       <div
-        className="rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.85)] border-2 border-cyan-500/45 relative bg-slate-950 mx-auto"
-        style={{ width: 'min(100%, calc(70dvh * 4 / 3), 860px)', aspectRatio: '4 / 3' }}
+        className="rounded-3xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.85)] border-4 border-amber-800/80 relative bg-[#8d663a] mx-auto"
+        style={{ width: 'min(100%, calc(72dvh * 4 / 3), 880px)', aspectRatio: '4 / 3' }}
       >
         <canvas ref={canvasRef} className="w-full h-full block touch-none cursor-crosshair" />
       </div>
@@ -1595,7 +1627,7 @@ export const TankDuelView: React.FC<TankDuelViewProps> = ({ room, playerUid, bot
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-slate-400">
+      <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-amber-100/85 font-medium">
         <span>Move: Arrow keys or WASD (or drag screen) • Shoot: Click or Space</span>
         <span className="inline-flex items-center gap-1 text-cyan-400">
           <Shield className="w-3.5 h-3.5" /> 3 Lives

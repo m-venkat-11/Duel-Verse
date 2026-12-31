@@ -750,8 +750,15 @@ export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, bot
 
               const isCrit = dashTimerRef.current[p1Uid] > 0 || dashTimerRef.current[p2Uid] > 0 || impactPower > 9;
               juice.addTrauma(isCrit ? 0.65 : 0.25);
-              if (isCrit) juice.triggerHitStop(42);
-              juice.emitSparks(midX, midY, isCrit ? 24 : 14, '#fef08a', '#ffffff', 5);
+              if (isCrit) {
+                juice.triggerHitStop(48);
+                juice.triggerFlash('#fef08a', 0.22);
+                juice.emitFloatingText(midX, midY - 22, 'CRIT CLASH!', '#fde047', 22);
+              } else {
+                juice.emitFloatingText(midX, midY - 16, 'CLASH!', '#ffffff', 14);
+              }
+              juice.emitSparks(midX, midY, isCrit ? 28 : 16, '#fef08a', '#f97316', 5.5);
+              juice.emitRing(midX, midY, isCrit ? 78 : 50, isCrit ? '#fb7185' : '#fef08a', 4);
               shockwavesRef.current.push({
                 x: midX,
                 y: midY,
@@ -760,7 +767,7 @@ export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, bot
                 alpha: 0.95,
                 color: isCrit ? '#fb7185' : '#fef08a',
               });
-              soundService.playImpact();
+              soundService.playImpact(isCrit ? 1.5 : 1.0);
             }
 
             const overlap = minDist - cdist + 0.8;
@@ -790,9 +797,11 @@ export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, bot
               alpha: 1,
               color: uid === p1Uid ? '#fbbf24' : '#38bdf8',
             });
-            juice.addTrauma(0.8);
-            juice.triggerHitStop(78);
-            juice.emitExplosion(sp.x, sp.y, 45);
+            juice.addTrauma(0.85);
+            juice.triggerHitStop(85);
+            juice.triggerFlash('#ef4444', 0.35);
+            juice.emitFloatingText(sp.x, sp.y - 12, 'RING OUT!!', '#fde047', 26, '#7f1d1d', 1.1);
+            juice.emitExplosion(sp.x, sp.y, 50);
             soundService.playGoal();
 
             const victorUid = uid === p1Uid ? p2Uid : p1Uid;
@@ -826,13 +835,27 @@ export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, bot
         ctx.save();
         ctx.scale(scale, scale);
 
-        // Deep Abyss Void Backdrop
-        const voidGrad = ctx.createRadialGradient(ARENA_CX, ARENA_CY, curR * 0.65, ARENA_CX, ARENA_CY, 305);
-        voidGrad.addColorStop(0, '#0f172a');
-        voidGrad.addColorStop(0.7, '#060916');
-        voidGrad.addColorStop(1, '#02040a');
+        // Blazing Crimson Championship Colosseum Crowd Backdrop
+        const voidGrad = ctx.createRadialGradient(ARENA_CX, ARENA_CY, curR * 0.6, ARENA_CX, ARENA_CY, 310);
+        voidGrad.addColorStop(0, '#451a1f');
+        voidGrad.addColorStop(0.65, '#220b12');
+        voidGrad.addColorStop(1, '#0e0408');
         ctx.fillStyle = voidGrad;
         ctx.fillRect(0, 0, W, H);
+
+        // Animated Stadium Spectator Camera Flashes / Cheering Lights
+        const colT = performance.now() * 0.002;
+        for (let c = 0; c < 34; c++) {
+          const ca = (c * Math.PI * 2) / 34 + Math.sin(colT * 0.3 + c) * 0.015;
+          const distRing = BASE_ARENA_R + 28 + (c % 2) * 14;
+          const cx = ARENA_CX + Math.cos(ca) * distRing;
+          const cy = ARENA_CY + Math.sin(ca) * distRing;
+          const pulse = (Math.sin(colT * 4 + c * 1.9) + 1) * 0.5;
+          ctx.fillStyle = c % 3 === 0 ? `rgba(251, 191, 36, ${0.18 + pulse * 0.45})` : `rgba(244, 63, 94, ${0.14 + pulse * 0.3})`;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 2.2 + pulse * 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
 
         ctx.translate(juice.offsetX, juice.offsetY);
 
@@ -1178,14 +1201,14 @@ export const SumoSpinView: React.FC<SumoSpinViewProps> = ({ room, playerUid, bot
             />
           )}
           <span className="relative z-10 flex items-center justify-between">
-            <span>⚡ Slam Dash</span>
+            <span>▸ Slam Dash</span>
             <span className="text-xs px-2 py-0.5 rounded bg-slate-950/30 text-white">
               {boostCdPct > 0 ? 'COOLING' : 'SPACE'}
             </span>
           </span>
         </button>
 
-        <p className="text-xs text-slate-400 text-center">
+        <p className="text-xs text-rose-100/85 font-medium text-center">
           Drag or WASD / Arrows • Space to Dash
         </p>
       </div>

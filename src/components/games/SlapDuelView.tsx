@@ -168,8 +168,9 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
         (isBotPlaying ? opDodgingWindowUntilRef.current > Date.now() : (gs.defenderDodgeUntil || 0) > Date.now());
 
       if (dodged) {
-        soundService.playFalseStart();
-        setStatusMsg('💨 MISSED! ROLES SWAP!', 1000);
+        soundService.playMove();
+        setStatusMsg('Missed! Roles swap!', 1000);
+        juiceRef.current?.emitFloatingText(240, 150, 'DODGED!', '#38bdf8', 28, '#0c4a6e');
         ringEffectRef.current = { x: 240, y: 155, r: 15, alpha: 0.9, color: '#22d3ee' };
         onDispatchActionRef.current('SLAP_STRIKE', {
           attackerUid: playerUid,
@@ -177,14 +178,16 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
           isDodging: true
         });
       } else {
-        soundService.playGoal();
-        if (navigator.vibrate) try { navigator.vibrate([40, 20, 60]); } catch {}
+        soundService.playSlap();
+        soundService.triggerHaptic([40, 20, 60]);
         flashAlphaRef.current = 0.7;
         opHandRef.current = { pose: 'hit', timer: 0.5, offsetY: 0, scale: 1, rot: 0 };
         ringEffectRef.current = { x: 240, y: 170, r: 20, alpha: 1.0, color: '#fbbf24' };
-        juiceRef.current?.addTrauma(0.65);
+        juiceRef.current?.addTrauma(0.68);
+        juiceRef.current?.triggerFlash('#fbbf24', 0.28);
+        juiceRef.current?.emitFloatingText(240, 200, 'SLAP!! +1', '#fef08a', 34, '#7c2d12');
         juiceRef.current?.emitExplosion(240, 165, 36);
-        setStatusMsg('💥 CLEAN SLAP! +1 POINT!', 900);
+        setStatusMsg('Clean slap! +1 point!', 900);
         onDispatchActionRef.current('SLAP_STRIKE', {
           attackerUid: playerUid,
           actingUid: playerUid,
@@ -213,7 +216,8 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
       opHandRef.current = { pose: 'dodge', timer: 0.38, offsetY: 0, scale: 1, rot: 0 };
       setTimeout(() => {
         soundService.playFalseStart();
-        setStatusMsg('🎭 BOT FLINCHED! FALSE DODGE!', 900);
+        juiceRef.current?.emitFloatingText(240, 145, 'BAITED!', '#fbbf24', 26, '#451a03');
+        setStatusMsg('Rival flinched! Early strike!', 900);
         onDispatchActionRef.current('SLAP_FALSE_DODGE', {
           defenderUid: p2Uid,
           actingUid: p2Uid
@@ -337,7 +341,7 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
           return;
         }
         opHandRef.current = { pose: 'slap', timer: 0.38, offsetY: 0, scale: 1, rot: 0 };
-        soundService.playImpact(1.2);
+        soundService.playSlap();
 
         // Fair 280ms reflex reaction window during swing
         setTimeout(() => {
@@ -348,8 +352,9 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
           const dodged = myDodgingWindowUntilRef.current > Date.now() && !humanFrozenNow;
 
           if (dodged) {
-            soundService.playFalseStart();
+            soundService.playMove();
             ringEffectRef.current = { x: 240, y: 315, r: 15, alpha: 0.9, color: '#fbbf24' };
+            juiceRef.current?.emitFloatingText(240, 290, 'DODGE!!', '#38bdf8', 28, '#0c4a6e');
             setStatusMsg('Nice dodge! Your turn to slap!', 1000);
             onDispatchActionRef.current('SLAP_STRIKE', {
               attackerUid: p2Uid,
@@ -357,12 +362,14 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
               isDodging: true
             });
           } else {
-            soundService.playGoal();
-            if (navigator.vibrate) try { navigator.vibrate([50, 30, 80]); } catch {}
+            soundService.playSlap();
+            soundService.triggerHaptic([50, 30, 80]);
             flashAlphaRef.current = 0.7;
             myHandRef.current = { pose: 'hit', timer: 0.5, offsetY: 0, scale: 1, rot: 0 };
             ringEffectRef.current = { x: 240, y: 310, r: 20, alpha: 1.0, color: '#f43f5e' };
-            juiceRef.current?.addTrauma(0.65);
+            juiceRef.current?.addTrauma(0.68);
+            juiceRef.current?.triggerFlash('#f43f5e', 0.32);
+            juiceRef.current?.emitFloatingText(240, 240, 'SMACK!!', '#fef08a', 34, '#7f1d1d');
             juiceRef.current?.emitExplosion(240, 315, 36);
             setStatusMsg(`${isBotPlaying ? 'Computer' : p2Nickname} slapped your hand!`, 900);
             onDispatchActionRef.current('SLAP_STRIKE', {
@@ -680,16 +687,16 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
       const scaleY = canvasMgr.height / H;
       ctx.scale(scaleX, scaleY);
 
-      // 1. Stadium Duel Arena Surface (Dramatic dual spotlights + wood/slate grain)
+      // 1. Warm Championship Mahogany & Brass Boxing Duel Table
       const bg = ctx.createRadialGradient(W / 2, H / 2, 24, W / 2, H / 2, 340);
-      bg.addColorStop(0, '#2a1f5c');
-      bg.addColorStop(0.55, '#12182e');
-      bg.addColorStop(1, '#050814');
+      bg.addColorStop(0, '#5a3220');
+      bg.addColorStop(0.55, '#331c12');
+      bg.addColorStop(1, '#160b07');
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
 
-      // Horizontal arena table planks / slate sheen
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.02)';
+      // Varnished wood tabletop plank bands
+      ctx.fillStyle = 'rgba(255, 224, 178, 0.035)';
       for (let py = 0; py < H; py += 28) {
         ctx.fillRect(0, py, W, 14);
       }
@@ -809,7 +816,7 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
       ctx.fillText(
         `${isP1 ? p1Nickname : p2Nickname} (YOU) • ${atkIsMe ? '⚔️ ATTACKING' : '🛡️ DEFENDING'}`,
         W / 2,
-        H - 14
+        H - 22
       );
 
       juice.renderParticles(ctx, 1.0);
@@ -924,7 +931,7 @@ export const SlapDuelView: React.FC<SlapDuelViewProps> = ({ room, playerUid, bot
           )}
         </div>
 
-        <p className="text-xs text-slate-400 text-center">
+        <p className="text-xs text-amber-100/85 font-medium text-center">
           Spacebar: Slap or Dodge • F key: Fake Out
         </p>
       </div>

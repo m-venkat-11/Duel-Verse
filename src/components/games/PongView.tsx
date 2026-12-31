@@ -340,10 +340,14 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
           b.vy = (b.vy / spd) * 18;
         }
 
-        soundService.playImpact(1.3);
-        juice.addTrauma(0.25);
-        juice.emitSparks(b.x, b.y, 14, '#38bdf8', '#0284c7', 4);
-        if (navigator.vibrate) navigator.vibrate(20);
+        soundService.playImpact(1.35);
+        juice.addTrauma(0.26);
+        juice.emitRing(b.x, b.y, 38, '#38bdf8', 3);
+        juice.emitSparks(b.x, b.y, 16, '#e0f2fe', '#38bdf8', 4.5);
+        if (smashBonus > 2.2) {
+          juice.emitFloatingText(b.x, b.y - 20, 'SMASH!', '#fef08a', 20, '#0369a1');
+        }
+        soundService.triggerHaptic(18);
       }
 
       // 2D Circular Mallet Collision Engine: Top Mallet (OPPONENT / BOT)
@@ -381,8 +385,10 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
           scorerBannerRef.current = banner;
           setScorerBanner(banner);
           soundService.playGoal();
-          juice.addTrauma(0.5);
-          juice.emitExplosion(b.x, 20, 35);
+          juice.addTrauma(0.55);
+          juice.triggerFlash('#38bdf8', 0.28);
+          juice.emitFloatingText(W / 2, H * 0.36, 'GOAL!!', '#fde047', 42, '#0c4a6e');
+          juice.emitExplosion(b.x, 20, 42);
 
           onDispatchActionRef.current('PONG_GOAL', { scorerUid: playerUid, actingUid: playerUid });
           serve(false);
@@ -397,8 +403,10 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
           scorerBannerRef.current = banner;
           setScorerBanner(banner);
           soundService.playGoal();
-          juice.addTrauma(0.5);
-          juice.emitExplosion(b.x, H - 20, 35);
+          juice.addTrauma(0.55);
+          juice.triggerFlash('#f43f5e', 0.28);
+          juice.emitFloatingText(W / 2, H * 0.64, 'GOAL!!', '#fda4af', 42, '#4c0519');
+          juice.emitExplosion(b.x, H - 20, 42);
 
           onDispatchActionRef.current('PONG_GOAL', { scorerUid: oppUid, actingUid: playerUid });
           serve(true);
@@ -416,19 +424,31 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
       const scaleY = canvasMgr.height / H;
       ctx.scale(scaleX, scaleY);
 
-      // 1. Sleek Glossy Neon Air-Hockey / Glass Ice Rink Surface
-      const tableGrad = ctx.createRadialGradient(W / 2, H / 2, 24, W / 2, H / 2, H * 0.65);
-      tableGrad.addColorStop(0, '#0f3f52');
-      tableGrad.addColorStop(0.55, '#072230');
-      tableGrad.addColorStop(1, '#04121b');
+      // 1. Bright Championship Frosted Olympic Ice-Hockey Rink
+      const tableGrad = ctx.createRadialGradient(W / 2, H / 2, 24, W / 2, H / 2, H * 0.68);
+      tableGrad.addColorStop(0, '#e0f2fe');
+      tableGrad.addColorStop(0.52, '#bae6fd');
+      tableGrad.addColorStop(1, '#7dd3fc');
       ctx.fillStyle = tableGrad;
       ctx.fillRect(0, 0, W, H);
 
+      // Subtle glossy arena lighting streak sweeping diagonally across ice
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.beginPath();
+      ctx.moveTo(0, H * 0.22);
+      ctx.lineTo(W, H * 0.08);
+      ctx.lineTo(W, H * 0.2);
+      ctx.lineTo(0, H * 0.34);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
       // Subtle air-hockey table vent micro-dots
-      ctx.fillStyle = 'rgba(125, 211, 252, 0.08)';
+      ctx.fillStyle = 'rgba(2, 132, 199, 0.16)';
       for (let gx = 32; gx < W - 20; gx += 28) {
         for (let gy = 48; gy < H - 40; gy += 28) {
-          ctx.fillRect(gx, gy, 1.5, 1.5);
+          ctx.fillRect(gx, gy, 1.8, 1.8);
         }
       }
 
@@ -437,10 +457,18 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
       ctx.lineWidth = 16;
       ctx.strokeRect(8, 8, W - 16, H - 16);
 
-      // Neon Glowing Perimeter Walls (Crimson top half / Cyan bottom half)
-      ctx.strokeStyle = '#f43f5e';
-      ctx.shadowColor = '#f43f5e';
-      ctx.shadowBlur = 14;
+      // Painted Hockey Red / Royal Blue Rink Lines
+      ctx.strokeStyle = 'rgba(225, 29, 72, 0.65)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(16, H * 0.25);
+      ctx.lineTo(W - 16, H * 0.25);
+      ctx.moveTo(16, H * 0.75);
+      ctx.lineTo(W - 16, H * 0.75);
+      ctx.stroke();
+
+      // Neon Perimeter Trim (Crimson top / Royal Blue bottom)
+      ctx.strokeStyle = '#e11d48';
       ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.moveTo(16, H / 2);
@@ -449,83 +477,91 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
       ctx.lineTo(W - 16, H / 2);
       ctx.stroke();
 
-      ctx.strokeStyle = '#38bdf8';
-      ctx.shadowColor = '#38bdf8';
+      ctx.strokeStyle = '#0284c7';
       ctx.beginPath();
       ctx.moveTo(16, H / 2);
       ctx.lineTo(16, H - 16);
       ctx.lineTo(W - 16, H - 16);
       ctx.lineTo(W - 16, H / 2);
       ctx.stroke();
-      ctx.shadowBlur = 0;
 
       // Center Faceoff Circle
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(2, 132, 199, 0.45)';
+      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(W / 2, H / 2, 54, 0, Math.PI * 2);
       ctx.stroke();
-
-      // Longitudinal Center Service Line
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-      ctx.lineWidth = 1.5;
+      ctx.fillStyle = 'rgba(225, 29, 72, 0.45)';
       ctx.beginPath();
-      ctx.moveTo(W / 2, 16);
-      ctx.lineTo(W / 2, H - 16);
+      ctx.arc(W / 2, H / 2, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Goal Creases
+      ctx.fillStyle = 'rgba(225, 29, 72, 0.22)';
+      ctx.beginPath();
+      ctx.arc(W / 2, 16, 62, 0, Math.PI);
+      ctx.fill();
+      ctx.strokeStyle = '#e11d48';
+      ctx.lineWidth = 2.5;
       ctx.stroke();
 
-      // Glowing Goal Arches
-      ctx.fillStyle = 'rgba(244, 63, 94, 0.22)';
-      ctx.fillRect(W / 2 - 80, 14, 160, 14);
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
-      ctx.fillRect(W / 2 - 80, H - 28, 160, 14);
+      ctx.fillStyle = 'rgba(2, 132, 199, 0.22)';
+      ctx.beginPath();
+      ctx.arc(W / 2, H - 16, 62, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#0284c7';
+      ctx.stroke();
 
-      // Center Divider Glow Line with Shadow
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-      ctx.fillRect(10, H / 2 + 2, W - 20, 5);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-      ctx.fillRect(10, H / 2 - 1.5, W - 20, 3);
+      // Center Red Line
+      ctx.fillStyle = 'rgba(225, 29, 72, 0.8)';
+      ctx.fillRect(10, H / 2 - 2, W - 20, 4);
 
       // Chrome Edge Posts
-      ctx.fillStyle = '#e2e8f0';
+      ctx.fillStyle = '#0f172a';
       ctx.fillRect(6, H / 2 - 8, 8, 16);
       ctx.fillRect(W - 14, H / 2 - 8, 8, 16);
 
-      // 2. Large Minimalist Floor Scores (Painted on table felt)
+      // 2. Large Minimalist Floor Scores (High contrast on bright ice)
       const p1Score = room.scores[bottomUid] || 0;
       const p2Score = room.scores[topUid] || 0;
       ctx.font = '900 88px "Outfit", sans-serif';
       ctx.textAlign = 'center';
 
-      // Top Score
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
       ctx.fillText(String(p2Score), W / 2, H / 2 - 60);
-
-      // Bottom Score
       ctx.fillText(String(p1Score), W / 2, H / 2 + 120);
 
-      // 3. Render 3D Table Tennis Ball
+      // 3. Render High-Contrast Pro Air-Hockey Puck (Obsidian core + fiery gold rim!)
       const bx = ball.current.x;
       const by = ball.current.y;
 
-      // Ball shadow directly beneath
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      // Velocity speed streak on ice
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.45)';
+      ctx.lineWidth = BALL_R * 1.1;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.ellipse(bx, by + 5, BALL_R * 1.15, BALL_R * 0.6, 0, 0, Math.PI * 2);
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx - ball.current.vx * 3.2, by - ball.current.vy * 3.2);
+      ctx.stroke();
+
+      // Contact shadow
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(bx, by + 4, BALL_R * 1.15, BALL_R * 0.65, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Pure White 3D Sphere with Specular Highlight
-      const ballShade = ctx.createRadialGradient(bx - 3, by - 3, 2, bx, by, BALL_R);
-      ballShade.addColorStop(0, '#ffffff');
-      ballShade.addColorStop(0.75, '#f8fafc');
-      ballShade.addColorStop(1, '#cbd5e1');
-      ctx.fillStyle = ballShade;
+      // Puck body
+      const puckShade = ctx.createRadialGradient(bx - 3, by - 3, 2, bx, by, BALL_R);
+      puckShade.addColorStop(0, '#334155');
+      puckShade.addColorStop(0.65, '#0f172a');
+      puckShade.addColorStop(1, '#020617');
+      ctx.fillStyle = puckShade;
       ctx.beginPath();
       ctx.arc(bx, by, BALL_R, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2.5;
       ctx.stroke();
 
       // 4. Render Modern 2D Mallets (Move freely in 2D anywhere in court!)
@@ -559,9 +595,12 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
       ctx.lineWidth = 2.5;
       ctx.stroke();
 
-      // Top Name
-      ctx.fillStyle = '#ffffff';
+      // Top Name (High contrast pill halo on ice crease)
       ctx.font = '900 11px "Outfit", sans-serif';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.strokeText(oppNickname.substring(0, 10).toUpperCase(), op.x, op.y - PADDLE_R - 8);
+      ctx.fillStyle = '#881337';
       ctx.fillText(oppNickname.substring(0, 10).toUpperCase(), op.x, op.y - PADDLE_R - 8);
 
       // Bottom Mallet (YOU / Electric Cyan & Royal Blue)
@@ -594,9 +633,12 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
       ctx.lineWidth = 2.5;
       ctx.stroke();
 
-      // "YOU" Label
-      ctx.fillStyle = '#ffffff';
+      // "YOU" Label (High contrast pill halo on ice crease)
       ctx.font = '900 11px "Outfit", sans-serif';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.strokeText('▼ YOU', my.x, my.y + PADDLE_R + 18);
+      ctx.fillStyle = '#0c4a6e';
       ctx.fillText('▼ YOU', my.x, my.y + PADDLE_R + 18);
 
       // 5. Goal Celebration Overlay
@@ -682,7 +724,7 @@ export const PongView: React.FC<PongViewProps> = ({ room, playerUid, botDifficul
         </button>
       </div>
 
-      <p className="text-xs text-slate-400 text-center">
+      <p className="text-xs text-sky-100/85 font-medium text-center">
         Drag anywhere on the table (or use arrows) to hit the puck!
       </p>
     </div>

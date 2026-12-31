@@ -380,7 +380,8 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
             currentScore += 1;
             setScore(currentScore);
             juice.playSound('clack');
-            juice.addTrauma(0.12);
+            juice.addTrauma(0.1);
+            juice.emitFloatingText(SPIDEY_X + 26, spideyY - 26, '+1', '#ffffff', 18, '#1e1b4b', 0.65);
 
             if (currentScore > highScoreRef.current) {
               highScoreRef.current = currentScore;
@@ -400,7 +401,9 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
               setScore(currentScore);
               juice.playSound('goal');
               juice.addTrauma(0.18);
-              juice.emitSparks(rx, ry, 16, '#facc15', '#fbbf24', 4.5);
+              juice.emitSparks(rx, ry, 20, '#facc15', '#fbbf24', 5);
+              juice.emitRing(rx, ry, 42, '#fde047', 3);
+              juice.emitFloatingText(rx, ry - 20, '+3!', '#fef08a', 24, '#78350f', 0.85);
             }
           }
 
@@ -446,40 +449,55 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
       const scaleY = canvasMgr.height / H;
       ctx.scale(scaleX, scaleY);
 
-      // 1. Deep Cyber City Sky Gradient
+      // 1. Vivid Golden-Hour Sunset NYC Skyline
       const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
-      skyGrad.addColorStop(0, '#040612');
-      skyGrad.addColorStop(0.5, '#0b112c');
-      skyGrad.addColorStop(1, '#1e113a');
+      skyGrad.addColorStop(0, '#1e1b4b');
+      skyGrad.addColorStop(0.32, '#581c87');
+      skyGrad.addColorStop(0.62, '#c2410c');
+      skyGrad.addColorStop(0.86, '#f59e0b');
+      skyGrad.addColorStop(1, '#fde68a');
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, W, H);
 
-      // Glowing Cyber Moon
-      ctx.fillStyle = 'rgba(244, 244, 245, 0.9)';
-      ctx.shadowColor = '#38bdf8';
-      ctx.shadowBlur = 24;
+      // Glowing Setting Sun Disk
+      const sunGrad = ctx.createRadialGradient(W - 88, H * 0.56, 12, W - 88, H * 0.56, 78);
+      sunGrad.addColorStop(0, 'rgba(255, 251, 235, 0.95)');
+      sunGrad.addColorStop(0.4, 'rgba(253, 224, 71, 0.55)');
+      sunGrad.addColorStop(1, 'rgba(251, 146, 60, 0)');
+      ctx.fillStyle = sunGrad;
       ctx.beginPath();
-      ctx.arc(W - 70, 75, 28, 0, Math.PI * 2);
+      ctx.arc(W - 88, H * 0.56, 78, 0, Math.PI * 2);
       ctx.fill();
-      ctx.shadowBlur = 0;
 
-      // 2. Parallax Cyber Skyscrapers (Distant Layer)
-      ctx.fillStyle = '#0a0f24';
+      // Twinkling Upper Twilight Stars
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      for (let st = 0; st < 18; st++) {
+        const sx = (st * 67 + 23) % W;
+        const sy = (st * 37 + 15) % 160;
+        const twinkle = 0.7 + Math.sin(timeElapsed * 3 + st) * 0.35;
+        ctx.globalAlpha = twinkle;
+        ctx.beginPath();
+        ctx.arc(sx, sy, st % 3 === 0 ? 1.8 : 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // 2. Distant Warm-Silhouette Skyscrapers with Golden Apartment Windows
+      ctx.fillStyle = '#2a163d';
       for (let i = 0; i < 9; i++) {
         const bx = ((i * 68 - (skylineOffset * 0.4)) % (W + 120)) - 50;
         const bh = 140 + ((i * 37) % 180);
         ctx.fillRect(bx, H - bh - 24, 52, bh);
-        // Neon windows
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(56, 189, 248, 0.25)' : 'rgba(236, 72, 153, 0.25)';
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(253, 224, 71, 0.48)' : 'rgba(251, 191, 36, 0.35)';
         for (let wy = H - bh + 10; wy < H - 40; wy += 22) {
           ctx.fillRect(bx + 10, wy, 8, 10);
           ctx.fillRect(bx + 26, wy, 8, 10);
         }
-        ctx.fillStyle = '#0a0f24';
+        ctx.fillStyle = '#2a163d';
       }
 
-      // Midground Dark Towers
-      ctx.fillStyle = '#060919';
+      // Midground Dark Indigo Towers
+      ctx.fillStyle = '#170f2e';
       for (let i = 0; i < 7; i++) {
         const bx = ((i * 92 - skylineOffset) % (W + 140)) - 60;
         const bh = 90 + ((i * 47) % 130);
@@ -773,8 +791,8 @@ export const FlappySpideyView: React.FC<FlappySpideyViewProps> = ({
         </button>
       </div>
 
-      <p className="text-xs text-slate-400 font-mono text-center">
-        ⌨️ Desktop: Spacebar / W / Up Arrow • Mobile: Tap Pad or Screen
+      <p className="text-xs text-amber-100/85 font-medium text-center">
+        Desktop: Spacebar / W / Up Arrow • Mobile: Tap Pad or Screen
       </p>
     </div>
   );

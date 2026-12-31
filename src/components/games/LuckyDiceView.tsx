@@ -436,13 +436,13 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
               // Sound & sparks on felt bounces
               if (p >= 0.33 && !die.bounce1Triggered) {
                 die.bounce1Triggered = true;
-                soundService.playImpact(0.65);
-                juice.emitSparks(die.x, die.y, 5, '#f59e0b', '#ffffff', 1.6);
+                soundService.playDiceClatter();
+                juice.emitSparks(die.x, die.y, 7, '#fde047', '#ffffff', 2.1);
               }
               if (p >= 0.66 && !die.bounce2Triggered) {
                 die.bounce2Triggered = true;
-                soundService.playImpact(0.5);
-                juice.emitSparks(die.x, die.y, 4, '#f59e0b', '#ffffff', 1.3);
+                soundService.playImpact(0.55);
+                juice.emitSparks(die.x, die.y, 5, '#f59e0b', '#ffffff', 1.6);
               }
 
               // ONLY in the very final settle fraction (p >= 0.85, z < 8px) does it align to target face!
@@ -468,9 +468,24 @@ export const LuckyDiceView: React.FC<LuckyDiceViewProps> = ({ room, playerUid, o
               die.rotY = targetEuler[1];
               die.rotZ = targetEuler[2];
 
-              soundService.playScore();
-              juice.addTrauma(0.14);
-              juice.emitExplosion(die.homeX, die.homeY, 14);
+              const myTgt = latestGameStateRef.current?.guesses?.[playerUid]?.[die.id];
+              const oppTgt = latestGameStateRef.current?.guesses?.[oppUidRef.current]?.[die.id];
+              const hitMe = myTgt === die.targetValue;
+              const hitOpp = oppTgt === die.targetValue;
+              if (hitMe) {
+                soundService.playGoal();
+                juice.triggerFlash('#10b981', 0.16);
+                juice.emitFloatingText(die.homeX, die.homeY - 34, 'MATCH!!', '#6ee7b7', 22, '#022c22');
+                juice.emitExplosion(die.homeX, die.homeY, 26);
+              } else if (hitOpp) {
+                soundService.playScore();
+                juice.emitFloatingText(die.homeX, die.homeY - 34, 'RIVAL HIT', '#7dd3fc', 16, '#082f49');
+                juice.emitExplosion(die.homeX, die.homeY, 16);
+              } else {
+                soundService.playImpact(0.8);
+                juice.emitFloatingText(die.homeX, die.homeY - 30, `${die.targetValue}`, '#fef08a', 18, '#1e293b');
+              }
+              juice.addTrauma(hitMe ? 0.28 : 0.12);
             }
           }
         }

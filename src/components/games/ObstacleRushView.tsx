@@ -657,57 +657,54 @@ export const ObstacleRushView: React.FC<ObstacleRushViewProps> = ({ room, player
       ctx.save();
       ctx.translate(0, -camY);
 
-      // 1. Deep Space Cyber Stadium Arena Floor
-      const floorGrad = ctx.createLinearGradient(0, 0, 0, START_Y + 250);
-      floorGrad.addColorStop(0, '#030712');
-      floorGrad.addColorStop(0.5, '#0b0f19');
-      floorGrad.addColorStop(1, '#03050a');
-      ctx.fillStyle = floorGrad;
+      // 1. Bright Daylight Sky-Island Gauntlet Arena (Fall-Guys energy!)
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, START_Y + 250);
+      skyGrad.addColorStop(0, '#0ea5e9');
+      skyGrad.addColorStop(0.5, '#38bdf8');
+      skyGrad.addColorStop(1, '#7dd3fc');
+      ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, W, START_Y + 250);
 
-      // Cyber Grid Pattern
-      ctx.strokeStyle = 'rgba(6, 182, 212, 0.08)';
-      ctx.lineWidth = 1;
-      for (let x = 30; x < W; x += 30) {
+      // Soft puffy white clouds flanking the floating race deck
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      for (let cy = 80; cy < START_Y + 120; cy += 190) {
+        const leftX = (cy % 380 === 80 ? 18 : 30);
+        const rightX = W - leftX;
         ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, START_Y + 200);
-        ctx.stroke();
-      }
-      for (let y = 30; y < START_Y + 200; y += 30) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(W, y);
-        ctx.stroke();
+        ctx.arc(leftX, cy, 24, 0, Math.PI * 2);
+        ctx.arc(leftX + 18, cy + 10, 18, 0, Math.PI * 2);
+        ctx.arc(rightX, cy + 60, 26, 0, Math.PI * 2);
+        ctx.arc(rightX - 18, cy + 72, 18, 0, Math.PI * 2);
+        ctx.fill();
       }
 
-      // Asphalt Track Platform
+      // Track Platform Shadow Edge
+      ctx.fillStyle = 'rgba(12, 74, 110, 0.35)';
+      ctx.fillRect(TRACK_LEFT - 4, 50, TRACK_WIDTH + 14, START_Y + 104);
+
+      // Bright Crisp Track Deck Surface
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(TRACK_LEFT, 50, TRACK_WIDTH, START_Y + 100);
-
-      // Track Inner Surface Texture
-      ctx.fillStyle = '#1e293b';
+      const trackGrad = ctx.createLinearGradient(TRACK_LEFT, 0, TRACK_RIGHT, 0);
+      trackGrad.addColorStop(0, '#334155');
+      trackGrad.addColorStop(0.5, '#475569');
+      trackGrad.addColorStop(1, '#334155');
+      ctx.fillStyle = trackGrad;
       ctx.fillRect(TRACK_LEFT + 8, 50, TRACK_WIDTH - 16, START_Y + 100);
 
-      // Neon Guardrails with Cyber Glow
-      ctx.strokeStyle = '#06b6d4';
-      ctx.lineWidth = 4;
-      ctx.shadowColor = '#06b6d4';
-      ctx.shadowBlur = 12;
+      // Painted Racing Guardrails (Bold Golden-Amber Rails!)
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.moveTo(TRACK_LEFT, 50);
       ctx.lineTo(TRACK_LEFT, START_Y + 150);
-      ctx.stroke();
-
-      ctx.beginPath();
       ctx.moveTo(TRACK_RIGHT, 50);
       ctx.lineTo(TRACK_RIGHT, START_Y + 150);
       ctx.stroke();
-      ctx.shadowBlur = 0;
 
-      // Hazard Warning Curbs (Alternating Black and Neon Yellow/Cyan)
+      // Alternating White & Red Racing Curbs
       for (let y = 50; y < START_Y + 150; y += 24) {
-        ctx.fillStyle = Math.floor(y / 24) % 2 === 0 ? '#020617' : '#06b6d4';
+        ctx.fillStyle = Math.floor(y / 24) % 2 === 0 ? '#ffffff' : '#ef4444';
         ctx.fillRect(TRACK_LEFT - 4, y, 4, 24);
         ctx.fillRect(TRACK_RIGHT, y, 4, 24);
       }
@@ -1171,8 +1168,8 @@ export const ObstacleRushView: React.FC<ObstacleRushViewProps> = ({ room, player
         </button>
       </div>
 
-      <p className="text-[10px] text-slate-400 font-mono text-center">
-        🕹️ Drag anywhere to steer • ⬆ JUMP clears mud & spikes • ⚡ DASH for speed burst!
+      <p className="text-xs text-sky-100/85 font-medium text-center">
+        Drag to steer • Jump clears slime &amp; lasers • Dash for speed burst!
       </p>
     </div>
   );

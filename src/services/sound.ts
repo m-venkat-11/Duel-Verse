@@ -1,25 +1,44 @@
+/**
+ * Procedural WebAudio Arcade Sound Engine
+ * Generates layered, punchy SFX (noise bursts, sub-bass envelopes, metallic partials,
+ * harmonic victory chords, dice clatter, slap crack, cannon boom, blade thunk)
+ * on a single shared AudioContext with safe mute & gesture handling.
+ */
 class SoundEngine {
   private ctx: AudioContext | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
   private isMuted: boolean = false;
-  private volume: number = 0.5;
+  private volume: number = 0.55;
 
   constructor() {
-    // Respect stored mute preference; default to unmuted for arcade excitement, or check storage
-    const savedMute = localStorage.getItem('duelverse_sound_muted');
-    if (savedMute !== null) {
-      this.isMuted = savedMute === 'true';
+    if (typeof window !== 'undefined') {
+      const savedMute = localStorage.getItem('duelverse_sound_muted');
+      if (savedMute !== null) {
+        this.isMuted = savedMute === 'true';
+      }
     }
   }
 
   private initCtx() {
     if (!this.ctx && typeof window !== 'undefined') {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (AudioCtx) {
         this.ctx = new AudioCtx();
       }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
+    }
+    if (this.ctx && !this.noiseBuffer) {
+      const sampleRate = this.ctx.sampleRate;
+      const buffer = this.ctx.createBuffer(1, sampleRate * 0.8, sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      this.noiseBuffer = buffer;
     }
   }
 
@@ -29,7 +48,9 @@ class SoundEngine {
 
   public setMuted(muted: boolean) {
     this.isMuted = muted;
-    localStorage.setItem('duelverse_sound_muted', muted ? 'true' : 'false');
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('duelverse_sound_muted', muted ? 'true' : 'false');
+    }
   }
 
   public toggleMute(): boolean {
@@ -41,12 +62,13 @@ class SoundEngine {
     this.volume = Math.max(0, Math.min(1, vol));
   }
 
-  // Play a procedural synthesized tone with organic pitch variation
+  // Layered pitch-swept tone helper
   private playTone(
     freq: number,
+    endFreq: number,
     type: OscillatorType,
     duration: number,
-    gainPeak: number = 0.2,
+    gainPeak: number = 0.22,
     delay: number = 0,
     pitchVary: boolean = true
   ) {
@@ -59,196 +81,233 @@ class SoundEngine {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
 
-      const pitchFactor = pitchVary ? (0.95 + Math.random() * 0.1) : 1.0;
+      const pitchFactor = pitchVary ? 0.94 + Math.random() * 0.12 : 1.0;
       osc.type = type;
-      osc.frequency.setValueAtTime(freq * pitchFactor, now);
+      osc.frequency.setValueAtTime(Math.max(20, freq * pitchFactor), now);
+      if (endFreq !== freq) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq * pitchFactor), now + duration);
+      }
 
-      gain.gain.setValueAtTime(0, now);
-      gain.gain.linearRampToValueAtTime(gainPeak * this.volume, now + 0.008);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(gainPeak * this.volume, now + Math.min(0.008, duration * 0.15));
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
       osc.connect(gain);
       gain.connect(this.ctx.destination);
-
       osc.start(now);
-      osc.stop(now + duration);
+      osc.stop(now + duration + 0.02);
     } catch {
-      // AudioContext policy catch
+      // Ignore AudioContext policy errors
     }
   }
 
-  // Tactile button click
-  public playClick() {
-    this.playTone(800, 'sine', 0.04, 0.15, 0, false);
-    this.triggerHaptic(12);
-  }
-
-  // Physical puck / wall / mallet collision with velocity-scaled frequency and pitch variation
-  public playImpact(intensity: number = 1.0) {
-    const baseFreq = 220 + Math.min(400, intensity * 150);
-    this.playTone(baseFreq, 'triangle', 0.08, Math.min(0.35, 0.15 * intensity), 0, true);
-    this.triggerHaptic(Math.min(35, Math.floor(10 + intensity * 15)));
-  }
-
-  // Explosive Goal / Win Fanfare Impact
-  public playGoal() {
-    this.playTone(180, 'sine', 0.4, 0.4, 0, false);
-    this.playTone(520, 'triangle', 0.25, 0.35, 0.05, true);
-    this.playTone(880, 'sine', 0.35, 0.3, 0.12, true);
-    this.triggerHaptic([40, 30, 80]);
-  }
-
-  // Card flip / Disc drop move sound
-  public playMove() {
-    this.playTone(440, 'triangle', 0.1, 0.25, 0, true);
-    this.triggerHaptic(18);
-  }
-
-  // Synchronized Countdown (3, 2, 1, GO)
-  public playCountdown(num: number) {
-    if (num > 0) {
-      this.playTone(520, 'sine', 0.15, 0.3);
-      this.triggerHaptic(20);
-    } else {
-      // GO! High vibrant double tone
-      this.playTone(880, 'triangle', 0.2, 0.35);
-      this.playTone(1320, 'sine', 0.35, 0.3, 0.08);
-      this.triggerHaptic([30, 40, 50]);
-    }
-  }
-
-  // Score increment
-  public playScore() {
-    this.playTone(587.33, 'sine', 0.1, 0.25); // D5
-    this.playTone(880, 'sine', 0.22, 0.3, 0.09); // A5
-    this.triggerHaptic(25);
-  }
-
-  // Reaction Rush signal trigger
-  public playSignalAlert() {
-    this.playTone(1046.5, 'square', 0.25, 0.2); // C6 bright
-    this.triggerHaptic([50, 30, 50]);
-  }
-
-  // False start / illegal move buzz
-  public playFalseStart() {
-    this.playTone(180, 'sawtooth', 0.3, 0.35);
-    this.triggerHaptic([60, 60, 60]);
-  }
-
-  // Match / Round Victory Fanfare
-  public playVictory() {
-    const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
-    notes.forEach((freq, idx) => {
-      this.playTone(freq, 'triangle', 0.3, 0.3, idx * 0.12);
-    });
-    this.triggerHaptic([40, 60, 40, 80]);
-  }
-
-  // Defeat / melancholic chime
-  public playDefeat() {
-    const notes = [440, 415.3, 392, 349.23];
-    notes.forEach((freq, idx) => {
-      this.playTone(freq, 'sine', 0.25, 0.2, idx * 0.15);
-    });
-  }
-
-  // Draw round
-  public playDraw() {
-    this.playTone(440, 'sine', 0.2, 0.2);
-    this.playTone(440, 'sine', 0.2, 0.2, 0.15);
-  }
-
-  // Opponent joined or alert ping
-  public playNotification() {
-    this.playTone(659.25, 'sine', 0.12, 0.25);
-    this.playTone(987.77, 'sine', 0.25, 0.25, 0.1);
-  }
-
-  // Low-latency synthesized SFX shared across canvas games (single AudioContext + mute-safe)
-  public playSynth(type: 'shoot' | 'thud' | 'spark' | 'clack' | 'goal' | 'click' | 'ricochet') {
+  // Filtered noise burst for cannon booms, slaps, wood thunks, dice clatter, explosions
+  private playNoise(
+    duration: number,
+    filterFreq: number,
+    filterType: BiquadFilterType = 'bandpass',
+    gainPeak: number = 0.25,
+    delay: number = 0,
+    q: number = 1.2
+  ) {
     if (this.isMuted) return;
     try {
       this.initCtx();
-      if (!this.ctx) return;
+      if (!this.ctx || !this.noiseBuffer) return;
 
-      const now = this.ctx.currentTime;
-      const osc = this.ctx.createOscillator();
+      const now = this.ctx.currentTime + delay;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = filterType;
+      filter.frequency.setValueAtTime(filterFreq, now);
+      filter.Q.setValueAtTime(q, now);
+
       const gain = this.ctx.createGain();
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      const vol = this.volume;
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(gainPeak * this.volume, now + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
-      switch (type) {
-        case 'shoot':
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(420, now);
-          osc.frequency.exponentialRampToValueAtTime(110, now + 0.12);
-          gain.gain.setValueAtTime(0.35 * vol, now);
-          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
-          osc.start(now);
-          osc.stop(now + 0.12);
-          break;
-        case 'thud':
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(160, now);
-          osc.frequency.exponentialRampToValueAtTime(35, now + 0.18);
-          gain.gain.setValueAtTime(0.5 * vol, now);
-          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
-          osc.start(now);
-          osc.stop(now + 0.18);
-          break;
-        case 'spark':
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(900 + Math.random() * 300, now);
-          osc.frequency.linearRampToValueAtTime(1400, now + 0.05);
-          gain.gain.setValueAtTime(0.2 * vol, now);
-          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
-          osc.start(now);
-          osc.stop(now + 0.05);
-          break;
-        case 'clack':
-          osc.type = 'square';
-          osc.frequency.setValueAtTime(580, now);
-          osc.frequency.exponentialRampToValueAtTime(180, now + 0.04);
-          gain.gain.setValueAtTime(0.25 * vol, now);
-          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.04);
-          osc.start(now);
-          osc.stop(now + 0.04);
-          break;
-        case 'ricochet':
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(1200 + Math.random() * 400, now);
-          osc.frequency.exponentialRampToValueAtTime(400, now + 0.08);
-          gain.gain.setValueAtTime(0.22 * vol, now);
-          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
-          osc.start(now);
-          osc.stop(now + 0.08);
-          break;
-        case 'goal':
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(220, now);
-          osc.frequency.linearRampToValueAtTime(880, now + 0.35);
-          gain.gain.setValueAtTime(0.4 * vol, now);
-          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
-          osc.start(now);
-          osc.stop(now + 0.35);
-          break;
-        case 'click':
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(800, now);
-          gain.gain.setValueAtTime(0.15 * vol, now);
-          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.03);
-          osc.start(now);
-          osc.stop(now + 0.03);
-          break;
-      }
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      src.start(now);
+      src.stop(now + duration + 0.02);
     } catch {
       // Ignore transient WebAudio errors
     }
   }
 
-  // Safe Haptic feedback trigger (avoids browser console error before user gesture)
+  // Crisp tactile UI click
+  public playClick() {
+    this.playTone(920, 520, 'triangle', 0.045, 0.14, 0, false);
+    this.playNoise(0.018, 2800, 'highpass', 0.06, 0, 1.5);
+    this.triggerHaptic(10);
+  }
+
+  // Weighted physical collision (dice clatter, spinner bump, puck hit, crate impact)
+  public playImpact(intensity: number = 1.0) {
+    const k = Math.max(0.35, Math.min(1.6, intensity));
+    this.playTone(170 + k * 70, 52, 'sine', 0.1, 0.24 * k, 0, true);
+    this.playTone(540 + k * 190, 210, 'triangle', 0.06, 0.1 * k, 0, true);
+    this.playNoise(0.07, 1400 + k * 800, 'bandpass', 0.16 * k, 0, 1.8);
+    this.triggerHaptic(Math.min(35, Math.floor(10 + k * 14)));
+  }
+
+  // Cannon / heavy artillery fire
+  public playCannon() {
+    this.playTone(165, 38, 'sine', 0.26, 0.45, 0, true);
+    this.playTone(92, 30, 'sawtooth', 0.2, 0.2, 0, true);
+    this.playNoise(0.28, 420, 'lowpass', 0.36, 0, 0.8);
+    this.playNoise(0.09, 1800, 'highpass', 0.18, 0, 1.0);
+    this.triggerHaptic(32);
+  }
+
+  // Realistic crisp palm slap SMACK
+  public playSlap() {
+    this.playNoise(0.08, 1750, 'bandpass', 0.48, 0, 1.3);
+    this.playNoise(0.04, 3800, 'highpass', 0.25, 0, 1.1);
+    this.playTone(290, 75, 'triangle', 0.09, 0.34, 0, true);
+    this.triggerHaptic([35, 18, 45]);
+  }
+
+  // Crisp wood/metal blade thunk + shimmer
+  public playBladeHit() {
+    this.playTone(220, 68, 'triangle', 0.11, 0.35, 0, true);
+    this.playNoise(0.055, 950, 'bandpass', 0.26, 0, 1.6);
+    this.playTone(1950, 1420, 'sine', 0.07, 0.09, 0.01, true);
+    this.triggerHaptic(22);
+  }
+
+  // Dice clatter burst (multi-tap wooden/acrylic bounce)
+  public playDiceClatter() {
+    [0, 0.048, 0.092].forEach((delay, idx) => {
+      const vol = 0.22 * (1 - idx * 0.22);
+      this.playNoise(0.032, 2200 + idx * 420, 'bandpass', vol, delay, 3.2);
+      this.playTone(760 + Math.random() * 240, 320, 'triangle', 0.035, vol * 0.6, delay, true);
+    });
+    this.triggerHaptic(14);
+  }
+
+  // Explosive Goal / Score Impact Fanfare
+  public playGoal() {
+    this.playTone(140, 42, 'sine', 0.38, 0.42, 0, false);
+    this.playNoise(0.35, 900, 'lowpass', 0.26, 0, 0.9);
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      this.playTone(f, f, 'triangle', 0.28, 0.22, 0.04 + i * 0.055, false);
+    });
+    this.triggerHaptic([35, 25, 70]);
+  }
+
+  // Tactile tile flip / disc drop / swoosh
+  public playMove() {
+    this.playTone(380, 560, 'sine', 0.075, 0.18, 0, true);
+    this.playNoise(0.035, 1600, 'bandpass', 0.07, 0, 2.0);
+    this.triggerHaptic(14);
+  }
+
+  // Punchy arcade countdown (3, 2, 1, GO!)
+  public playCountdown(num: number) {
+    if (num > 0) {
+      this.playTone(440, 440, 'triangle', 0.16, 0.28, 0, false);
+      this.playTone(110, 65, 'sine', 0.14, 0.26, 0, false);
+      this.triggerHaptic(20);
+    } else {
+      // Energetic GO chord!
+      this.playTone(196, 98, 'sine', 0.3, 0.32, 0, false);
+      this.playTone(523.25, 523.25, 'triangle', 0.34, 0.25, 0, false);
+      this.playTone(659.25, 659.25, 'triangle', 0.34, 0.22, 0.02, false);
+      this.playTone(1046.5, 1046.5, 'sine', 0.42, 0.24, 0.04, false);
+      this.triggerHaptic([28, 30, 55]);
+    }
+  }
+
+  // Coin / orb / positive point chime
+  public playScore() {
+    this.playTone(659.25, 659.25, 'sine', 0.11, 0.22, 0, false);
+    this.playTone(987.77, 1174.66, 'triangle', 0.22, 0.26, 0.07, false);
+    this.triggerHaptic(20);
+  }
+
+  // Bright reflex trigger alarm
+  public playSignalAlert() {
+    this.playTone(1046.5, 1318.5, 'square', 0.18, 0.14, 0, false);
+    this.playTone(1567.98, 1567.98, 'sine', 0.25, 0.22, 0.04, false);
+    this.triggerHaptic([45, 25, 45]);
+  }
+
+  // Error / clash / false start buzz
+  public playFalseStart() {
+    this.playTone(210, 120, 'sawtooth', 0.22, 0.24, 0, false);
+    this.playNoise(0.14, 650, 'lowpass', 0.18, 0, 1.0);
+    this.triggerHaptic([50, 40, 50]);
+  }
+
+  // Match Victory Arpeggio + Shimmer Chord
+  public playVictory() {
+    const arp = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    arp.forEach((freq, idx) => {
+      this.playTone(freq, freq, 'triangle', 0.36, 0.22, idx * 0.09, false);
+      this.playTone(freq * 1.5, freq * 1.5, 'sine', 0.25, 0.08, idx * 0.09 + 0.03, false);
+    });
+    this.triggerHaptic([35, 45, 35, 70]);
+  }
+
+  // Match Defeat descending brass
+  public playDefeat() {
+    const notes = [392, 349.23, 311.13, 261.63];
+    notes.forEach((freq, idx) => {
+      this.playTone(freq, freq * 0.96, 'triangle', 0.28, 0.2, idx * 0.13, false);
+    });
+  }
+
+  // Draw chord
+  public playDraw() {
+    this.playTone(440, 440, 'triangle', 0.2, 0.18, 0, false);
+    this.playTone(523.25, 523.25, 'triangle', 0.22, 0.18, 0.12, false);
+  }
+
+  // Notification ding
+  public playNotification() {
+    this.playTone(698.46, 698.46, 'sine', 0.12, 0.2, 0, false);
+    this.playTone(1046.5, 1046.5, 'sine', 0.26, 0.22, 0.09, false);
+  }
+
+  // Shared fast procedural synth SFX for canvas games
+  public playSynth(
+    type: 'shoot' | 'thud' | 'spark' | 'clack' | 'goal' | 'click' | 'ricochet'
+  ) {
+    if (this.isMuted) return;
+    switch (type) {
+      case 'shoot':
+        this.playCannon();
+        break;
+      case 'thud':
+        this.playTone(145, 36, 'sine', 0.22, 0.45, 0, true);
+        this.playNoise(0.14, 340, 'lowpass', 0.3, 0, 0.9);
+        break;
+      case 'spark':
+        this.playNoise(0.055, 3400, 'highpass', 0.16, 0, 1.5);
+        this.playTone(980, 1680, 'triangle', 0.05, 0.12, 0, true);
+        break;
+      case 'clack':
+        this.playDiceClatter();
+        break;
+      case 'ricochet':
+        this.playTone(1450, 420, 'sine', 0.13, 0.22, 0, true);
+        this.playTone(2100, 920, 'triangle', 0.08, 0.12, 0.01, true);
+        break;
+      case 'goal':
+        this.playGoal();
+        break;
+      case 'click':
+        this.playClick();
+        break;
+    }
+  }
+
+  // Safe Haptic feedback trigger (never triggers browser violation errors before user gesture)
   public triggerHaptic(pattern: number | number[]) {
     try {
       if (typeof window === 'undefined' || !('vibrate' in navigator)) return;

@@ -234,15 +234,19 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
                 isP1: fk.isP1,
                 alpha: 1,
               });
-              juice.addTrauma(0.5);
-              juice.triggerHitStop(60);
-              juice.emitSparks(fk.x, hitY, 18, '#ef4444', '#fca5a5', 5);
+              juice.addTrauma(0.55);
+              juice.triggerHitStop(65);
+              juice.triggerFlash('#ef4444', 0.3);
+              juice.emitSparks(fk.x, hitY, 24, '#fef08a', '#ef4444', 5.8);
+              juice.emitFloatingText(fk.x, hitY, 'CLASH!!', '#fda4af', 24, '#450a0a');
               soundService.playFalseStart();
             } else {
               wheelHitPulseRef.current = 1;
-              juice.addTrauma(0.2);
-              juice.emitSparks(fk.x, fk.isP1 ? CY + WHEEL_R : CY - WHEEL_R, 12, fk.isP1 ? '#fbbf24' : '#38bdf8');
-              soundService.playImpact();
+              juice.addTrauma(0.22);
+              const impactY = fk.isP1 ? CY + WHEEL_R : CY - WHEEL_R;
+              juice.emitSparks(fk.x, impactY, 16, fk.isP1 ? '#fde047' : '#7dd3fc', '#f59e0b', 4.2);
+              juice.emitFloatingText(fk.x, impactY + (fk.isP1 ? 26 : -26), 'SHINK!', fk.isP1 ? '#fef08a' : '#bae6fd', 15);
+              soundService.playBladeHit();
             }
 
             if (isHost || fk.ownerUid === playerUid) {
@@ -275,29 +279,45 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
         ctx.save();
         ctx.scale(scale, scale);
 
-        // Forge / Dojo dark arena backdrop
-        const bgGrad = ctx.createRadialGradient(CX, CY, 30, CX, CY, 340);
-        bgGrad.addColorStop(0, '#131d33');
-        bgGrad.addColorStop(0.55, '#090e1a');
-        bgGrad.addColorStop(1, '#04060d');
+        // Warm Crimson-Lantern Samurai Dojo Backdrop
+        const bgGrad = ctx.createRadialGradient(CX, CY, 34, CX, CY, 340);
+        bgGrad.addColorStop(0, '#5a1e24');
+        bgGrad.addColorStop(0.52, '#2d1016');
+        bgGrad.addColorStop(1, '#120609');
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, W, H);
 
-        // Tactical targeting grid & vertical trajectory rails
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.05)';
-        ctx.lineWidth = 1;
-        for (let x = 20; x < W; x += 40) {
+        // Warm vertical timber shoji screen slats
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.08)';
+        ctx.lineWidth = 2;
+        for (let x = 28; x < W; x += 56) {
           ctx.beginPath();
           ctx.moveTo(x, 0);
           ctx.lineTo(x, H);
           ctx.stroke();
         }
-        for (let y = 25; y < H; y += 40) {
+
+        // Drifting warm dojo lantern embers / cherry blossom petals
+        const dojoT = performance.now() * 0.001;
+        for (let e = 0; e < 18; e++) {
+          const ex = ((e * 73 + dojoT * (14 + (e % 5) * 3)) % (W + 40)) - 20;
+          const ey = ((e * 119 + Math.sin(dojoT * 1.4 + e) * 18 + dojoT * 12) % H);
+          ctx.fillStyle = e % 2 === 0 ? 'rgba(251, 191, 36, 0.32)' : 'rgba(253, 164, 175, 0.36)';
           ctx.beginPath();
-          ctx.moveTo(0, y);
-          ctx.lineTo(W, y);
-          ctx.stroke();
+          ctx.ellipse(ex, ey, e % 2 === 0 ? 2.4 : 4, e % 2 === 0 ? 2.4 : 2.2, dojoT + e, 0, Math.PI * 2);
+          ctx.fill();
         }
+
+        // Warm hanging glowing corner lanterns
+        [34, W - 34].forEach((lx) => {
+          const lGlow = ctx.createRadialGradient(lx, 76, 4, lx, 76, 54);
+          lGlow.addColorStop(0, 'rgba(251, 146, 60, 0.45)');
+          lGlow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+          ctx.fillStyle = lGlow;
+          ctx.beginPath();
+          ctx.arc(lx, 76, 54, 0, Math.PI * 2);
+          ctx.fill();
+        });
 
         // Center Throw Aim Laser Guide
         ctx.save();
@@ -602,6 +622,7 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
       {/* Main Arena Canvas — HUGE 440x470 on laptop! */}
       <div
         onPointerDown={handleThrow}
+        onClick={handleThrow}
         className="relative mx-auto bg-slate-950 rounded-3xl overflow-hidden border-2 border-amber-500/30 shadow-[0_24px_65px_rgba(0,0,0,0.9)] cursor-pointer active:scale-[0.99] transition-transform touch-none shrink-0"
         style={{ width: 'min(100%, calc(66dvh * 440 / 470), 560px)', aspectRatio: '440 / 470' }}
       >
@@ -683,7 +704,7 @@ export const KnifeMasterView: React.FC<KnifeMasterViewProps> = ({ room, playerUi
           </span>
         </button>
 
-        <p className="text-xs text-slate-400 text-center">
+        <p className="text-xs text-amber-100/85 font-medium text-center">
           Click board or press Space to throw
         </p>
       </div>
